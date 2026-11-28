@@ -1,37 +1,93 @@
 #!/usr/bin/env bash
-# Edit the trip plan on a laptop. The plan lives only on the Pi (never in this public repo), so:
+# Manage isolated live trip plans & per-trip passwords on the Raspberry Pi.
 #
-#   scripts/plan.sh pull                  # copy the live plan to docs/trip.json and docs/i18n/en.json (gitignored)
-#   ... edit, run scripts/build_routes.py, scripts/i18n_strings.py ...
-#   scripts/plan.sh push "what changed"   # upload it; the server checks it and keeps the old version for undo
+#   scripts/plan.sh pull                        # default trip -> docs/trip.json & docs/i18n/en.json
+#   scripts/plan.sh push "what changed"         # upload default trip from docs/trip.json
 #
-# Pull right before editing: anything changed in the chat since your pull is replaced by your push (it stays in the
-# history on the Pi and can be undone from the chat). Needs `ssh` access to the Pi (PI_HOST, default the Tailscale name).
+#   scripts/plan.sh pull japan-2028             # <slug> -> docs/trips/japan-2028/{trip.json,i18n/en.json}
+#   scripts/plan.sh push "initial" japan-2028   # upload (or bootstrap + generate password) <slug> on the Pi
+#   scripts/plan.sh set-code japan-2028 mycode  # set/rotate the dedicated password for <slug>
+#   scripts/plan.sh get-code japan-2028         # print the dedicated password stored for <slug>
+#   scripts/plan.sh list                        # list all live trips stored on the Pi
 set -euo pipefail
 PI_HOST=${PI_HOST:-xiao215@pi.tail3d8516.ts.net}
 S='~/services/nordic-trip'
+DEFAULT_SLUG=${DEFAULT_TRIP:-nordic-2027}
 cd "$(dirname "$0")/.."
-mkdir -p docs/i18n
-case "${1:-}" in
+
+cmd=${1:-}
+case "$cmd" in
   pull)
-    ssh "$PI_HOST" "cat $S/data/plan/trip.json" > docs/trip.json.tmp
-    ssh "$PI_HOST" "cat $S/data/plan/en.json" > docs/i18n/en.json.tmp
-    mv docs/trip.json.tmp docs/trip.json
-    mv docs/i18n/en.json.tmp docs/i18n/en.json
-    echo "pulled the live plan into docs/trip.json and docs/i18n/en.json"
+    slug=${2:-}
+    if [ -z "$slug" ] || [ "$slug" = "$DEFAULT_SLUG" ] || [ "$slug" = "default" ]; then
+      mkdir -p docs/i18n
+      ssh "$PI_HOST" "cat $S/data/plan/trip.json" > docs/trip.json.tmp
+      ssh "$PI_HOST" "cat $S/data/plan/en.json" > docs/i18n/en.json.tmp
+      mv docs/trip.json.tmp docs/trip.json
+      mv docs/i18n/en.json.tmp docs/i18n/en.json
+      echo "pulled default plan into docs/trip.json and docs/i18n/en.json"
+    else
+      [[ "$slug" =~ ^[a-z0-9][a-z0-9_-]{0,39}$ ]] || { echo "invalid slug: $slug" >&2; exit 2; }
+      mkdir -p "docs/trips/$slug/i18n"
+      ssh "$PI_HOST" "cat $S/data/trips/$slug/plan/trip.json" > "docs/trips/$slug/trip.json.tmp"
+      ssh "$PI_HOST" "cat $S/data/trips/$slug/plan/en.json" > "docs/trips/$slug/i18n/en.json.tmp"
+      mv "docs/trips/$slug/trip.json.tmp" "docs/trips/$slug/trip.json"
+      mv "docs/trips/$slug/i18n/en.json.tmp" "docs/trips/$slug/i18n/en.json"
+      echo "pulled '$slug' into docs/trips/$slug/trip.json and docs/trips/$slug/i18n/en.json"
+    fi
     ;;
   push)
     summary=${2:-"Edited on a laptop"}
+    slug=${3:-}
+    if [ -z "$slug" ] || [ "$slug" = "$DEFAULT_SLUG" ] || [ "$slug" = "default" ]; then
+      tfile="docs/trip.json"
+      efile="docs/i18n/en.json"
+      ep="http://127.0.0.1:8791/api/plan/replace"
+    else
+      [[ "$slug" =~ ^[a-z0-9][a-z0-9_-]{0,39}$ ]] || { echo "invalid slug: $slug" >&2; exit 2; }
+      tfile="docs/trips/$slug/trip.json"
+      efile="docs/trips/$slug/i18n/en.json"
+      ep="http://127.0.0.1:8791/t/$slug/api/plan/replace"
+    fi
+    [ -f "$tfile" ] || { echo "missing $tfile" >&2; exit 1; }
     up=$(mktemp)
-    python3 - "$summary" > "$up" <<'PY'
-import json, sys
-print(json.dumps({"trip": json.load(open("docs/trip.json")), "en": json.load(open("docs/i18n/en.json")), "summary": sys.argv[1][:200]}, ensure_ascii=False))
+    python3 - "$tfile" "$efile" "$summary" > "$up" <<'PY'
+import json, os, sys
+tfile, efile, summary = sys.argv[1], sys.argv[2], sys.argv[3]
+en_data = json.load(open(efile)) if os.path.exists(efile) else {}
+print(json.dumps({"trip": json.load(open(tfile)), "en": en_data, "summary": summary[:200]}, ensure_ascii=False))
 PY
-    # the admin token never leaves the Pi: the upload is sent to the backend from the Pi itself
-    ssh "$PI_HOST" "curl -sS -X POST http://127.0.0.1:8791/api/plan/replace -H 'Content-Type: application/json' \
+    ssh "$PI_HOST" "curl -sS -X POST $ep -H 'Content-Type: application/json' \
       -H \"X-Admin-Token: \$(cat $S/data/admin.token 2>/dev/null || grep -s '^ADMIN_TOKEN=' $S/.env | cut -d= -f2-)\" \
       --data-binary @- -w '\nHTTP %{http_code}\n'" < "$up"
     rm -f "$up"
     ;;
-  *) echo "usage: scripts/plan.sh pull | push \"what changed\"" >&2; exit 2 ;;
+  set-code)
+    slug=${2:-}
+    code=${3:-}
+    [[ "$slug" =~ ^[a-z0-9][a-z0-9_-]{0,39}$ ]] || { echo "usage: scripts/plan.sh set-code <slug> <access-code>" >&2; exit 2; }
+    [ -n "$code" ] || { echo "access code cannot be empty" >&2; exit 2; }
+    if [ "$slug" = "$DEFAULT_SLUG" ] || [ "$slug" = "default" ]; then
+      printf '%s\n' "$code" | ssh "$PI_HOST" "mkdir -p $S/data && umask 077 && cat > $S/data/access.code"
+    else
+      printf '%s\n' "$code" | ssh "$PI_HOST" "mkdir -p $S/data/trips/$slug && umask 077 && cat > $S/data/trips/$slug/access.code"
+    fi
+    echo "set dedicated access code for '$slug' on the Pi"
+    ;;
+  get-code)
+    slug=${2:-}
+    [[ "$slug" =~ ^[a-z0-9][a-z0-9_-]{0,39}$ ]] || { echo "usage: scripts/plan.sh get-code <slug>" >&2; exit 2; }
+    if [ "$slug" = "$DEFAULT_SLUG" ] || [ "$slug" = "default" ]; then
+      ssh "$PI_HOST" "cat $S/data/access.code 2>/dev/null || grep -s '^ACCESS_CODE=' $S/.env | cut -d= -f2-"
+    else
+      ssh "$PI_HOST" "cat $S/data/trips/$slug/access.code"
+    fi
+    ;;
+  list)
+    ssh "$PI_HOST" "echo 'default ($DEFAULT_SLUG):' && ls -ld $S/data/plan 2>/dev/null || true; if [ -d $S/data/trips ]; then echo 'named trips:'; ls -1 $S/data/trips; fi"
+    ;;
+  *)
+    echo "usage: scripts/plan.sh pull [slug] | push \"what changed\" [slug] | set-code <slug> <code> | get-code <slug> | list" >&2
+    exit 2
+    ;;
 esac

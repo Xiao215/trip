@@ -162,9 +162,22 @@ def transit_route(points):
     return None
 
 
+def resolve_trip_file(args: list[str]) -> Path:
+    root = Path(__file__).resolve().parent.parent
+    slug_args = [a for a in args if not a.startswith("-")]
+    if not slug_args:
+        return root / "docs" / "trip.json"
+    arg = slug_args[0]
+    for cand in (Path(arg), root / "docs" / "trips" / arg / "trip.json", root / "docs" / "static" / arg / "trip.json"):
+        if cand.is_file():
+            return cand
+    return root / "docs" / "trips" / arg / "trip.json"
+
+
 def main():
-    missing_only = "--missing-only" in sys.argv
-    trip = json.loads(TRIP.read_text(encoding="utf-8"))
+    missing_only = "--missing-only" in sys.argv[1:]
+    trip_path = resolve_trip_file(sys.argv[1:])
+    trip = json.loads(trip_path.read_text(encoding="utf-8"))
     places = trip["places"]
     ll = lambda x: tuple(places[x]["ll"]) if isinstance(x, str) else tuple(x)
 
@@ -210,8 +223,8 @@ def main():
             print(f"{day['date']} [{mode:5}] {s['path'][0]:>18} → {s['path'][-1]:<18} {km:6.1f} km  {len(pts):4d} pts  {src}")
             time.sleep(0.35)
 
-    TRIP.write_text(json.dumps(trip, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(f"\nUpdated {updated} move geometries -> {TRIP}")
+    trip_path.write_text(json.dumps(trip, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(f"\nUpdated {updated} move geometries -> {trip_path}")
 
 
 if __name__ == "__main__":

@@ -4,32 +4,45 @@
  * Preserves streaming SSE answers, tool-step disclosure, plan-edit & expense approval cards,
  * map cards, quoted items, and receipt uploads — restyled to quiet architectural rules.
  */
-var API=((window.TRIP_CONFIG||{}).apiBase||"").replace(/\/$/,"");
+var CFG=window.TRIP_CONFIG||{};
+if(CFG.mode==="gate")return;
+var PFX=CFG.storagePrefix||"nt-";
+var API=(CFG.apiBase||"").replace(/\/$/,"");
 var override=new URLSearchParams(location.search).get("api");
-var HAS_OVERRIDE=!!(override&&/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(override));
-if(HAS_OVERRIDE)API=override;
-var LOCALDEV=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+var HAS_OVERRIDE=!!(override&&/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/[\w/-]*)?$/.test(override));
+if(HAS_OVERRIDE){
+  API=override.replace(/\/$/,"");
+  if(CFG.activeSlug&&!/\/t\/[^/]+$/.test(API))API+="/t/"+CFG.activeSlug;
+}
+var LOCALDEV=/^(\[::1\]|::1|localhost|127\.0\.0\.1)$/.test(location.hostname);
 
-var KEY="nt-chat-v1",HISTORY=20;
+var KEY=PFX+"chat-v1",HISTORY=20;
 function isEn(){
   if(window.tripApp&&window.tripApp.lang)return window.tripApp.lang()==="en";
   try{var nm=JSON.parse(localStorage.getItem("nt-names"));return nm==="local"||nm==="en";}catch(e){return false;}
 }
 function Z(zh,en){return isEn()?en:zh;}
-var SUGGEST={
+var DEFAULT_SUGGEST={
   zh:[
-    "F208 进高地，我们的车能开吗？要注意什么？",
-    "我们订好奥达的住宿了，标记已订",
-    "7 月冰岛和挪威峡湾要带哪些衣物？",
-    "持中国护照在多伦多什么时候递交申根签？"
+    "帮我看看哪几天的节奏最满，怎么微调更轻松？",
+    "把某一项住宿或活动标记为已预订",
+    "按沿途气候和活动，帮我检查穿衣与装备清单",
+    "帮我梳理行前最优先要订的机票、住宿和门票"
   ],
   en:[
-    "Can our 4x4 handle F208 into the Highlands? What should we watch for?",
-    "We booked the Odda stay — mark it as booked",
-    "What layers do we need for Iceland and Norwegian fjords in July?",
-    "When should Chinese-passport holders in Toronto submit the Schengen visa?"
+    "Which days have the fullest pace, and how could we ease them?",
+    "Mark one of our stays or activities as booked",
+    "What layers and gear should we pack for this route's climate?",
+    "Which flights, stays, or tickets should we book first?"
   ]
 };
+function suggestList(){
+  if(window.tripApp&&window.tripApp.suggestions){
+    var s=window.tripApp.suggestions();
+    if(s&&s.length)return s;
+  }
+  return DEFAULT_SUGGEST[isEn()?"en":"zh"];
+}
 
 function load(k){try{return JSON.parse(localStorage.getItem(k));}catch(e){return null;}}
 function keep(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
@@ -276,7 +289,7 @@ function empty(){
     Z("可询问路线细节、行前准备，或让助手修改行程与记录开销（所有修改均需确认后生效）。",
       "Ask about routes, logistics, or ask to update the plan or log a receipt. Every edit waits for your approval.")+
     '</p></div><div class="l-suggest-list">'+
-    SUGGEST[isEn()?"en":"zh"].map(function(q){return '<button type="button" data-suggest="1">'+esc(q)+"</button>";}).join("")+
+    suggestList().map(function(q){return '<button type="button" data-suggest="1">'+esc(q)+"</button>";}).join("")+
     "</div>";
   log.appendChild(e);
 }
@@ -326,6 +339,7 @@ $("chatList").addEventListener("click",function(e){var t;
 
 /* ---------- Status & Health (No unprompted local CORS spam) ---------- */
 function canProbeHealth(){
+  if(!API)return false;
   if(window.__NT_BACKEND_UP===false)return false;
   if(LOCALDEV&&!HAS_OVERRIDE&&!S.code)return false;
   return true;
@@ -350,6 +364,7 @@ showStatus();render();
 if(canProbeHealth())health();
 setBadge(false);
 document.addEventListener("trip:lang",function(){showStatus();headTitle();if(listing)paintList();if(!busy)render();else paintQuote();setBadge(false);sendLabel();});
+document.addEventListener("trip:ready",function(){if(!busy&&log.querySelector(".l-empty"))render();});
 
 /* ---------- Proposals & Messaging ---------- */
 function findCard(id){var hit=null;S.chats.reduce(function(a,C){return a.concat(C.msgs);},[]).concat(cur?[cur.m]:[]).forEach(function(m){(m.parts||[]).forEach(function(p){if(p.t==="card"&&p.card.id===id)hit={m:m,p:p};});});return hit;}

@@ -1,5 +1,5 @@
 /* Offline copy of the trip planner (registered by app.js). */
-var SHELL="nt-shell-v22",PHOTOS="nt-photos",FONTS="nt-fonts-v1",DATA="nt-data-v1",KEEP=[SHELL,PHOTOS,FONTS,DATA];
+var SHELL="nt-shell-v27",PHOTOS="nt-photos",FONTS="nt-fonts-v1",DATA="nt-data-v1",KEEP=[SHELL,PHOTOS,FONTS,DATA];
 var CORE=["./","index.html","tokens.css","styles.css","app.js","chat.js","config.js"];
 
 self.addEventListener("install",function(e){
@@ -25,7 +25,8 @@ function fresh(req,name,wait){
   return caches.open(name).then(function(c){
     var nav=req.mode==="navigate";
     function saved(){return c.match(req,{ignoreSearch:nav}).then(function(r){return r||(nav?c.match("./").then(function(x){return x||c.match("index.html");}):null);});}
-    var net=fetch(req).then(function(r){if(r.ok)c.put(req,r.clone());return r;});
+    var isLocal=/^(\[::1\]|::1|localhost|127\.0\.0\.1)$/.test(location.hostname);
+    var net=fetch(req,isLocal?{cache:"no-store"}:undefined).then(function(r){if(r.ok)c.put(req,r.clone());return r;});
     return new Promise(function(resolve,reject){var done=false;
       function give(r){if(!done&&r){done=true;resolve(r);}}
       var t=setTimeout(function(){saved().then(give);},wait);

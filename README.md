@@ -126,6 +126,44 @@ python3 -m http.server 8001 --directory docs
 
 Then open `http://localhost:8001/?api=http://localhost:8791` to point the chat at a backend you run yourself with `cd backend && uv run python server.py` (it needs a `backend/.env`; its data files and live plan go in `backend/`). The backend also serves the site itself at `http://localhost:8791/`.
 
+## Host multiple isolated trips (`?trip=<slug>#all`)
+
+There is **no public dashboard or trip catalog** in `docs/config.js` or on screen — travelers only ever see the specific trip link shared with them, and each trip has its own separate password, storage namespace, AI chat, and expense ledger:
+
+- **Direct per-trip links**:
+  - `https://xiao215.github.io/nordic-trip-2027/?trip=nordic-2027#all` (or `http://localhost:8001/?trip=nordic-2027#all` locally)
+  - `https://xiao215.github.io/nordic-trip-2027/?trip=japan-2028#all`
+  - Opening bare `/` without `?trip=` shows only a minimal Trip ID prompt with zero trip names or metadata exposed.
+- **Create & password-protect a new private trip on the same Pi**:
+  1. Prepare the new trip locally in `docs/trips/<slug>/trip.json` and `docs/trips/<slug>/i18n/en.json` (`docs/trips/` is gitignored so private plans never go to GitHub):
+     ```bash
+     python3 scripts/i18n_strings.py japan-2028
+     python3 scripts/build_routes.py japan-2028
+     ```
+  2. Set a dedicated password and push the trip to the Raspberry Pi (`server.py` serves `/t/<slug>/api/...` with strict password isolation — `ACCESS_CODE` never unlocks another `<slug>` and vice versa):
+     ```bash
+     scripts/plan.sh set-code japan-2028 your-group-password
+     scripts/plan.sh push "Initial Japan plan" japan-2028
+     scripts/plan.sh list                                      # inspect all live trips on the Pi
+     ```
+     *(If you run `push` before `set-code`, the Pi automatically generates a fresh random password in `data/trips/<slug>/access.code` and prints it in the response; `scripts/plan.sh get-code <slug>` prints it anytime.)*
+  3. Share `https://xiao215.github.io/nordic-trip-2027/?trip=japan-2028#all` + `your-group-password` with that group — zero edits to `docs/config.js` needed!
+- **Optional serverless static trips (zero backend needed)**:
+  1. Commit `docs/static/<slug>/trip.json` + `docs/static/<slug>/en.json`.
+  2. Add `"<slug>": { planUrl: "static/<slug>/trip.json", i18nUrl: "static/<slug>/en.json" }` under `staticTrips` in `docs/config.js`.
+
+### Automatic UI derivation & optional `trip.json` overrides
+
+Everything on screen adapts automatically to `trip.json`, with optional fields when you want manual curation:
+
+- **Brand, page `<title>`, & nav tabs**: Derived from `title` / `titleEn` (or optional `brand` / `brandEn`). Nav tabs (`风物 Guide`, `影像 Photos`, `准备 Prep`) hide automatically if a trip has no stories, photos, or prep/booking items.
+- **Highlights carousel (`#jewelsSec`)**: Auto-curates up to 13 scenic stops chronologically across all visited countries. Override with `"highlights": [["place_id", "中文短注", "English caption"], ...]` or per-stop/place `"tagline"`.
+- **City & landmark guides (`#guide`)**: Any place with `"isCity": true` or a `"城市画像"` / `"City portrait"` story chapter becomes a city card with auto-computed visit dates and regional landmark stories. Override with `"guideCities": [{"id": "kyoto", "c": "jp", "from": "2028-04-05", "to": "2028-04-08"}]`.
+- **Visas & passport profiles (`#prep`)**: Built dynamically from `entry.passports`, `entry.live`, and `entry.profiles` (supports any passport or residence keys, e.g. `"us"`, `"ca"`, `"cn-us"`), or hidden automatically when `entry` is omitted.
+- **Currencies, climate & telemetry**: Local currencies resolve automatically for 75+ ISO country codes (or `countries.<id>.currency`), climate normals use each day's actual month (`Typical April`, `Typical October`, etc.), and latitude/daylight tiles adapt to northern, southern, or mid-latitude routes. Override cost estimates with `"budget": { "currency": "USD", "categories": [{"k": "fly", "zh": "往返机票", "en": "Flights", "lo": 900, "hi": 1300}, ...] }`.
+- **Assistant starter prompts**: Generated from your route's hikes/drives, unbooked stays, travel month, and countries, or overridden via `"chatSuggestions": { "zh": [...], "en": [...] }`.
+- **Local multi-JSON preview**: Test another JSON locally without replacing `docs/trip.json` via `http://localhost:8001/?plan=japan.json&i18n=i18n/japan-en.json`.
+
 ## Host the frontend
 
 GitHub Pages serving `docs/` from `main`, at `https://xiao215.github.io/nordic-trip-2027/`.

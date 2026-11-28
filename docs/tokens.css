@@ -1,10 +1,10 @@
-/* Nordic Trip 2027 — Tailored Nordic Travel Design Tokens
+/* Editorial Travel & Route Planner — Design Tokens
  * Combines clean editorial typography (Inter + JetBrains Mono) with clear 8-10px cards,
- * soft fjord-mist canvas separation, and rich Nordic country & activity colors.
+ * soft mist/slate canvas separation, and country & activity accent tokens.
  */
 
 :root {
-  /* Surfaces — Cool Nordic Fjord Mist canvas + Crisp White cards */
+  /* Surfaces — Soft mist canvas + Crisp white cards */
   --bg: #eef2f5;
   --surface: #ffffff;
   --surface-2: #f5f7f9;

@@ -3,10 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<title>Nordic Trip 2027</title>
-<meta name="description" content="July – August 2027 · Nordic &amp; Baltic trip: daily itinerary, interactive route maps, photographic archive, bookings, and shared ledger.">
+<title>Trip Planner</title>
+<meta name="description" id="metaDesc" content="Interactive daily itinerary, route maps, city guides, photographic archive, bookings, and shared expense ledger.">
 <meta name="theme-color" id="themeMeta" content="#eef2f5">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231F5678'/%3E%3Cpath d='M4 23l7-10 4 5 5-9 8 14z' fill='%23ffffff'/%3E%3Ccircle cx='23' cy='8' r='2.5' fill='%23F59E0B'/%3E%3C/svg%3E">
+<script src="config.js"></script>
 <script>
 (function(){try{var t=JSON.parse(localStorage.getItem("nt-theme"));if(t==="dark"||t==="light"){document.documentElement.dataset.theme=t;document.getElementById("themeMeta").content=t==="dark"?"#0b1015":"#eef2f5";}}catch(e){}})();
 </script>
@@ -20,28 +21,28 @@
 
 <header class="sticky" id="sticky">
   <nav class="topbar" aria-label="Main navigation" data-i18n-aria-label="主导航">
-    <a class="brand" id="brandLink" href="#all" data-i18n-aria-label="北欧之旅 2027" aria-label="Nordic Trip 2027">
+    <a class="brand" id="brandLink" href="#all" aria-label="Trip overview">
       <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7"/><path d="M4 23l7-10 4 5 5-9 8 14z"/><circle cx="23" cy="8" r="2.5"/></svg>
-      <span id="brandName" data-i18n="北欧之旅">北欧之旅</span>
+      <span id="brandName">Trip</span>
     </a>
 
     <div class="nav-tabs" role="tablist" aria-label="Views" data-i18n-aria-label="视图">
-      <button type="button" role="tab" class="nav-tab seg-btn" data-view="all" aria-selected="true">
+      <button type="button" role="tab" class="nav-tab seg-btn" id="allTab" data-view="all" aria-selected="true">
         <svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-2.12 6.36-6.36 2.12 2.12-6.36z"/></svg><span class="lbl" data-i18n="总览">总览</span>
       </button>
-      <button type="button" role="tab" class="nav-tab seg-btn" data-view="day" aria-selected="false">
+      <button type="button" role="tab" class="nav-tab seg-btn" id="dayTab" data-view="day" aria-selected="false">
         <svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span class="lbl" data-i18n="行程">行程</span><small id="daySub"></small>
       </button>
-      <button type="button" role="tab" class="nav-tab seg-btn" data-view="guide" aria-selected="false">
+      <button type="button" role="tab" class="nav-tab seg-btn" id="guideTab" data-view="guide" aria-selected="false">
         <svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg><span class="lbl" data-i18n="风物">风物</span><small id="guideSub"></small>
       </button>
-      <button type="button" role="tab" class="nav-tab seg-btn" data-view="photos" aria-selected="false">
+      <button type="button" role="tab" class="nav-tab seg-btn" id="photosTab" data-view="photos" aria-selected="false">
         <svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></svg><span class="lbl" data-i18n="影像">影像</span><small id="photosSub"></small>
       </button>
-      <button type="button" role="tab" class="nav-tab seg-btn" data-view="prep" aria-selected="false">
+      <button type="button" role="tab" class="nav-tab seg-btn" id="prepTab" data-view="prep" aria-selected="false">
         <svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8"/></svg><span class="lbl" data-i18n="准备">准备</span><small id="prepCount"></small>
       </button>
-      <button type="button" role="tab" class="nav-tab seg-btn" data-view="money" aria-selected="false">
+      <button type="button" role="tab" class="nav-tab seg-btn" id="moneyTab" data-view="money" aria-selected="false">
         <svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg><span class="lbl" data-i18n="账本">账本</span><small id="moneySub"></small>
       </button>
     </div>
@@ -115,7 +116,7 @@
           </div>
           <div class="seg-box" id="itinTabs" role="tablist">
             <button type="button" role="tab" class="seg-opt" data-itin="cal" aria-selected="true"><span data-i18n="日历">日历</span></button>
-            <button type="button" role="tab" class="seg-opt" data-itin="list" aria-selected="false"><span data-i18n="列表">列表</span> <small id="itinListCnt">32</small></button>
+            <button type="button" role="tab" class="seg-opt" data-itin="list" aria-selected="false"><span data-i18n="列表">列表</span> <small id="itinListCnt"></small></button>
           </div>
         </div>
         <div class="mobile-map-slot" id="overviewMapSlot"></div>
@@ -336,7 +337,6 @@
   </aside>
 </div>
 
-<script src="config.js"></script>
 <script src="app.js"></script>
 <script src="chat.js"></script>
 </body>

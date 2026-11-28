@@ -1,18 +1,19 @@
 (function(){
 "use strict";
-/* Nordic Trip 2027 — Tailored Nordic Cards & Route Planner
- * Views: Overview (#all), Itinerary / Day (#YYYY-MM-DD), Photos (#photos), Prep (#prep), Ledger (#money).
- * Combines clean Inter + JetBrains Mono typography with structured 8-10px cards,
- * country-colored route ribbon & map polylines, photo-topped 4-week calendar,
- * highlights strip, weather/glance card, color-coded timeline badges, and boarding-pass flight blocks.
+/* Editorial Travel & Route Planner — Data-Driven Frontend
+ * Views: Overview (#all), Itinerary / Day (#YYYY-MM-DD), Guide (#guide), Photos (#photos), Prep (#prep), Ledger (#money).
+ * Zero trip-specific hardcoding: every route, place, highlight, city portrait, visa profile,
+ * currency set, climate label, and assistant prompt derives from docs/trip.json (+ docs/i18n/en.json).
  */
 
 var CFG=window.TRIP_CONFIG||{};
+var PFX=CFG.storagePrefix||"nt-";
 var wide=window.matchMedia?matchMedia("(min-width: 821px)"):{matches:true};
 var OUTDOORS={hike:1,glacier:1,visit:1,sight:1,water:1,city:1};
 var SCENIC={visit:1,sight:1,hike:1,glacier:1,water:1,camp:1,city:1};
 var WK=["周日","周一","周二","周三","周四","周五","周六"],WKEN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 var MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+var MON_FULL=["January","February","March","April","May","June","July","August","September","October","November","December"];
 var MODE={drive:"开车",flight:"航班",ferry:"渡轮",train:"火车",bus:"巴士",walk:"步行",bike:"骑行"};
 var MODEEN={drive:"drive",flight:"flight",ferry:"ferry",train:"train",bus:"bus",walk:"walk",bike:"bike"};
 
@@ -35,7 +36,9 @@ var KCOL={
 
 /* ---------- Small Utilities ---------- */
 var $=function(id){return document.getElementById(id);};
-function store(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v));}catch(e){return null;}}
+var GLOBAL_KEYS={"nt-theme":1,"nt-names":1,"nt-cur":1,"nt-fx":1};
+function sk(k){if(GLOBAL_KEYS[k])return k;return k.indexOf("nt-")===0?PFX+k.slice(3):PFX+k;}
+function store(k,v){var key=sk(k);try{if(v===undefined)return JSON.parse(localStorage.getItem(key));localStorage.setItem(key,JSON.stringify(v));}catch(e){return null;}}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function pad2(n){return (n<10?"0":"")+n;}
 function mins(s){var p=s.split(":");return +p[0]*60+ +p[1];}
@@ -57,7 +60,8 @@ function along(pts,f){
 }
 function nowIn(tz){var p={};new Intl.DateTimeFormat("en-CA",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date()).forEach(function(x){p[x.type]=x.value;});
   return {date:p.year+"-"+p.month+"-"+p.day,mins:+p.hour*60+ +p.minute};}
-function homeToday(){return nowIn("America/Toronto").date;}
+function browserTz(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";}catch(e){return "UTC";}}
+function homeToday(){var tz=CFG.homeTz||(T&&T.homeTz)||browserTz();try{return nowIn(tz).date;}catch(e){return new Date().toISOString().slice(0,10);}}
 function daysBetween(a,b){return Math.round((Date.parse(b+"T12:00:00Z")-Date.parse(a+"T12:00:00Z"))/864e5);}
 function addDays(d,n){return new Date(Date.parse(d+"T12:00:00Z")+n*864e5).toISOString().slice(0,10);}
 function wkday(d){return new Date(d+"T12:00:00Z").getUTCDay();}
@@ -97,26 +101,28 @@ function normEnPunct(s){return en()?String(s).replace(/、/g,", "):String(s);}
 function L(s){if(s==null)return "";var r=en()&&EN[s]!=null?EN[s]:s;return normEnPunct(r);}
 
 var UIEN={
-  "北欧之旅":"Nordic Trip","北欧 2027":"NORDIC 2027","北欧之旅 2027":"Nordic Trip 2027",
+  "私享行程链接":"PRIVATE ITINERARY","打开专属行程":"Open your itinerary",
+  "请打开同行人分享的专属行程链接，或输入行程代号进入。":"Open the direct link shared with your group, or enter your trip ID below.",
+  "行程代号":"Trip ID","前往":"Open","找不到该行程，请检查链接或行程代号。":"Trip not found. Check your link or trip ID.",
+  "该行程尚未配置独立访问码。":"Access code has not been configured for this trip yet.",
   "总览":"Overview","行程":"Itinerary","风物":"Guide","影像":"Photos","准备":"Prep","账本":"Ledger",
-  "城市与风物志":"CITIES & DEEP-DIVES","沿途九城与风物深读":"Cities, History & Stories",
-  "01 / 沿途九城志":"01 / NINE CITIES","沿途九座城市画像":"Nine Cities Along the Route",
-  "02 / 地标与自然专页":"02 / LANDMARK STORIES","重点地标 · 历史与人文故事":"Landmarks, History & Local Lore",
+  "城市与风物志":"CITIES & DEEP-DIVES","沿途城市与风物深读":"Cities, History & Stories","沿途风物与人文深读":"Landmarks, History & Stories",
+  "01 / 沿途城市志":"01 / CITIES ALONG THE ROUTE","沿途 {c} 座城市画像":"{c} Cities Along the Route",
+  "01 / 地标与自然专页":"01 / LANDMARK STORIES","02 / 地标与自然专页":"02 / LANDMARK STORIES","重点地标 · 历史与人文故事":"Landmarks, History & Local Lore",
   "阅读城市专页 →":"Read city guide →","阅读深度专页 →":"Read full story →","深度专页":"Full story",
   "{n} 篇专题":"{n} chapters","资料来源 · {n}":"Sources · {n}","约 {n} 分钟读完":"{n} min read","← 返回风物志":"← All guides","← 返回 {d} 行程":"← Back to {d}",
   "在本趟行程中":"IN YOUR ITINERARY","本城及周边深度专页":"Deep-Dive Stops in This Region",
-  "上一篇":"Previous","下一篇":"Next","9 城 · {n} 处深度考据与人文故事":"9 cities · {n} deep-dive place stories",
+  "上一篇":"Previous","下一篇":"Next","{c} 座城市 · {n} 处深度考据与人文故事":"{c} cities · {n} deep-dive place stories","{n} 处深度考据与人文故事":"{n} deep-dive place stories",
   "主导航":"Main navigation","问行程助手":"Ask trip assistant","视图":"Views","价格换算":"Currency","货币":"Currency","语言":"Language",
   "切换深浅主题":"Switch theme","问助手":"Ask","问行程助手（⌘K）":"Ask trip assistant (⌘K)",
   "前一天":"Previous day","后一天":"Next day","选择日期":"Choose a day","前后日期导航":"Previous and next day",
   "离线模式：已缓存行程与照片可读；地图、助手与同步需联网":"Offline: cached itinerary and photos available; map, assistant, and sync require signal",
   "正在载入行程…":"Loading itinerary…",
   "行程数字总览":"Trip by the numbers","路线分段":"Route legs",
-  "01 / 路线与日历":"01 / ROUTE & CALENDAR","01 / 路线与四周日历":"01 / ROUTE & CALENDAR",
-  "全程路线与日历":"Route & daily calendar","四周行程总览":"Route & daily calendar","日历":"Calendar","四周日历":"Calendar","列表":"List",
+  "01 / 路线与日历":"01 / ROUTE & CALENDAR","全程路线与日历":"Route & daily calendar","日历":"Calendar","列表":"List",
   "02 / 沿途高光":"02 / HIGHLIGHTS","高光时刻":"Highlights along the route","往左翻":"Scroll left","往右翻":"Scroll right",
   "03 / 筹备与预算":"03 / READINESS & BUDGET","行前雷达与人均预算":"Booking radar & cost estimate",
-  "04 / 路线分段":"04 / ROUTE LEGS","路线分段详情":"Route legs","{c} 国 {l} 段详情":"{l} legs across {c} countries","五国六段详情":"Route legs",
+  "04 / 路线分段":"04 / ROUTE LEGS","路线分段详情":"Route legs","{c} 国 {l} 段详情":"{l} legs across {c} countries","{l} 段路线详情":"{l} route legs",
   "当日时间轴":"DAILY TIMELINE","在地图打开路线":"Open route in Maps","显示地图":"Show map","收起地图":"Hide map",
   "影像档案":"PHOTOGRAPHIC ARCHIVE","沿途风物影像志":"Places along the route","按国家筛选":"Filter by country",
   "01 / 签证与入境":"01 / ENTRY & VISAS","签证与入境":"Visas and entry",
@@ -132,14 +138,16 @@ var UIEN={
   "提问或发张小票记账…":"Ask about the itinerary, or attach a receipt…","输入问题":"Message trip assistant",
   "浏览每日行程":"Explore itinerary","查看今日行程":"Open today's schedule",
   "全部预订":"Bookings","影像 · {n}":"Photos · {n}","距离出发 {n} 天":"{n}d to go","明天出发":"Departs tomorrow","旅途第 {n} 天":"Day {n} on the road",
-  "行程跨度":"Trip span","{d} 天 · {c} 国":"{d}d · {c} countries","{n} 晚 · {u} 种货币":"{n} nights · {u} currencies",
-  "公路自驾":"Road trip","约 {h}h 车程 · {s} 段":"~{h}h · {s} drives",
-  "航海与铁道":"Air, sea & rail","{f} 航班 · {b} 渡轮":"{f} flights · {b} ferries","{t} 趟火车 · 1 晚过夜邮轮":"{t} rail legs · 1n ship",
-  "徒步与冰川":"Trails & ice","{h} 段徒步":"{h} hikes","{w} 座瀑布 · {g} 处冰川":"{w} waterfalls · {g} glaciers",
-  "最北纬度":"Northernmost","{p} · 距北极圈 {k} km":"{p} · {k} km to 66.6°N",
-  "盛夏日照":"Summer daylight","最长白昼 {t}（{d}）":"Peak {t} ({d})",
+  "行程跨度":"Trip span","{d} 天 · {c} 国":"{d}d · {c} countries","{d} 天":"{d} days","{n} 晚 · {u} 种货币":"{n} nights · {u} currencies",
+  "公路自驾":"Road trip","城际交通":"Transit legs","约 {h}h 车程 · {s} 段":"~{h}h · {s} drives","{s} 段大交通":"{s} transit legs",
+  "航海与铁道":"Air, sea & rail","{f} 航班 · {b} 渡轮":"{f} flights · {b} ferries","{f} 趟航班":"{f} flights","{t} 趟火车 · 1 晚过夜邮轮":"{t} rail legs · 1n ship","{t} 趟火车":"{t} rail legs",
+  "徒步与冰川":"Trails & ice","户外与奇观":"Trails & nature","{h} 段徒步":"{h} hikes","{n} 处自然风物":"{n} outdoor stops","{w} 座瀑布 · {g} 处冰川":"{w} waterfalls · {g} glaciers",
+  "最北纬度":"Northernmost","最南纬度":"Southernmost","纬度跨度":"Latitude span",
+  "{p} · 距北极圈 {k} km":"{p} · {k} km to 66.6°N","{p} · 北极圈以北 {k} km":"{p} · {k} km N of 66.6°N",
+  "盛夏日照":"Summer daylight","沿途日照":"Daylight hours","最长白昼 {t}（{d}）":"Peak {t} ({d})",
   "{d} 天 · {n} 晚（{s} 晚住宿 + 1 晚过夜邮轮） · 自驾 {k} km · {f} 趟航班 · {b} 趟渡轮":"{d} days · {n} nights ({s} stays + 1 overnight ferry) · {k} km driving · {f} flights · {b} ferries",
   "{d} 天 · {n} 晚 · 自驾 {k} km · {f} 趟航班":"{d} days · {n} nights · {k} km driving · {f} flights",
+  "{d} 天 · {n} 晚 · {f} 趟航班 · {t} 趟火车":"{d} days · {n} nights · {f} flights · {t} rail legs",
   "进入该段 →":"Open leg →","展开详情":"Details","规划中":"Being planned","草案":"Draft","当日返程":"Fly home",
   "住 ":"Stay: ","不挪地方":"Local day","无自驾":"No driving","{n} 处站点":"{n} stops",
   "节奏":"PACE","轻松":"Easy","适中":"Moderate","很满":"Full",
@@ -149,20 +157,22 @@ var UIEN={
   "{h} 项抢手 · {l} 项待开放":"{h} priority · {l} opening later","点击色条查看分项占比":"Click a color bar to inspect share",
   "开放预订":"Open now","尽早":"ASAP","{n} 天后开放":"Opens in {n}d","明天开放":"Opens tomorrow","今天开放":"Opens today",
   "人均费用估算":"Estimated cost per person","{n}人":"{n}p","约 {a}–{b} / 天 · {c}":"~{a}–{b}/day · {c}",
-  "机票与邮轮":"Flights & ferry","{n} 晚住宿（另 1 晚邮轮）":"{n}n stays (+1n ferry)","租车与油费 ÷{n}":"Car & fuel ÷{n}","餐饮与超市":"Food & groceries","门票与活动":"Tours & activities",
+  "机票与邮轮":"Flights & ferry","机票与长途交通":"Flights & transit","{n} 晚住宿（另 1 晚邮轮）":"{n}n stays (+1n ferry)","{n} 晚住宿":"{n}n stays",
+  "租车与油费 ÷{n}":"Car & fuel ÷{n}","城际与市内交通":"Local & rail transit","餐饮与超市":"Food & groceries","门票与活动":"Tours & activities",
   "打开共享账本 →":"Open shared ledger →","已记 {n} 笔 · 共 {t}":"{n} logged · {t}",
   "第 {i} / {n} 天":"DAY {i} OF {n}","天气":"Weather","日照":"Daylight","交通":"Transit","户外":"Outdoors","住宿":"Stay",
-  "7 月常年":"Typical July","约 {n} 天有雨":"~{n} rainy days","风速 {n} m/s":"Wind {n} m/s","降水 {n}%":"{n}% rain","极昼":"Midnight sun",
+  "约 {n} 天有雨":"~{n} rainy days","风速 {n} m/s":"Wind {n} m/s","降水 {n}%":"{n}% rain","极昼":"Midnight sun","极夜":"Polar night",
   "注意":"HEADS-UP","带上":"BRING","当日预订":"BOOKINGS","已订":"Booked","待订":"Open",
   "{n} 个节点":"{n} STOPS","现在":"NOW","直飞":"Nonstop","官网":"Official site","导航":"Directions","询问助手":"Ask assistant",
   "背景与考据":"Background","可选":"Optional","回到起点":"loop to start","{n} 站":"{n} stops","步行 {t}":"{t} walk","整条步行导航":"Walk directions",
   "正在载入第 {d} 天照片 · {a} / {b}":"Loading Day {d} · {a} / {b} photos",
   "正在载入影像 · {a} / {b}":"Loading archive · {a} / {b} photos",
   "{p} 张照片 · 覆盖 {s} 处地点 · {a} – {b}":"{p} photographs across {s} places · {a} – {b}",
-  "多伦多":"Toronto","凯夫拉维克":"Keflavík","伦敦":"London","英国":"UK","奥斯陆":"Oslo","卑尔根":"Bergen","斯德哥尔摩":"Stockholm","哥本哈根":"Copenhagen","塔林":"Tallinn","格但斯克":"Gdańsk","赫尔辛基":"Helsinki",
   "全部":"All","全部照片":"All plates","每处一张":"One per place","第 {n} 天 →":"Day {n} →",
-  "全部同行人":"All travelers","中国护照 · 加拿大":"Chinese · Canada","中国护照 · 英国":"Chinese · UK","中国护照 · 中国":"Chinese · China","加拿大护照":"Canadian",
-  "选择护照类型以筛选对应的签证、ETIAS 与入境步骤（仅保存在本设备）。":"Select a passport profile above to filter visa, ETIAS, and entry steps (saved on this device).",
+  "全部同行人":"All travelers",
+  "选择护照类型以筛选对应的签证、电子旅行授权与入境步骤（仅保存在本设备）。":"Select a passport profile to filter visa, travel authorization, and entry steps (saved on this device).",
+  "选择护照以查看对应的签证与入境步骤":"Choose your passport for visa & entry steps",
+  "选护照":"Pick passport",
   "查看对应预订 →":"Open booking →",
   "现在可订":"Do now","稍后开放":"Opens later","已完成":"Booked",
   "打开 {w}":"Open {w}","标记已订":"Mark booked","取消已订":"Unmark booked","全员已订":"Booked (shared)","展开步骤":"All steps",
@@ -171,7 +181,7 @@ var UIEN={
   "已缓存 {a} / {b} 张高清照片":"{a} / {b} offline photos cached","正在下载 {a} / {b}…":"Downloading {a} / {b}…","下载离线照片（约 {m} MB）":"Cache photos offline (~{m} MB)",
   "{n} 张下载失败，联网后可重试":"{n} failed; retry with a stronger connection",
   "行程、最近看过的天气与汇率在首次打开后自动保存在本设备":"Itinerary, recent weather, and FX rates save automatically on first visit",
-  "地图底图与行程助手需联网；出发前请在 Google Maps 下载五国离线地图":"Interactive map tiles and assistant need signal; download offline country maps in Google Maps before departure",
+  "地图底图与行程助手需联网；出发前建议在 Google Maps 下载沿途离线地图":"Interactive map tiles and assistant need signal; download offline maps along the route in Google Maps before departure",
   "资料来源：":"Sources: ","天气数据：Open-Meteo":"Weather: Open-Meteo",
   "按 {c} 折算结算":"Settled in {c}",
   "共享账本需要行程访问码才能同步团队账目。":"Shared group ledger requires your trip access code to sync expenses.",
@@ -182,7 +192,7 @@ var UIEN={
   "先在上方添加同行成员，即可开始记录每笔开销与分摊。":"Add travelers above to start logging shared expenses.",
   "累计支出":"Total spent","{n} 笔记录":"{n} entries","成员":"Traveler","已付":"Paid","应摊":"Share","差额":"Balance",
   "结清方案":"Settlement","{a} 支付给 {b}":"{a} → {b}","账目已平，无需转账。":"All balances settled.",
-  "记一笔开销":"Log an expense","项目说明（例：Bónus 超市采购）":"Description (e.g. groceries at Bónus)","金额":"Amount","日期":"Date","谁付的":"Paid by","平摊给":"Split","保存记录":"Save expense",
+  "记一笔开销":"Log an expense","项目说明（例：超市采购、加油、晚餐）":"Description (e.g. groceries, fuel, dinner)","金额":"Amount","日期":"Date","谁付的":"Paid by","平摊给":"Split","保存记录":"Save expense",
   "暂无开销记录。":"No expenses logged yet.","{p} 付款":"Paid by {p}","全员平摊":"split equally","个人消费":"personal","{n} 人平摊（{w}）":"split {n} ways ({w})","待同步":"pending",
   "请输入大于 0 的金额。":"Enter an amount greater than 0.","请至少选择一人分摊。":"Select at least one person.",
   "确定删除「{w}」？":"Delete “{w}”?","确定移除成员 {p}？":"Remove {p}?","{p} 名下仍有账目，请先删除相关记录。":"{p} still has logged expenses.",
@@ -192,8 +202,15 @@ var UIEN={
 
 function U(s,v){
   var r=en()&&UIEN[s]!=null?UIEN[s]:s;
-  if(en()&&v&&v.n===1){
-    r=r.replace(/\{n\} stops/g,"1 stop").replace(/\{n\} STOPS/g,"1 STOP").replace(/\{n\} hikes/g,"1 hike");
+  if(en()&&v){
+    if(v.n===1)r=r.replace(/\{n\} stops/g,"1 stop").replace(/\{n\} STOPS/g,"1 STOP").replace(/\{n\} hikes/g,"1 hike").replace(/\{n\} outdoor stops/g,"1 outdoor stop").replace(/\{n\} chapters/g,"1 chapter").replace(/\{n\} deep-dive place stories/g,"1 deep-dive place story").replace(/\{n\} itineraries/g,"1 itinerary");
+    if(v.h===1)r=r.replace(/\{h\} hikes/g,"1 hike");
+    if(v.f===1)r=r.replace(/\{f\} flights/g,"1 flight");
+    if(v.b===1)r=r.replace(/\{b\} ferries/g,"1 ferry");
+    if(v.s===1)r=r.replace(/\{s\} drives/g,"1 drive").replace(/\{s\} transit legs/g,"1 transit leg");
+    if(v.c===1)r=r.replace(/\{c\} cities/g,"1 city").replace(/\{c\} Cities/g,"1 City").replace(/\{c\} countries/g,"1 country");
+    if(v.t===1)r=r.replace(/\{t\} rail legs/g,"1 rail leg");
+    if(v.u===1)r=r.replace(/\{u\} currencies/g,"1 currency");
   }
   return v?r.replace(/\{(\w+)\}/g,function(_,k){return v[k];}):r;
 }
@@ -208,35 +225,76 @@ function kindLabel(k){
 }
 
 /* ---------- Currency ---------- */
-var CUR=["CAD","CNY","USD"].indexOf(store("nt-cur"))>=0?store("nt-cur"):"local";
-var FX=null,FXAT=null,CSYM={CAD:"C$",CNY:"¥",USD:"US$"};
-var SYMCODE={"US$":"USD","$":"USD","USD":"USD","C$":"CAD","CA$":"CAD","CAD":"CAD","€":"EUR","EUR":"EUR","PLN":"PLN","DKK":"DKK","SEK":"SEK","NOK":"NOK","ISK":"ISK","CNY":"CNY"};
+var COUNTRY_CURRENCY={
+  is:"ISK",fo:"DKK",no:"NOK",se:"SEK",dk:"DKK",fi:"EUR",ee:"EUR",lv:"EUR",lt:"EUR",pl:"PLN",
+  de:"EUR",fr:"EUR",it:"EUR",es:"EUR",pt:"EUR",nl:"EUR",be:"EUR",at:"EUR",ie:"EUR",gr:"EUR",
+  hr:"EUR",si:"EUR",sk:"EUR",mt:"EUR",cy:"EUR",lu:"EUR",ad:"EUR",mc:"EUR",sm:"EUR",va:"EUR",
+  ch:"CHF",li:"CHF",gb:"GBP",uk:"GBP",cz:"CZK",hu:"HUF",ro:"RON",bg:"BGN",rs:"RSD",tr:"TRY",
+  us:"USD",ca:"CAD",mx:"MXN",cr:"CRC",pa:"USD",pe:"PEN",cl:"CLP",ar:"ARS",br:"BRL",co:"COP",
+  jp:"JPY",kr:"KRW",cn:"CNY",hk:"HKD",tw:"TWD",mo:"MOP",sg:"SGD",th:"THB",vn:"VND",my:"MYR",
+  id:"IDR",ph:"PHP",in:"INR",lk:"LKR",np:"NPR",ae:"AED",qa:"QAR",il:"ILS",jo:"JOD",
+  ma:"MAD",eg:"EGP",za:"ZAR",ke:"KES",tz:"TZS",au:"AUD",nz:"NZD",fj:"FJD"
+};
+var ZERO_DEC={ISK:1,JPY:1,KRW:1,VND:1,CLP:1,HUF:1};
+function countryCur(c){
+  if(!c)return "";
+  var co=T&&T.countries&&T.countries[c];
+  return (co&&co.currency)||COUNTRY_CURRENCY[String(c).toLowerCase()]||"";
+}
+function tripCurrencies(){
+  var out=[],seen={};
+  if(!T)return out;
+  DATES.forEach(function(d){var cu=countryCur(cOf(d));if(cu&&!seen[cu]){seen[cu]=1;out.push(cu);}});
+  Object.keys(T.countries||{}).forEach(function(c){var cu=countryCur(c);if(cu&&!seen[cu]){seen[cu]=1;out.push(cu);}});
+  return out;
+}
+
+var CUR=["CAD","CNY","USD","EUR"].indexOf(store("nt-cur"))>=0?store("nt-cur"):"local";
+var FX=null,FXAT=null;
+var CSYM={CAD:"C$",CNY:"¥",USD:"US$",EUR:"€",GBP:"£",JPY:"JP¥",AUD:"A$",NZD:"NZ$",CHF:"CHF ",HKD:"HK$",SGD:"S$"};
+var MSYM={CAD:"C$",USD:"US$",CNY:"¥",EUR:"€",GBP:"£",JPY:"JP¥",AUD:"A$",NZD:"NZ$",HKD:"HK$",SGD:"S$"};
+var SYMCODE={
+  "US$":"USD","$":"USD","USD":"USD","C$":"CAD","CA$":"CAD","CAD":"CAD","A$":"AUD","AUD":"AUD",
+  "NZ$":"NZD","NZD":"NZD","HK$":"HKD","HKD":"HKD","S$":"SGD","SGD":"SGD","NT$":"TWD","TWD":"TWD",
+  "€":"EUR","EUR":"EUR","£":"GBP","GBP":"GBP","CHF":"CHF","JPY":"JPY","JP¥":"JPY","KRW":"KRW",
+  "THB":"THB","MXN":"MXN","PLN":"PLN","DKK":"DKK","SEK":"SEK","NOK":"NOK","ISK":"ISK","CNY":"CNY","CZK":"CZK","HUF":"HUF"
+};
 var NUM="(\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?)";
-var RE_PRE=new RegExp("(?<![A-Za-z])(US\\$|CA\\$|C\\$|€|\\$|(?:USD|CAD|EUR|PLN|DKK|SEK|NOK|ISK|CNY)(?=\\s|\\d))\\s?"+NUM+"(?:\\s*[–-]\\s*(?:US\\$|CA\\$|C\\$|€|\\$)?\\s?"+NUM+")?","g");
-var RE_SUF=new RegExp(NUM+"(?:\\s*[–-]\\s*"+NUM+")?\\s?(ISK|NOK|SEK|DKK|EUR|PLN|CAD|USD|CNY)(?![A-Za-z])","g");
+var ISO_PRE="USD|CAD|EUR|GBP|CHF|JPY|KRW|AUD|NZD|HKD|SGD|TWD|THB|MXN|PLN|DKK|SEK|NOK|ISK|CNY|CZK|HUF";
+var SYM_PRE="US\\$|CA\\$|C\\$|NZ\\$|HK\\$|NT\\$|A\\$|S\\$|JP¥|€|£|\\$";
+var RE_PRE=new RegExp("(?<![A-Za-z])("+SYM_PRE+"|(?:"+ISO_PRE+")(?=\\s|\\d))\\s?"+NUM+"(?:\\s*[–-]\\s*(?:"+SYM_PRE+")?\\s?"+NUM+")?","g");
+var RE_SUF=new RegExp(NUM+"(?:\\s*[–-]\\s*"+NUM+")?\\s?("+ISO_PRE+")(?![A-Za-z])","g");
 
 function fmtMoney(v){
+  var sym=CSYM[CUR]||(CUR+" ");
   var a=Math.abs(v),r=a>=1000?Math.round(v/10)*10:a>=10?Math.round(v):a>=1?Math.round(v*10)/10:Math.round(v*100)/100;
-  return CSYM[CUR]+r.toLocaleString("en-US",{maximumFractionDigits:2});
+  return sym+r.toLocaleString("en-US",{maximumFractionDigits:ZERO_DEC[CUR]?0:2});
 }
 function money(s,hold){
   if(CUR==="local"||!FX)return s;
+  var sym=CSYM[CUR]||(CUR+" ");
   function conv(m,code,a,b){
     if(!code||code===CUR||!FX[code]||!FX[CUR])return m;
-    var f=function(x){return +x.replace(/,/g,"")/FX[code]*FX[CUR];},t=fmtMoney(f(a))+(b?"–"+fmtMoney(f(b)).replace(CSYM[CUR],""):"");
+    var f=function(x){return +x.replace(/,/g,"")/FX[code]*FX[CUR];},t=fmtMoney(f(a))+(b?"–"+fmtMoney(f(b)).replace(sym,""):"");
     return hold?hold('<span class="pl money" data-lo="'+esc(m)+'">'+esc(t)+"</span>"):t;
   }
-  return s.replace(RE_PRE,function(m,sym,a,b){return conv(m,SYMCODE[sym],a,b);}).replace(RE_SUF,function(m,a,b,code){return conv(m,code,a,b);});
+  return s.replace(RE_PRE,function(m,sp,a,b){return conv(m,SYMCODE[sp],a,b);}).replace(RE_SUF,function(m,a,b,code){return conv(m,code,a,b);});
 }
 function curContext(){
   if(CUR==="local"||!FX)return "";
-  return CUR+" (1 "+CUR+" = "+["ISK","NOK","SEK","DKK","EUR","PLN"].filter(function(k){return FX[k];}).map(function(k){return (FX[k]/FX[CUR]).toFixed(2)+" "+k;}).join(", ")+")";
+  var list=tripCurrencies().filter(function(k){return k!==CUR&&FX[k];});
+  if(!list.length)return CUR;
+  return CUR+" (1 "+CUR+" = "+list.map(function(k){
+    var r=FX[k]/FX[CUR];
+    return r.toFixed(r>=20?0:2)+" "+k;
+  }).join(", ")+")";
 }
 function loadFx(){
-  var c=store("nt-fx");if(c&&Date.now()-c.t<12*36e5){FX=Object.assign({PLN:3.92},c.rates);FXAT=c.t;return;}
-  FX=Object.assign({PLN:3.92},(T.fx||{}).rates||{});FXAT=T.fx&&T.fx.date?Date.parse(T.fx.date+"T12:00:00Z"):null;
+  var fallback=Object.assign({USD:1,EUR:0.9,CAD:1.4,CNY:7.1,GBP:0.78,JPY:150,PLN:3.92},(T.fx||{}).rates||{});
+  var c=store("nt-fx");if(c&&Date.now()-c.t<12*36e5){FX=Object.assign({},fallback,c.rates);FXAT=c.t;return;}
+  FX=fallback;FXAT=T.fx&&T.fx.date?Date.parse(T.fx.date+"T12:00:00Z"):null;
   fetch("https://open.er-api.com/v6/latest/USD").then(function(r){return r.ok?r.json():Promise.reject();}).then(function(j){
-    if(j.result!=="success")return;FX=j.rates;FXAT=Date.now();store("nt-fx",{t:FXAT,rates:j.rates});renderCur();if(CUR!=="local")rerender();
+    if(j.result!=="success")return;FX=Object.assign({},fallback,j.rates);FXAT=Date.now();store("nt-fx",{t:FXAT,rates:j.rates});renderCur();if(CUR!=="local")rerender();
   }).catch(function(){});
 }
 
@@ -258,7 +316,8 @@ var ICON={
   train:'<svg viewBox="0 0 20 20"><rect x="5" y="3" width="10" height="11" rx="2"/><path d="M5 9h10M8 17l-2 1.5M12 17l2 1.5"/></svg>',
   bus:'<svg viewBox="0 0 20 20"><rect x="4" y="3" width="12" height="12" rx="2"/><path d="M4 10h12M6 15v2M14 15v2"/></svg>',
   bike:'<svg viewBox="0 0 20 20"><circle cx="5" cy="13.5" r="3"/><circle cx="15" cy="13.5" r="3"/><path d="M5 13.5l3-6h5l2 6"/></svg>',
-  walk:'<svg viewBox="0 0 20 20"><circle cx="11" cy="3.8" r="1.6"/><path d="M8 18l2-5 2 2v3M10 13l1-5-3 2-1 3M11 8l2 3h2.5"/></svg>'
+  walk:'<svg viewBox="0 0 20 20"><circle cx="11" cy="3.8" r="1.6"/><path d="M8 18l2-5 2 2v3M10 13l1-5-3 2-1 3M11 8l2 3h2.5"/></svg>',
+  passport:'<svg viewBox="0 0 20 20"><rect x="4" y="2.2" width="12" height="15.6" rx="2"/><circle cx="10" cy="8.6" r="2.9"/><path d="M7.1 8.6h5.8M10 5.7c1 1 1 4.8 0 5.8M10 5.7c-1 1-1 4.8 0 5.8M7.5 14.3h5"/></svg>'
 };
 
 var WX_SVG={
@@ -294,7 +353,10 @@ function names(id){
 }
 function pn(id,plain){
   var n=names(id);if(!n)return plain?id:esc(id);
-  if(NM==="local")return plain?n.lo:esc(n.lo);
+  if(NM==="local"){
+    var loTxt=(/[^\u0000-\u024f]/.test(n.lo)&&n.en)?n.en:n.lo;
+    return plain?loTxt:esc(loTxt);
+  }
   if(plain||n.lo===n.zh)return plain?n.zh:esc(n.zh);
   return '<span class="pl" data-lo="'+esc(n.lo)+'">'+esc(n.zh)+"</span>";
 }
@@ -333,17 +395,23 @@ var VIEWS={all:1,guide:1,photos:1,prep:1,money:1};
 function LL(x){return typeof x==="string"?N[x]:x;}
 function gPlace(id){var ll=N[id];var u="https://www.google.com/maps/search/?api=1&query="+ll[0]+"%2C"+ll[1];if(GPID[id])u+="&query_place_id="+GPID[id];return u;}
 function gRoute(ids,m){var c=ids.map(function(id){var p=LL(id);return p[0]+","+p[1];});return "https://www.google.com/maps/dir/?api=1&travelmode="+(m||"driving")+"&origin="+encodeURIComponent(c[0])+"&destination="+encodeURIComponent(c[c.length-1])+(c.length>2?"&waypoints="+encodeURIComponent(c.slice(1,-1).join("|")):"");}
-function legOf(d){return T.legs.filter(function(l){return d>=l.from&&d<=l.to;})[0]||null;}
+function legOf(d){return (T.legs||[]).filter(function(l){return d>=l.from&&d<=l.to;})[0]||null;}
 function cOf(d){var D=BYDATE[d];return D?D.c:(legOf(d)||{}).c;}
 function colorOf(d){var c=cOf(d);return (T&&T.countries&&T.countries[c]&&T.countries[c].color)||"#1f5678";}
-function tzOf(d){var c=T.countries[cOf(d)];return (c&&c.tz)||"Atlantic/Reykjavik";}
+function tzOf(d){
+  var c=T&&T.countries&&T.countries[cOf(d)];
+  if(c&&c.tz)return c.tz;
+  var ks=T&&T.countries?Object.keys(T.countries):[];
+  for(var i=0;i<ks.length;i++){if(T.countries[ks[i]]&&T.countries[ks[i]].tz)return T.countries[ks[i]].tz;}
+  return browserTz();
+}
 function day(){return BYDATE[state.date]||null;}
 function dayNum(d){var i=DATES.indexOf(d);return i>=0?i+1:1;}
 function dur(s){if(s.mins)return s.mins;if(!s.start||!s.end)return 0;var d=mins(s.end)-mins(s.start);return d<0?d+1440:d;}
 function liveDate(){for(var i=0;i<DATES.length;i++){if(nowIn(tzOf(DATES[i])).date===DATES[i])return DATES[i];}return null;}
 function dayLabel(d){var D=BYDATE[d];return D?plain(D.short||D.title):U("规划中");}
 
-/* Truthful stay helper: fly-home day (2027-08-01) has stay="cph" only for weather coordinates */
+/* Truthful stay helper: final departure day may set stay solely as a weather coordinate anchor */
 function stayOf(D){
   if(!D||!D.stay)return null;
   if(D.date===T.dates.end||/^无|^none/i.test(D.stayNote||""))return null;
@@ -380,7 +448,12 @@ function trackImages(rootEl,barId,labelFn){
 
 /* ---------- Index & Boot ---------- */
 function index(trip){
-  T=trip;N={};GPID={};DATES=[];BYDATE={};PACE={};
+  T=trip;
+  T.places=T.places||{};T.countries=T.countries||{};T.legs=T.legs||[];T.days=T.days||[];
+  T.bookings=T.bookings||[];T.prep=T.prep||[];T.sources=T.sources||[];
+  if(T.airlines)Object.assign(AIRLINES,T.airlines);
+  if(T.transitOps)Object.assign(TRANSIT_OPS,T.transitOps);
+  N={};GPID={};DATES=[];BYDATE={};PACE={};UTIL_CACHE=null;
   Object.keys(T.places).forEach(function(k){N[k]=T.places[k].ll;if(T.places[k].gid)GPID[k]=T.places[k].gid;});
   for(var d=T.dates.start;d<=T.dates.end;d=addDays(d,1))DATES.push(d);
   T.days.forEach(function(D){
@@ -392,6 +465,7 @@ function index(trip){
     (D.options||[]).forEach(function(o){o.pts=o.geom?decode(o.geom):null;});
     PACE[D.date]=pace(D);
   });
+  GUIDE_CITIES=deriveGuideCities();
   TRIP_STATS=calcTripStats();
 }
 
@@ -424,29 +498,81 @@ function boot(trip){
     lang:function(){return en()?"en":"zh";},
     place:mapPlace,
     photos:function(id,k){var phs=photosOf(id);if(phs.length)openLb(phs.map(function(ph){return {s:{place:id},ph:ph};}),k||0);},
-    goTo:goToPlace
+    goTo:goToPlace,
+    suggestions:buildChatSuggestions
   };
   function viewContext(){
     var D=day(),s=D&&state.sel!=null?D.segs[state.sel]:null;
     var lang=en()?"en":"zh",curTxt=curContext();
     if(state.view==="prep")return {lang:lang,currency:curTxt,day:"Prep",looking_at:"visas, bookings and checklists"};
     if(state.view==="photos")return {lang:lang,currency:curTxt,day:"Photos",looking_at:"photographic archive"};
-    if(state.view==="all")return {lang:lang,currency:curTxt,day:"Overview",looking_at:"route legs, 29-day calendar, highlights, readiness and cost estimate"};
+    if(state.view==="guide")return {lang:lang,currency:curTxt,day:"Guide",looking_at:state.guideId?("deep-dive guide for "+pn(state.guideId,true)):"city portraits and landmark stories"};
+    if(state.view==="all")return {lang:lang,currency:curTxt,day:"Overview",looking_at:"route legs, "+DATES.length+"-day calendar, highlights, readiness and cost estimate"};
     if(state.view==="money")return {lang:lang,currency:curTxt,day:"Ledger",looking_at:"shared expense ledger"};
     return {lang:lang,currency:curTxt,day:state.date+" · "+(D?plain(D.title):"being planned"),looking_at:s?(s.t==="move"?mode(s.mode)+" "+moveLabel(s,true):s.num+". "+plain(s.name||"[["+s.place+"]]")):"whole day"};
   }
   document.dispatchEvent(new CustomEvent("trip:lang"));
   document.dispatchEvent(new CustomEvent("trip:view"));
+  document.dispatchEvent(new CustomEvent("trip:ready"));
+}
+
+function buildChatSuggestions(){
+  if(!T)return [];
+  if(T.chatSuggestions){
+    if(Array.isArray(T.chatSuggestions))return T.chatSuggestions.map(function(s){return plain(s);});
+    var list=T.chatSuggestions[en()?"en":"zh"];
+    if(Array.isArray(list)&&list.length)return list;
+  }
+  var S=TRIP_STATS||calcTripStats(),out=[];
+  var hikeStop=null;
+  T.days.forEach(function(D){D.segs.forEach(function(s){
+    if(!hikeStop&&s.t==="stop"&&(s.kind==="hike"||s.kind==="glacier")&&s.place)hikeStop=s;
+  });});
+  if(hikeStop){
+    var hName=pn(hikeStop.place,true);
+    out.push(en()?"What should we know and pack for "+hName+"?":"去"+hName+"要注意什么？需要准备哪些装备？");
+  }else if(S.driveCnt>0){
+    out.push(en()?"What road, parking, and fuel tips should we watch for?":"沿途自驾的路况、停车和加油要注意什么？");
+  }else{
+    out.push(en()?"Which days have the fullest pace, and how could we ease them?":"哪几天的节奏最满，怎么微调更轻松？");
+  }
+
+  var done=bookedIds(),unbooked=shownBookings().filter(function(b){return !done[b.id];});
+  var stayBk=unbooked.filter(function(b){return /stay|住宿|hotel|酒店|木屋|cabin/i.test(b.id+" "+(b.what||""));})[0]||unbooked[0];
+  if(stayBk){
+    var bShort=plain(stayBk.what).split(/[:：—–]/)[0].trim();
+    out.push(en()?"We booked "+bShort+" — mark it as booked":"我们订好「"+bShort+"」了，标记已订");
+  }
+
+  var mIdx=(+T.dates.start.slice(5,7)||1)-1;
+  var topC=S.countries.slice(0,2).map(function(c){var co=T.countries[c]||{};return en()?(co.en||pn(c,true)):(co.zh||pn(c,true));});
+  if(topC.length){
+    out.push(en()
+      ?"What layers and gear should we pack for "+topC.join(" & ")+" in "+MON_FULL[mIdx]+"?"
+      :(mIdx+1)+" 月去"+topC.join("、")+"要带哪些衣物和装备？");
+  }
+
+  if(hasEntry()){
+    out.push(en()?"Walk me through the visa timeline and entry steps for this trip":"帮我梳理这趟行程的签证申请时间线与入境材料");
+  }else{
+    out.push(en()?"Which flights, stays, or tickets should we lock in first?":"帮我按截止时间梳理最优先要订的项目");
+  }
+  return out.slice(0,4);
 }
 
 /* ---------- Trip Stats & Overview Header ---------- */
 function bookedIds(){var d=store("nt-booked")||{},o={};T.bookings.forEach(function(b){if(b.booked||d[b.id])o[b.id]=1;});return o;}
 
 function calcTripStats(){
-  var days=DATES.length,nights=Math.max(1,days-1),cList=[],cSeen={},curMap={is:"ISK",fo:"DKK",no:"NOK",se:"SEK",ee:"EUR",fi:"EUR",pl:"PLN",dk:"DKK"},curSeen={};
-  DATES.forEach(function(d){var c=cOf(d);if(c&&!cSeen[c]){cSeen[c]=1;cList.push(c);}if(c&&curMap[c])curSeen[curMap[c]]=1;});
-  var driveKm=0,driveMins=0,driveCnt=0,flights=0,ferries=0,trains=0,hikes=0,glaciers=0,falls=0;
-  var seenGl={},seenFall={},maxLat=-90,northPlace="dettifoss",northDate=T.dates.start,firstHikeDate=T.dates.start,hasHike=false;
+  var days=DATES.length,nights=Math.max(1,days-1),cList=[],cSeen={},curSeen={};
+  DATES.forEach(function(d){
+    var c=cOf(d);
+    if(c&&!cSeen[c]){cSeen[c]=1;cList.push(c);}
+    var cu=countryCur(c);
+    if(cu)curSeen[cu]=1;
+  });
+  var driveKm=0,driveMins=0,driveCnt=0,flights=0,ferries=0,trains=0,buses=0,hikes=0,glaciers=0,falls=0,outdoorStops=0;
+  var seenGl={},seenFall={},maxLat=-90,minLat=90,northPlace=null,northDate=T.dates.start,southPlace=null,southDate=T.dates.start,firstHikeDate=T.dates.start,hasHike=false;
   T.days.forEach(function(D){
     D.segs.forEach(function(s){
       var m=dur(s);
@@ -458,46 +584,73 @@ function calcTripStats(){
         }else if(s.mode==="flight")flights++;
         else if(s.mode==="ferry")ferries++;
         else if(s.mode==="train")trains++;
+        else if(s.mode==="bus")buses++;
       }else{
+        if(OUTDOORS[s.kind])outdoorStops++;
         if(s.kind==="hike"){hikes++;if(!hasHike){hasHike=true;firstHikeDate=D.date;}}
         if(s.kind==="glacier"&&s.place&&!seenGl[s.place]){seenGl[s.place]=1;glaciers++;}
         var pl=T.places[s.place]||{};
-        if(s.place&&!seenFall[s.place]&&(/foss|fossen|waterfall/i.test(s.place+" "+(pl.en||"")+" "+(pl.local||""))||/瀑布/.test(pl.zh||""))){
+        if(s.place&&!seenFall[s.place]&&(/foss|fossen|waterfall|falls|cascad|catarat/i.test(s.place+" "+(pl.en||"")+" "+(pl.local||""))||/瀑布/.test(pl.zh||""))){
           seenFall[s.place]=1;falls++;
         }
-        if(s.place&&N[s.place]&&N[s.place][0]>maxLat){
-          maxLat=N[s.place][0];northPlace=s.place;northDate=D.date;
+        if(s.place&&N[s.place]&&!isUtilStop(s.place)){
+          if(N[s.place][0]>maxLat){maxLat=N[s.place][0];northPlace=s.place;northDate=D.date;}
+          if(N[s.place][0]<minLat){minLat=N[s.place][0];southPlace=s.place;southDate=D.date;}
         }
       }
     });
   });
+  if(!northPlace){
+    var pks=Object.keys(N);
+    pks.forEach(function(pid){
+      if(!N[pid])return;
+      if(N[pid][0]>maxLat){maxLat=N[pid][0];northPlace=pid;}
+      if(N[pid][0]<minLat){minLat=N[pid][0];southPlace=pid;}
+    });
+  }
   var sunTotalMins=0,maxSunLen=0,maxSunDate=T.dates.start;
   DATES.forEach(function(d){
     var id=wxPlace(d);
     if(id&&N[id]){
       var st=sunTimes(d,N[id][0],N[id][1],tzOf(d));
-      var len=st.polar==="day"?1440:(st.len||0);
+      var len=st.polar==="day"?1440:st.polar==="night"?0:(st.len||0);
       sunTotalMins+=len;
       if(len>maxSunLen){maxSunLen=len;maxSunDate=d;}
     }
   });
-  var arcticKm=Math.max(1,Math.round((66.563-maxLat)*111.2));
-  var overnightCruise=(T.bookings||[]).some(function(b){return /tallink|过夜邮轮|overnight/i.test(b.id+" "+(b.what||""));});
+  var arcticKm=Math.round(Math.abs(66.563-maxLat)*111.2);
+  var overnightCruise=(T.bookings||[]).some(function(b){return /过夜邮轮|overnight\s*(cruise|ferry|ship)|silja\s*symphony/i.test(b.id+" "+(b.what||""));})
+    ||T.days.some(function(D){return /过夜邮轮|overnight\s*(cruise|ferry|ship)/i.test(D.stayNote||"");});
   var stayNights=Math.max(1,nights-(overnightCruise?1:0));
   return {
     days:days,nights:nights,stayNights:stayNights,overnightCruise:overnightCruise,
-    countries:cList,currencies:Object.keys(curSeen).length||5,
+    countries:cList,currencies:Math.max(1,Object.keys(curSeen).length),
     driveKm:Math.round(driveKm),driveHrs:Math.round(driveMins/60),driveCnt:driveCnt,
-    flights:flights,ferries:ferries,trains:trains,hikes:hikes,glaciers:glaciers,falls:falls,
-    maxLat:maxLat>0?maxLat:65.82,northPlace:northPlace,northDate:northDate,arcticKm:arcticKm,
+    flights:flights,ferries:ferries,trains:trains,buses:buses,
+    hikes:hikes,glaciers:glaciers,falls:falls,outdoorStops:outdoorStops,
+    maxLat:maxLat>-90?maxLat:0,minLat:minLat<90?minLat:0,
+    northPlace:northPlace,northDate:northDate,southPlace:southPlace,southDate:southDate,arcticKm:arcticKm,
     sunHrs:Math.round(sunTotalMins/60),maxSunLen:maxSunLen,maxSunDate:maxSunDate,firstHikeDate:firstHikeDate
   };
 }
 
 function renderHeader(){
   var S=TRIP_STATS||calcTripStats();
-  document.title=en()&&T.titleEn?T.titleEn:T.title;
+  var fullTitle=en()&&T.titleEn?T.titleEn:(T.title||T.titleEn||"Trip Planner");
+  document.title=fullTitle;
   document.documentElement.lang=en()?"en":"zh-Hans";
+
+  var brandZh=T.brand||String(T.title||"行程").replace(/\s+\d{4}$/,"");
+  var brandEn=T.brandEn||String(T.titleEn||T.title||"Trip").replace(/\s+\d{4}$/,"");
+  if($("brandName"))$("brandName").textContent=en()?brandEn:brandZh;
+  if($("brandLink")){$("brandLink").setAttribute("aria-label",fullTitle);$("brandLink").setAttribute("href","#all");}
+  if($("metaDesc")&&T.lede)$("metaDesc").setAttribute("content",plain(T.lede).slice(0,180));
+
+  var archiveList=archivePhotos(false),guideList=allGuideItems();
+  var hasPrepData=!!((T.bookings&&T.bookings.length)||(T.prep&&T.prep.length)||hasEntry());
+  if($("guideTab"))$("guideTab").hidden=!guideList.length;
+  if($("photosTab"))$("photosTab").hidden=!archiveList.length;
+  if($("prepTab"))$("prepTab").hidden=!hasPrepData;
 
   var cHtml=S.countries.map(function(c){
     var co=T.countries[c]||{};
@@ -508,13 +661,13 @@ function renderHeader(){
   var d0=T.dates.start,d1=T.dates.end;
   var span=en()?(MON[+d0.slice(5,7)-1].toUpperCase()+" "+(+d0.slice(8,10))+" – "+MON[+d1.slice(5,7)-1].toUpperCase()+" "+(+d1.slice(8,10))+", "+d1.slice(0,4)+" · "+S.days+" DAYS")
                :(d0.replace(/-/g,".")+" – "+mdPad(d1).replace("/",".")+" · "+S.days+" 天");
-  $("eyebrow").innerHTML='<span class="eyebrow-chain">'+cHtml+'</span><span class="eyebrow-span">'+esc(span)+'</span>';
+  $("eyebrow").innerHTML=(cHtml?'<span class="eyebrow-chain">'+cHtml+'</span>':'')+'<span class="eyebrow-span">'+esc(span)+'</span>';
 
   $("title").innerHTML=en()&&T.titleEn?esc(T.titleEn):esc(T.title)+(T.titleEn?'<span class="en">'+esc(T.titleEn)+"</span>":"");
   $("lede").innerHTML=tx(T.lede);
 
   var live=liveDate(),today=homeToday(),dGo=daysBetween(today,T.dates.start);
-  var P=prepStats(),archiveList=archivePhotos(false);
+  var P=prepStats();
   var ctaDate=live||T.dates.start;
   var ctaLabel=live?U("查看今日行程"):U("浏览每日行程");
   var statusTxt=dGo>1?U("距离出发 {n} 天",{n:dGo}):dGo===1?U("明天出发"):today<=T.dates.end?U("旅途第 {n} 天",{n:1-dGo}):"";
@@ -525,30 +678,62 @@ function renderHeader(){
     var shortBk=plain(nextBk.what).split(/[:：]/)[0].trim();
     var bkSub=nextBk.opens&&nextBk.opens.slice(0,10)>today?(en()?"Opens "+md(nextBk.opens.slice(0,10)):md(nextBk.opens.slice(0,10))+" 开放"):U("开放预订");
     bkChip='<button type="button" class="status-chip amber" data-booking="'+esc(nextBk.id)+'"><span class="dot amber"></span>'+esc(shortBk)+' · '+esc(bkSub)+'</button>';
-  }else{
+  }else if(P.shown.length){
     bkChip='<button type="button" class="status-chip" data-go-view="prep"><span class="dot emerald"></span>'+esc(U("全部预订"))+' · '+P.booked.length+'/'+P.shown.length+'</button>';
   }
 
   $("heroActions").innerHTML=
     '<button type="button" class="btn-primary" data-date="'+esc(ctaDate)+'">'+esc(ctaLabel)+' →</button>'+
     (statusTxt?'<span class="status-chip"><span class="dot sky"></span>'+esc(statusTxt)+'</span>':'')+
-    '<button type="button" class="status-chip" data-go-view="photos"><span class="dot emerald"></span>'+esc(U("影像 · {n}",{n:archiveList.length}))+'</button>'+
+    (archiveList.length?'<button type="button" class="status-chip" data-go-view="photos"><span class="dot emerald"></span>'+esc(U("影像 · {n}",{n:archiveList.length}))+'</button>':'')+
     bkChip;
 
-  $("mapDirBtn").href="https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=Reykjavik,Iceland&destination=Copenhagen,Denmark";
+  var pts=allPts();
+  $("mapDirBtn").href=pts.length>1?gRoute([pts[0],pts[pts.length-1]],S.driveCnt?"driving":"transit"):"https://www.google.com/maps";
 }
 
 /* ---------- 6-Tile Telemetry Card (#funNums) ---------- */
+function fmtLat(v){return Math.abs(v).toFixed(1)+"°"+(v>=0?"N":"S");}
 function renderFunNums(){
   var box=$("funNums");if(!box||!T)return;
   var S=TRIP_STATS||calcTripStats();
+  var latLbl,latVal,latSub,latAct;
+  if(S.maxLat>=55&&S.northPlace){
+    latLbl=U("最北纬度");
+    latVal=fmtLat(S.maxLat);
+    latSub=S.maxLat<66.563?U("{p} · 距北极圈 {k} km",{p:pn(S.northPlace,true),k:Math.max(1,S.arcticKm)}):U("{p} · 北极圈以北 {k} km",{p:pn(S.northPlace,true),k:Math.max(1,S.arcticKm)});
+    latAct='data-jewel="'+esc(S.northPlace)+'" data-jdate="'+esc(S.northDate)+'"';
+  }else if(S.minLat<=-45&&S.southPlace){
+    latLbl=U("最南纬度");
+    latVal=fmtLat(S.minLat);
+    latSub=pn(S.southPlace,true);
+    latAct='data-jewel="'+esc(S.southPlace)+'" data-jdate="'+esc(S.southDate)+'"';
+  }else{
+    latLbl=U("纬度跨度");
+    latVal=Math.abs(S.maxLat-S.minLat)<0.4?fmtLat(S.maxLat):(fmtLat(S.minLat)+"–"+fmtLat(S.maxLat));
+    latSub=S.northPlace?pn(S.northPlace,true):"";
+    latAct=S.northPlace?'data-jewel="'+esc(S.northPlace)+'" data-jdate="'+esc(S.northDate)+'"':'data-scroll="itinSec"';
+  }
+
+  var mStart=+T.dates.start.slice(5,7)||7;
+  var isSummer=(S.maxLat>=0&&mStart>=5&&mStart<=8)||(S.minLat<0&&(mStart>=11||mStart<=2));
+  var roadTile=S.driveCnt>0
+    ?{cls:"ice",ic:ICON.drive,act:'data-scroll="routeSec"',lbl:U("公路自驾"),val:S.driveKm.toLocaleString("en-US")+" km",sub:U("约 {h}h 车程 · {s} 段",{h:S.driveHrs,s:S.driveCnt})}
+    :{cls:"ice",ic:ICON.train,act:'data-scroll="routeSec"',lbl:U("城际交通"),val:(S.flights+S.ferries+S.trains+S.buses)+"",sub:U("{s} 段大交通",{s:S.flights+S.ferries+S.trains+S.buses})};
+  var seaVal=S.ferries>0?U("{f} 航班 · {b} 渡轮",{f:S.flights,b:S.ferries}):U("{f} 趟航班",{f:S.flights});
+  var seaSub=S.overnightCruise?U("{t} 趟火车 · 1 晚过夜邮轮",{t:S.trains}):U("{t} 趟火车",{t:S.trains});
+  var natureSub=(S.falls||S.glaciers)?U("{w} 座瀑布 · {g} 处冰川",{w:S.falls,g:S.glaciers}):U("{n} 处自然风物",{n:S.outdoorStops});
+  var natureTile=(S.hikes||S.falls||S.glaciers)
+    ?{cls:"moss",ic:ICON.peak,act:'data-scroll="jewelsSec"',lbl:U("徒步与冰川"),val:U("{h} 段徒步",{h:S.hikes}),sub:natureSub}
+    :{cls:"moss",ic:ICON.peak,act:'data-scroll="jewelsSec"',lbl:U("户外与奇观"),val:U("{n} 处自然风物",{n:S.outdoorStops}),sub:""};
+
   var tiles=[
-    {cls:"",ic:ICON.globe,act:'data-scroll="itinSec"',lbl:U("行程跨度"),val:U("{d} 天 · {c} 国",{d:S.days,c:S.countries.length}),sub:U("{n} 晚 · {u} 种货币",{n:S.nights,u:S.currencies})},
-    {cls:"ice",ic:ICON.drive,act:'data-scroll="routeSec"',lbl:U("公路自驾"),val:S.driveKm.toLocaleString("en-US")+" km",sub:U("约 {h}h 车程 · {s} 段",{h:S.driveHrs,s:S.driveCnt})},
-    {cls:"",ic:ICON.ferry,act:'data-go-view="prep"',lbl:U("航海与铁道"),val:U("{f} 航班 · {b} 渡轮",{f:S.flights,b:S.ferries}),sub:U("{t} 趟火车 · 1 晚过夜邮轮",{t:S.trains})},
-    {cls:"moss",ic:ICON.peak,act:'data-scroll="jewelsSec"',lbl:U("徒步与冰川"),val:U("{h} 段徒步",{h:S.hikes}),sub:U("{w} 座瀑布 · {g} 处冰川",{w:S.falls,g:S.glaciers})},
-    {cls:"ice",ic:ICON.north,act:'data-jewel="'+esc(S.northPlace)+'" data-jdate="'+esc(S.northDate)+'"',lbl:U("最北纬度"),val:S.maxLat.toFixed(1)+"°N",sub:U("{p} · 距北极圈 {k} km",{p:pn(S.northPlace,true),k:S.arcticKm})},
-    {cls:"sun",ic:ICON.sun,act:'data-date="'+esc(S.maxSunDate)+'"',lbl:U("盛夏日照"),val:"~"+S.sunHrs+" h",sub:U("最长白昼 {t}（{d}）",{t:hmS(S.maxSunLen),d:md(S.maxSunDate)})}
+    {cls:"",ic:ICON.globe,act:'data-scroll="itinSec"',lbl:U("行程跨度"),val:S.countries.length>1?U("{d} 天 · {c} 国",{d:S.days,c:S.countries.length}):U("{d} 天",{d:S.days}),sub:U("{n} 晚 · {u} 种货币",{n:S.nights,u:S.currencies})},
+    roadTile,
+    {cls:"",ic:ICON.ferry,act:'data-go-view="prep"',lbl:U("航海与铁道"),val:seaVal,sub:seaSub},
+    natureTile,
+    {cls:"ice",ic:ICON.north,act:latAct,lbl:latLbl,val:latVal,sub:latSub},
+    {cls:"sun",ic:ICON.sun,act:'data-date="'+esc(S.maxSunDate)+'"',lbl:U(isSummer?"盛夏日照":"沿途日照"),val:"~"+S.sunHrs+" h",sub:U("最长白昼 {t}（{d}）",{t:hmS(S.maxSunLen),d:md(S.maxSunDate)})}
   ];
   box.innerHTML=tiles.map(function(t){
     return '<button type="button" class="fn-cell'+(t.cls?" "+t.cls:"")+'" '+t.act+'>'+
@@ -558,35 +743,64 @@ function renderFunNums(){
   }).join("");
 }
 
-/* ---------- Highlights Strip (#jewelsSec — Chronological along the route) ---------- */
-var HERO_PLATES=[
-  ["mons_klint","波罗的海 120 米白垩海崖 · 丹麦","120 m chalk sea cliffs · Baltic coast"],
-  ["gamla_stan","斯德哥尔摩中世纪老城岛","Medieval island streets · Stockholm"],
-  ["toompea","波罗的海中世纪古城墙 · 塔林","Medieval upper town walls · Tallinn"],
-  ["gdansk_crane","莫特拉瓦河畔中世纪木制起重机 · 格但斯克","Medieval port crane on the Motława · Gdańsk"],
-  ["gudvangen","世界遗产纳柔依峡湾航道","Nærøyfjord narrow-channel cruise"],
-  ["trolltunga","悬于湖面 700 米岩舌 · 28 km 徒步","700 m cliff overhang · 28 km hike"],
-  ["loen_skylift","诺德峡湾千米俯瞰 · 洛恩","1,011 m fjord panorama · Loen"],
-  ["trollstigen","11 道发卡弯山路 · 西部峡湾","11 mountain hairpins · West Norway"],
-  ["blahnukur","流纹岩彩山双峰 · 兰德曼纳劳卡","Rhyolite twin peaks · Landmannalaugar"],
-  ["svartifoss","六棱玄武岩柱瀑布 · 瓦特纳冰川","Basalt-column waterfall · Vatnajökull"],
-  ["jokulsarlon","杰古沙龙冰河湖浮冰","Glacier lagoon icebergs · South Coast"],
-  ["studlagil","玄武岩柱峡谷 · 东部冰岛","Basalt-column canyon · East Iceland"],
-  ["kirkjufellsfoss","草帽山瀑布 · 斯奈山半岛","Kirkjufell & falls · Snæfellsnes"]
-];
+/* ---------- Highlights Strip (#jewelsSec — Auto-curated or overridden via T.highlights) ---------- */
+function stopHighlightNote(s,D){
+  var pl=T.places[s.place]||{};
+  if(s.tagline||pl.tagline)return plain(s.tagline||pl.tagline);
+  var lg=legOf(D.date);
+  var region=lg?plain(lg.short||lg.title):pn(D.c,true);
+  var durTxt=dur(s)>=30?hmS(dur(s)):"";
+  return [kindLabel(s.kind),durTxt,region].filter(Boolean).join(" · ");
+}
 
 function pickHeroPlates(){
-  var byPlace={},out=[];
+  var byPlace={},cands=[];
   T.days.forEach(function(D){D.segs.forEach(function(s){
-    if(s.t==="stop"&&s.place&&!byPlace[s.place]&&SCENIC[s.kind])byPlace[s.place]={date:D.date,c:D.c,kind:s.kind,s:s};
+    if(s.t!=="stop"||!s.place||!SCENIC[s.kind]||isUtilStop(s.place))return;
+    var phs=photosOf(s.place);if(!phs.length)return;
+    if(byPlace[s.place])return;
+    var sto=(T.places[s.place]||{}).story||[];
+    var score=(D.hero===s.place?8:0)+(s.kind==="hike"||s.kind==="glacier"?5:s.kind==="water"?4:s.kind==="visit"||s.kind==="sight"?3:2)+Math.min(3,phs.length)+Math.min(3,sto.length)+(dur(s)>=90?1:0);
+    var rec={id:s.place,date:D.date,dayIdx:dayNum(D.date),c:D.c,ph:phs[0],s:s,D:D,score:score,seq:cands.length};
+    byPlace[s.place]=rec;
+    cands.push(rec);
   });});
-  HERO_PLATES.forEach(function(c){
-    var id=c[0],hit=byPlace[id],phs=hit&&photosOf(id);
-    if(!hit||!phs||!phs.length)return;
-    out.push({id:id,date:hit.date,dayIdx:dayNum(hit.date),c:hit.c,ph:phs[0],note:en()?c[2]:c[1]});
+
+  if(Array.isArray(T.highlights)&&T.highlights.length){
+    var custom=[];
+    T.highlights.forEach(function(item){
+      var id=typeof item==="string"?item:Array.isArray(item)?item[0]:item&&item.place;
+      var hit=id&&byPlace[id];if(!hit)return;
+      var note=Array.isArray(item)?(en()?(item[2]||item[1]):(item[1]||item[2]))
+        :(item&&typeof item==="object"?(en()?(item.en||item.note||item.zh):(item.zh||item.note||item.en)):null);
+      custom.push({id:id,date:hit.date,dayIdx:hit.dayIdx,c:hit.c,ph:hit.ph,note:note?plain(note):stopHighlightNote(hit.s,hit.D),seq:hit.seq});
+    });
+    if(custom.length){
+      custom.sort(function(a,b){return a.seq-b.seq;});
+      return custom;
+    }
+  }
+
+  var maxPick=13,picked=[],pickedIds={},pickedDays={};
+  var sorted=cands.slice().sort(function(a,b){return b.score-a.score||a.seq-b.seq;});
+  /* Ensure every visited country with scenic photos gets a highlight first */
+  (TRIP_STATS||calcTripStats()).countries.forEach(function(c){
+    var top=sorted.filter(function(x){return x.c===c&&!pickedIds[x.id];})[0];
+    if(top&&picked.length<maxPick){picked.push(top);pickedIds[top.id]=1;pickedDays[top.date]=1;}
   });
-  out.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0;});
-  return out;
+  /* Fill remaining slots across distinct days first, then highest remaining score */
+  sorted.forEach(function(x){
+    if(picked.length>=maxPick||pickedIds[x.id]||pickedDays[x.date])return;
+    picked.push(x);pickedIds[x.id]=1;pickedDays[x.date]=1;
+  });
+  sorted.forEach(function(x){
+    if(picked.length>=maxPick||pickedIds[x.id])return;
+    picked.push(x);pickedIds[x.id]=1;
+  });
+  picked.sort(function(a,b){return a.seq-b.seq;});
+  return picked.map(function(x){
+    return {id:x.id,date:x.date,dayIdx:x.dayIdx,c:x.c,ph:x.ph,note:stopHighlightNote(x.s,x.D)};
+  });
 }
 
 function renderJewels(){
@@ -640,11 +854,15 @@ function renderAll(){
   renderBudget();
 
   /* 04 / ROUTE LEGS */
+  var routeSec=$("routeSec");
+  if(routeSec)routeSec.hidden=!T.legs.length;
   var lh=$("legsHeading");
-  if(lh)lh.textContent=U("{c} 国 {l} 段详情",{c:S.countries.length,l:T.legs.length});
+  if(lh)lh.textContent=S.countries.length>1?U("{c} 国 {l} 段详情",{c:S.countries.length,l:T.legs.length}):U("{l} 段路线详情",{l:T.legs.length});
   $("routeSummary").textContent=S.overnightCruise
     ?U("{d} 天 · {n} 晚（{s} 晚住宿 + 1 晚过夜邮轮） · 自驾 {k} km · {f} 趟航班 · {b} 趟渡轮",{d:S.days,n:S.nights,s:S.stayNights,k:S.driveKm.toLocaleString("en-US"),f:S.flights,b:S.ferries})
-    :U("{d} 天 · {n} 晚 · 自驾 {k} km · {f} 趟航班",{d:S.days,n:S.nights,k:S.driveKm.toLocaleString("en-US"),f:S.flights});
+    :(S.driveCnt>0
+      ?U("{d} 天 · {n} 晚 · 自驾 {k} km · {f} 趟航班",{d:S.days,n:S.nights,k:S.driveKm.toLocaleString("en-US"),f:S.flights})
+      :U("{d} 天 · {n} 晚 · {f} 趟航班 · {t} 趟火车",{d:S.days,n:S.nights,f:S.flights,t:S.trains}));
 
   $("legs").innerHTML=T.legs.map(function(l,li){
     var n=daysBetween(l.from,l.to)+1,lp=legPhotos(l).slice(0,4);
@@ -666,7 +884,27 @@ function renderAll(){
   }).join("");
 }
 
-var PORT_CODE={helsinki:"HEL",helsinki_olympia:"HEL",helsinki_west_terminal:"HEL",tallinn:"TLL",tallinn_port:"TLL",stockholm:"STO",kobenhavn:"CPH",gdansk:"GDN",bergen:"BGO",oslo:"OSL",reykjavik:"REK"};
+function portCode(id){
+  if(!id||typeof id!=="string")return "";
+  var pl=T.places[id];
+  if(pl&&pl.code)return String(pl.code).toUpperCase();
+  if(/^[a-z]{3}$/i.test(id))return id.toUpperCase();
+  var base=id.replace(/_(port|terminal|olympia|west_terminal|harbor|harbour|pier|ferry|station|old_town)$/i,"");
+  var ll=N[id]||N[base];
+  if(ll){
+    var best="",bestD=35;
+    Object.keys(T.places).forEach(function(k){
+      if(/^[a-z]{3}$/.test(k)&&N[k]&&!(T.places[k].photos&&T.places[k].photos.length)){
+        var d=hav(ll,N[k]);
+        if(d<bestD){bestD=d;best=k.toUpperCase();}
+      }
+    });
+    if(best)return best;
+  }
+  var nm=names(base)||names(id);
+  var raw=(nm&&(nm.en||nm.lo)||base).replace(/[^A-Za-z]/g,"");
+  return raw.length>=3?raw.slice(0,3).toUpperCase():"";
+}
 function dayTransitTile(D){
   if(!D)return {ic:ICON.globe,txt:""};
   for(var i=0;i<D.segs.length;i++){
@@ -681,7 +919,7 @@ function dayTransitTile(D){
   for(var j=0;j<D.segs.length;j++){
     var sf=D.segs[j];
     if(sf.t==="move"&&sf.mode==="ferry"&&sf.path&&sf.path.length>=2){
-      var a=PORT_CODE[sf.path[0]],b=PORT_CODE[sf.path[sf.path.length-1]];
+      var a=portCode(sf.path[0]),b=portCode(sf.path[sf.path.length-1]);
       if(a&&b&&a!==b)return {ic:ICON.ferry,txt:a+" → "+b};
       var co=T.countries[D.c]||{};
       return {ic:ICON.ferry,txt:(en()?(co.en||D.c):(co.zh||D.c)).toUpperCase()};
@@ -692,12 +930,15 @@ function dayTransitTile(D){
 }
 
 function stayShort(d,D){
-  if(D&&D.stayNote&&/silja\s*symphony|过夜邮轮|overnight\s*(cruise|ferry|ship)/i.test(D.stayNote)){
+  if(D&&D.stayNote&&/过夜邮轮|overnight\s*(cruise|ferry|ship)|silja\s*symphony/i.test(D.stayNote)){
     return en()?"Overnight ship":"过夜邮轮";
   }
   var stId=stayOf(D);
   if(!stId)return d===T.dates.end?U("当日返程"):"";
-  if(stId==="tallinn_old_town"&&T.places.tallinn)stId="tallinn";
+  if(stId.indexOf("_")>0){
+    var pfx=stId.split("_")[0];
+    if(T.places[pfx]&&N[stId]&&N[pfx]&&hav(N[stId],N[pfx])<=25)stId=pfx;
+  }
   var stName=names(stId);
   return stName?(U("住 ")+(en()?stName.lo:stName.zh)):"";
 }
@@ -774,10 +1015,16 @@ function prepStats(){
 
 function renderReady(){
   var box=$("bentoReady");if(!box||!T)return;
-  var P=prepStats(),hotCnt=P.now.filter(function(b){return b.hot;}).length,openNorm=Math.max(0,P.now.length-hotCnt);
-  var h='<div class="log-col-head"><h3>'+esc(U("预订与截止日"))+'</h3><span class="mono">'+esc(U("{h} 项抢手 · {l} 项待开放",{h:hotCnt,l:P.later.length}))+'</span></div>';
-  h+='<div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px">'+
+  var P=prepStats(),pr=profile(),hotCnt=P.now.filter(function(b){return b.hot;}).length,openNorm=Math.max(0,P.now.length-hotCnt);
+  var ppChip="";
+  if(hasEntry()){
+    var ppLbl=pr?profileLabel(pr):U("选护照");
+    ppChip='<button type="button" class="pp-chip'+(pr?" set":"")+'" data-go-view="prep">'+ICON.passport+'<span>'+esc(ppLbl)+'</span></button>';
+  }
+  var h='<div class="log-col-head"><h3>'+esc(U("预订与截止日"))+'</h3>'+ppChip+'</div>';
+  h+='<div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap">'+
        '<span class="log-stat-big">'+esc(U("已订 {a} / {b}",{a:P.booked.length,b:P.shown.length}))+'</span>'+
+       '<span class="mono">'+esc(U("{h} 项抢手 · {l} 项待开放",{h:hotCnt,l:P.later.length}))+'</span>'+
      '</div>';
 
   h+='<div class="rdy-bar" aria-hidden="true">'+
@@ -814,21 +1061,39 @@ function bgtGroupSize(){
 
 function calcBudget(n){
   var S=TRIP_STATS||calcTripStats(),sc=settleCur();
-  var rates=FX||(T.fx&&T.fx.rates)||{USD:1,CAD:1.4248,CNY:6.71,ISK:121.9,NOK:9.62,SEK:10.04,DKK:6.65,EUR:0.89};
-  var mult=(rates[sc]||1)/(rates.USD||1),cStep=sc==="CNY"?100:50,tStep=sc==="CNY"?500:100,dStep=sc==="CNY"?10:5;
+  var rates=FX||(T.fx&&T.fx.rates)||{USD:1,CAD:1.4,CNY:7.1,EUR:0.9};
+  var baseCur=(T.budget&&T.budget.currency)||"USD";
+  var mult=(rates[sc]||1)/(rates[baseCur]||1),cStep=ZERO_DEC[sc]?1000:sc==="CNY"?100:50,tStep=ZERO_DEC[sc]?5000:sc==="CNY"?500:100,dStep=ZERO_DEC[sc]?500:sc==="CNY"?10:5;
   function rnd(u,st){return Math.round(u*mult/st)*st;}
-  var kmBase=Math.max(1500,S.driveKm||4201);
-  var raw=[
-    {k:"fly",lbl:U("机票与邮轮"),uLo:1160+120/n,uHi:1810+220/n},
-    {k:"stay",lbl:U("{n} 晚住宿（另 1 晚邮轮）",{n:S.stayNights}),uLo:S.stayNights*(59+16/n),uHi:S.stayNights*(88+26/n)},
-    {k:"car",lbl:U("租车与油费 ÷{n}",{n:n}),uLo:(kmBase*0.84)/n,uHi:(kmBase*1.14)/n},
-    {k:"food",lbl:U("餐饮与超市"),uLo:S.days*38,uHi:S.days*62},
-    {k:"fun",lbl:U("门票与活动"),uLo:520,uHi:690}
-  ];
+  var raw;
+  if(T.budget&&Array.isArray(T.budget.categories)&&T.budget.categories.length){
+    raw=T.budget.categories.map(function(c,idx){
+      var div=c.splitByGroup?n:1,mul=c.perDay?S.days:(c.perNight?S.stayNights:1);
+      return {
+        k:c.k||("c"+idx),
+        lbl:en()?(c.en||L(c.zh||c.label||c.k)):(c.zh||c.label||c.en||c.k),
+        col:c.color||BGT_COL[c.k]||"#1f5678",
+        uLo:(+c.lo||0)*mul/div,
+        uHi:(+c.hi||+c.lo||0)*mul/div
+      };
+    });
+  }else{
+    var hasDrive=S.driveKm>0;
+    var kmBase=Math.max(800,S.driveKm);
+    raw=[
+      {k:"fly",lbl:S.ferries?U("机票与邮轮"):U("机票与长途交通"),uLo:(S.flights?1160:320)+120/n,uHi:(S.flights?1810:580)+220/n},
+      {k:"stay",lbl:S.overnightCruise?U("{n} 晚住宿（另 1 晚邮轮）",{n:S.stayNights}):U("{n} 晚住宿",{n:S.stayNights}),uLo:S.stayNights*(59+16/n),uHi:S.stayNights*(88+26/n)},
+      hasDrive
+        ?{k:"car",lbl:U("租车与油费 ÷{n}",{n:n}),uLo:(kmBase*0.84)/n,uHi:(kmBase*1.14)/n}
+        :{k:"car",lbl:U("城际与市内交通"),uLo:S.days*18,uHi:S.days*34},
+      {k:"food",lbl:U("餐饮与超市"),uLo:S.days*38,uHi:S.days*62},
+      {k:"fun",lbl:U("门票与活动"),uLo:Math.max(120,S.days*16),uHi:Math.max(200,S.days*22)}
+    ];
+  }
   var sumLo=0,sumHi=0,cats=raw.map(function(c){
     var lo=rnd(c.uLo,cStep),hi=Math.max(lo,rnd(c.uHi,cStep));
     sumLo+=lo;sumHi+=hi;
-    return {k:c.k,lbl:c.lbl,lo:lo,hi:hi,mid:(lo+hi)/2,col:BGT_COL[c.k]||"#1f5678"};
+    return {k:c.k,lbl:c.lbl,lo:lo,hi:hi,mid:(lo+hi)/2,col:c.col||BGT_COL[c.k]||"#1f5678"};
   });
   var totLo=Math.round(sumLo/tStep)*tStep,totHi=Math.round(sumHi/tStep)*tStep;
   var dayLo=Math.round(totLo/Math.max(1,S.days)/dStep)*dStep,dayHi=Math.round(totHi/Math.max(1,S.days)/dStep)*dStep;
@@ -1055,7 +1320,8 @@ function renderDay(){
   $("dayTitle").innerHTML=D?tx(D.title):esc(U("规划中"));
 
   var rt=D?(D.route||embedDayRoute(D)):null;
-  $("dayRoute").href=rt&&rt.length>1?gRoute(rt,D.routeMode):"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(((T.countries[cOf(d)]||{}).en)||"Iceland");
+  var fallbackQ=((T.countries[cOf(d)]||{}).en)||(T.titleEn||T.title||"");
+  $("dayRoute").href=rt&&rt.length>1?gRoute(rt,D.routeMode):"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(fallbackQ);
 
   updateMobileMapBtn();
   renderHero();
@@ -1136,7 +1402,6 @@ function segLi(s,cur,inGrp){
       (bits?'<span class="s">'+esc(bits)+'</span>':'');
   }
   b.addEventListener("click",function(){
-    var sel=getSelection();if(sel&&!sel.isCollapsed&&b.contains(sel.anchorNode))return;
     if(state.sel===s.i){state.sel=null;paintOpen();markSel();fitView();}else select(s.i,true);
   });
   b.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();b.click();}});
@@ -1292,7 +1557,6 @@ function grpRow(run,cur){
   box.appendChild(ul);box.appendChild(acts);fold.appendChild(box);li.appendChild(fold);
 
   b.addEventListener("click",function(){
-    var sel=getSelection();if(sel&&!sel.isCollapsed&&b.contains(sel.anchorNode))return;
     var on=!li.classList.contains("open");
     if(on){closeGroups(li);closeOpts(null);if(state.sel!=null){state.sel=null;paintOpen();markSel();}}
     else if(run.some(function(x){return x.i===state.sel;})){state.sel=null;paintOpen();markSel();}
@@ -1442,15 +1706,15 @@ function paintOpen(){
     nextLi.classList.add("open");
     if(nf&&!wasOpen)animateFold(nf,true,null,createdNew);
     if(closingAboveH>0&&prevY!=null){
-      var stickyBottom=($("sticky")?$("sticky").getBoundingClientRect().bottom:96)+12;
-      if(prevY-closingAboveH<stickyBottom){
-        setTimeout(function(){
-          if(state.sel!=null&&nextLi.isConnected){
-            var r=nextLi.getBoundingClientRect();
-            if(r.top<stickyBottom)window.scrollBy({top:r.top-stickyBottom,behavior:"smooth"});
-          }
-        },265);
-      }
+      var stickyBottom=($("sticky")?$("sticky").getBoundingClientRect().bottom:96)+8;
+      var targetTop=Math.max(stickyBottom,prevY);
+      var tEnd=performance.now()+270;
+      (function pinRow(){
+        if(state.sel==null||!nextLi.isConnected)return;
+        var curTop=nextLi.getBoundingClientRect().top,dy=curTop-targetTop;
+        if(dy<-1&&window.scrollY>0)window.scrollBy(0,Math.max(dy,-window.scrollY));
+        if(performance.now()<tEnd)requestAnimationFrame(pinRow);
+      })();
     }
   }else{
     placeMap(from);
@@ -1461,12 +1725,13 @@ function paintOpen(){
 /* Smooth <details> Accordion Animator (Route Legs, Bookings, Steps) */
 function toggleDetails(det,wantOpen){
   if(!det.animate){det.open=wantOpen;return;}
-  if(det._anim){det._anim.cancel();det._anim=null;}
+  var midH=det._anim?det.offsetHeight:null;
+  if(det._anim){det._anim.onfinish=null;det._anim.oncancel=null;det._anim.cancel();det._anim=null;}
   var sum=det.querySelector(":scope > summary");if(!sum)return;
   var cs=getComputedStyle(det),bt=parseFloat(cs.borderTopWidth)||0,bb=parseFloat(cs.borderBottomWidth)||0;
   if(!wantOpen){
     if(!det.open)return;
-    var h0=det.offsetHeight,h1=sum.offsetHeight+bt+bb;
+    var h0=midH!=null?midH:det.offsetHeight,h1=sum.offsetHeight+bt+bb;
     det.classList.add("is-closing");
     det.style.overflow="hidden";
     var a=det.animate([{height:h0+"px"},{height:h1+"px"}],{duration:250,easing:"cubic-bezier(0.32, 0.72, 0, 1)"});
@@ -1474,7 +1739,7 @@ function toggleDetails(det,wantOpen){
     a.onfinish=function(){det._anim=null;det.open=false;det.classList.remove("is-closing");det.style.height="";det.style.overflow="";};
     a.oncancel=function(){det._anim=null;det.classList.remove("is-closing");det.style.height="";det.style.overflow="";};
   }else{
-    var s0=det.open?det.offsetHeight:(sum.offsetHeight+bt+bb);
+    var s0=midH!=null?midH:(det.open?det.offsetHeight:(sum.offsetHeight+bt+bb));
     det.classList.remove("is-closing");
     det.open=true;
     var s1=det.offsetHeight;
@@ -1521,101 +1786,149 @@ function placeMap(anchor,home){
 }
 if(wide.addEventListener)wide.addEventListener("change",function(){placeMap();if(lMap)setTimeout(function(){lMap.invalidateSize();fitView();},50);});
 
-/* ---------- Airlines & Boarding-Pass Flight Cards ---------- */
+/* ---------- Airlines, Transit Operators & Boarding-Pass Cards ---------- */
 var AIRLINES={
-  FI:{name:"Icelandair",logo:"img/airlines/FI.png",color:"#00468B"},
-  BA:{name:"British Airways",logo:"img/airlines/BA.png",color:"#C8102E"},
-  SK:{name:"SAS",logo:"img/airlines/SK.png",color:"#00205B"},
-  DY:{name:"Norwegian",logo:"img/airlines/DY.png",color:"#D81939",full:true},
-  AC:{name:"Air Canada",logo:"img/airlines/AC.png",color:"#D80621"},
-  W6:{name:"Wizz Air",badge:"W6",color:"#C6007E"}
+  FI:{name:"Icelandair",logo:"img/airlines/FI.png",color:"#00468B",re:/icelandair|冰岛航空/i},
+  BA:{name:"British Airways",logo:"img/airlines/BA.png",color:"#C8102E",re:/british\s*airways|英航/i},
+  SK:{name:"SAS",logo:"img/airlines/SK.png",color:"#00205B",re:/\bsas\b|斯堪的纳维亚/i},
+  DY:{name:"Norwegian",logo:"img/airlines/DY.png",color:"#D81939",full:true,re:/norwegian|挪威航空/i},
+  AC:{name:"Air Canada",logo:"img/airlines/AC.png",color:"#D80621",re:/air\s*canada|加航/i},
+  W6:{name:"Wizz Air",badge:"W6",color:"#C6007E",re:/wizz\s*air|威兹/i},
+  LH:{name:"Lufthansa",badge:"LH",color:"#05164D",re:/lufthansa|汉莎/i},
+  AF:{name:"Air France",badge:"AF",color:"#002157",re:/air\s*france|法航/i},
+  KL:{name:"KLM",badge:"KL",color:"#00A1DE",re:/\bklm\b|荷航/i},
+  AY:{name:"Finnair",badge:"AY",color:"#0B1560",re:/finnair|芬兰航空/i},
+  LX:{name:"SWISS",badge:"LX",color:"#C8102E",re:/\bswiss\b|瑞航/i},
+  FR:{name:"Ryanair",badge:"FR",color:"#073590",re:/ryanair|瑞安/i},
+  U2:{name:"easyJet",badge:"U2",color:"#FF6600",re:/easyjet|易捷/i},
+  NH:{name:"ANA",badge:"NH",color:"#13448F",re:/\bana\b|全日空/i},
+  JL:{name:"JAL",badge:"JL",color:"#C8102E",re:/\bjal\b|japan\s*airlines|日航/i},
+  SQ:{name:"Singapore Airlines",badge:"SQ",color:"#1D428A",re:/singapore\s*airlines|新航/i},
+  CX:{name:"Cathay Pacific",badge:"CX",color:"#006564",re:/cathay|国泰/i},
+  KE:{name:"Korean Air",badge:"KE",color:"#0064DE",re:/korean\s*air|大韩航空/i},
+  BR:{name:"EVA Air",badge:"BR",color:"#006940",re:/eva\s*air|长荣/i},
+  CI:{name:"China Airlines",badge:"CI",color:"#1E3A8A",re:/china\s*airlines|华航/i},
+  UA:{name:"United",badge:"UA",color:"#005DAA",re:/\bunited\b|美联航/i},
+  DL:{name:"Delta",badge:"DL",color:"#003366",re:/\bdelta\b|达美/i},
+  AA:{name:"American",badge:"AA",color:"#0078D2",re:/american\s*airlines|美航/i},
+  QF:{name:"Qantas",badge:"QF",color:"#E40000",re:/qantas|澳航/i},
+  NZ:{name:"Air New Zealand",badge:"NZ",color:"#111827",re:/air\s*new\s*zealand|纽航/i},
+  EK:{name:"Emirates",badge:"EK",color:"#D71921",re:/emirates|阿联酋航空/i},
+  QR:{name:"Qatar Airways",badge:"QR",color:"#5C0632",re:/qatar\s*airways|卡塔尔航空/i},
+  TK:{name:"Turkish Airlines",badge:"TK",color:"#C8102E",re:/turkish\s*airlines|土航/i}
 };
-var IATA_CITY={YYZ:"多伦多",KEF:"凯夫拉维克",LHR:"伦敦",UK:"英国",OSL:"奥斯陆",BGO:"卑尔根",ARN:"斯德哥尔摩",CPH:"哥本哈根",TLL:"塔林",GDN:"格但斯克",HEL:"赫尔辛基"};
+var IATA_CITY={
+  YYZ:["多伦多","Toronto"],YVR:["温哥华","Vancouver"],YUL:["蒙特利尔","Montréal"],YYC:["卡尔加里","Calgary"],
+  JFK:["纽约","New York"],EWR:["纽瓦克","Newark"],LAX:["洛杉矶","Los Angeles"],SFO:["旧金山","San Francisco"],
+  ORD:["芝加哥","Chicago"],BOS:["波士顿","Boston"],SEA:["西雅图","Seattle"],IAD:["华盛顿","Washington"],
+  LHR:["伦敦","London"],LGW:["伦敦","London"],EDI:["爱丁堡","Edinburgh"],DUB:["都柏林","Dublin"],UK:["英国","UK"],
+  CDG:["巴黎","Paris"],ORY:["巴黎","Paris"],AMS:["阿姆斯特丹","Amsterdam"],FRA:["法兰克福","Frankfurt"],
+  MUC:["慕尼黑","Munich"],ZRH:["苏黎世","Zurich"],GVA:["日内瓦","Geneva"],VIE:["维也纳","Vienna"],
+  FCO:["罗马","Rome"],MXP:["米兰","Milan"],VCE:["威尼斯","Venice"],MAD:["马德里","Madrid"],BCN:["巴塞罗那","Barcelona"],
+  LIS:["里斯本","Lisbon"],ATH:["雅典","Athens"],PRG:["布拉格","Prague"],BUD:["布达佩斯","Budapest"],IST:["伊斯坦布尔","Istanbul"],
+  KEF:["凯夫拉维克","Keflavík"],RKV:["雷克雅未克","Reykjavík"],OSL:["奥斯陆","Oslo"],BGO:["卑尔根","Bergen"],
+  TOS:["特罗姆瑟","Tromsø"],AES:["奥勒松","Ålesund"],SVG:["斯塔万格","Stavanger"],TRD:["特隆赫姆","Trondheim"],
+  ARN:["斯德哥尔摩","Stockholm"],GOT:["哥德堡","Gothenburg"],CPH:["哥本哈根","Copenhagen"],FAE:["沃格岛","Vágar"],
+  HEL:["赫尔辛基","Helsinki"],RVN:["罗瓦涅米","Rovaniemi"],TLL:["塔林","Tallinn"],RIX:["里加","Riga"],VNO:["维尔纽斯","Vilnius"],
+  GDN:["格但斯克","Gdańsk"],WAW:["华沙","Warsaw"],KRK:["克拉科夫","Kraków"],
+  NRT:["东京","Tokyo"],HND:["东京","Tokyo"],KIX:["大阪","Osaka"],ITM:["大阪","Osaka"],CTS:["札幌","Sapporo"],FUK:["福冈","Fukuoka"],
+  ICN:["首尔","Seoul"],GMP:["首尔","Seoul"],TPE:["台北","Taipei"],HKG:["香港","Hong Kong"],SIN:["新加坡","Singapore"],
+  BKK:["曼谷","Bangkok"],PVG:["上海","Shanghai"],SHA:["上海","Shanghai"],PEK:["北京","Beijing"],PKX:["北京","Beijing"],CAN:["广州","Guangzhou"],
+  DXB:["迪拜","Dubai"],DOH:["多哈","Doha"],SYD:["悉尼","Sydney"],MEL:["墨尔本","Melbourne"],AKL:["奥克兰","Auckland"],ZQN:["皇后镇","Queenstown"]
+};
+function iataCity(code){
+  if(!code)return "";
+  var up=String(code).toUpperCase();
+  if(T&&T.airports&&T.airports[up]){
+    var ap=T.airports[up];
+    return typeof ap==="string"?L(ap):(en()?(ap.en||ap.zh||""):(ap.zh||ap.en||""));
+  }
+  if(IATA_CITY[up])return en()?IATA_CITY[up][1]:IATA_CITY[up][0];
+  var pl=T&&T.places&&T.places[up.toLowerCase()];
+  if(pl){
+    var nm=en()?(pl.en||pl.local||pl.zh||""):(pl.zh||pl.local||pl.en||"");
+    return nm.replace(/\s*(国际)?机场$|\s+International\s+Airport$|\s+Airport$/i,"").trim();
+  }
+  return "";
+}
 function airlineBadge(code,alt,cls){
   var al=AIRLINES[code],c=cls||"fl-logo";
   if(al&&al.logo)return '<span class="'+c+(al.full?" full":"")+'"><img src="'+al.logo+'" alt="'+esc(alt||al.name)+'" loading="lazy"></span>';
-  if(al&&al.badge)return '<span class="'+c+' code" style="--al:'+esc(al.color)+'">'+esc(al.badge)+'</span>';
+  if(al&&al.badge)return '<span class="'+c+' code" style="--al:'+esc(al.color||"#1f5678")+'">'+esc(al.badge)+'</span>';
   return "";
 }
 function detectAirlines(str){
-  var out=[];
-  if(/icelandair|冰岛航空/i.test(str))out.push("FI");
-  if(/british\s*airways|英航/i.test(str))out.push("BA");
-  if(/\bsas\b|斯堪的纳维亚/i.test(str))out.push("SK");
-  if(/norwegian|挪威航空/i.test(str))out.push("DY");
-  if(/air\s*canada|加航/i.test(str))out.push("AC");
-  if(/wizz\s*air|威兹/i.test(str))out.push("W6");
+  var out=[],s=String(str||"");
+  Object.keys(AIRLINES).forEach(function(k){
+    var al=AIRLINES[k];
+    var rx=al.re||(al.pattern?new RegExp(al.pattern,"i"):null);
+    if(rx&&rx.test(s))out.push(k);
+  });
   return out;
 }
+var FL_PRICE_RE=new RegExp("~?(?:(?:"+SYM_PRE+"|(?:"+ISO_PRE+")\\s+)\\s*\\d[\\d.,]*|\\d[\\d,]*(?:\\s*[–-]\\s*\\d[\\d,]*)?\\s*(?:"+ISO_PRE+"))","i");
 function parseFlightFact(f){
   var val=String(f[1]||""),m=val.match(/(?:^|\s)(?:(\d+\/\d+)\s+)?(\d{1,2}:\d{2})\s+([A-Z]{2,3})\s*(?:→|->)\s*(?:(\d+\/\d+)\s+)?(\d{1,2}:\d{2})\s+([A-Z]{2,3})/);
   if(!m)return null;
   var codes=detectAirlines(val),d1=m[1]||"",d2=m[4]||"",nextDay=!!(d1&&d2&&d1!==d2);
-  var pm=val.match(/~?(?:US\$|CA\$|C\$|\$|€|(?:USD|CAD|EUR|NOK|SEK|DKK|PLN)\s+)\s*\d[\d,]*/i);
+  var pm=val.match(FL_PRICE_RE);
   var dm=val.match(/(\d+\s*h(?:\s*\d+\s*m(?:in)?)?)/i);
   var tm=val.match(/([+-]\d+\s*h)/i);
   var aname=codes.length?codes.map(function(c){return AIRLINES[c].name;}).join(" / "):val.split(/\s+/)[0];
-  return {codes:codes,airline:aname,tag:f[0],from:m[3],fromCity:IATA_CITY[m[3]]||"",to:m[6],toCity:IATA_CITY[m[6]]||"",
+  return {codes:codes,airline:aname,tag:f[0],from:m[3],fromCity:iataCity(m[3]),to:m[6],toCity:iataCity(m[6]),
     dep:m[2],arr:m[5],dateDep:d1,dateArr:d2,nextDay:nextDay,dur:dm?dm[1].replace(/min/i,"m"):"",tz:tm?tm[1]:"",price:pm?pm[0]:"",direct:/直飞|nonstop|direct/i.test(val)};
 }
 function flightFromMove(s,dt){
   if(!s||s.t!=="move"||s.mode!=="flight"||!s.path||s.path.length<2)return null;
   var note=s.note||"",codes=detectAirlines(note),p0=String(s.path[0]).toUpperCase(),p1=String(s.path[s.path.length-1]).toUpperCase();
   var dr=s.mins?(Math.floor(s.mins/60)+"h"+(s.mins%60?" "+(s.mins%60)+"m":"")):"";
-  var tm=note.match(/([+-]\s*\d+\s*h)/i),pm=note.match(/~?(?:US\$|CA\$|C\$|\$|€|(?:USD|CAD|EUR|NOK|SEK|DKK|PLN)\s+)\s*\d[\d,]*/i),mdStr=dt?md(dt):"";
-  var aname=codes.length?codes.map(function(c){return AIRLINES[c].name;}).join(" / "):"Flight";
-  return {codes:codes,airline:aname,tag:"",from:p0,fromCity:IATA_CITY[p0]||"",to:p1,toCity:IATA_CITY[p1]||"",
+  var tm=note.match(/([+-]\s*\d+\s*h)/i),pm=note.match(FL_PRICE_RE),mdStr=dt?md(dt):"";
+  var aname=codes.length?codes.map(function(c){return AIRLINES[c].name;}).join(" / "):(s.carrier||"Flight");
+  return {codes:codes,airline:aname,tag:"",from:p0,fromCity:iataCity(p0),to:p1,toCity:iataCity(p1),
     dep:s.start||"",arr:s.end||"",dateDep:mdStr,dateArr:mdStr,dur:dr,tz:tm?tm[1].replace(/\s+/g,""):"",price:pm?pm[0]:"",direct:/直飞|nonstop|direct/i.test(note)};
 }
 var TRANSIT_OPS={
-  SJ:{name:"SJ 高速铁路 · X2000",enName:"SJ High-Speed · X2000",badge:"SJ",color:"#1A7F37",tag:"高铁",enTag:"High-speed"},
-  DSB:{name:"DSB 丹麦铁路",enName:"DSB Rail",badge:"DSB",color:"#B41730",tag:"城际/沿海线",enTag:"Rail"},
-  PKP:{name:"PKP / SKM 波兰铁路",enName:"PKP / SKM Rail",badge:"PKP",color:"#1D4ED8",tag:"城铁/快车",enTag:"Rail"},
-  FLY:{name:"Flytoget 机场快线",enName:"Flytoget Airport Express",badge:"FLY",color:"#E85D04",tag:"机场快线",enTag:"Express"},
-  BYB:{name:"Bybanen 轻轨 1 号线",enName:"Bybanen Light Rail",badge:"BYB",color:"#C8102E",tag:"轻轨",enTag:"Light rail"},
-  HSL:{name:"HSL 赫尔辛基电车",enName:"HSL Helsinki Tram",badge:"HSL",color:"#007AC9",tag:"电车",enTag:"Tram"},
-  SL:{name:"SL 斯德哥尔摩地铁",enName:"SL Stockholm Metro",badge:"SL",color:"#0077C8",tag:"地铁",enTag:"Metro"},
-  RUT:{name:"Ruter 奥斯陆电车",enName:"Ruter Oslo Tram",badge:"RUT",color:"#D90429",tag:"电车",enTag:"Tram"},
-  TLLT:{name:"塔林有轨电车",enName:"Tallinn Tram",badge:"TRM",color:"#007A5E",tag:"电车",enTag:"Tram"},
-  METRO_CPH:{name:"哥本哈根地铁",enName:"Copenhagen Metro",badge:"M",color:"#0F766E",tag:"地铁",enTag:"Metro"},
-  TALLINK_SHIP:{name:"Tallink Silja · Silja Symphony",enName:"Tallink Silja · Silja Symphony",badge:"TS",color:"#003B71",tag:"旗舰过夜邮轮",enTag:"Overnight cruise"},
-  TALLINK_FAST:{name:"Tallink Shuttle · Megastar",enName:"Tallink Shuttle · Megastar",badge:"TS",color:"#0055A4",tag:"高速快船",enTag:"Fast ferry"},
-  FJORDS:{name:"The Fjords 全电动游船",enName:"The Fjords Electric Cruise",badge:"FJ",color:"#0F766E",tag:"峡湾观光船",enTag:"Fjord cruise"},
-  WAX:{name:"Waxholmsbolaget 群岛船",enName:"Waxholmsbolaget",badge:"WAX",color:"#0369A1",tag:"群岛渡轮",enTag:"Archipelago ferry"},
-  DJU:{name:"Djurgårdsfärjan 渡轮",enName:"Djurgårdsfärjan Ferry",badge:"SL",color:"#0077C8",tag:"市内渡轮",enTag:"City ferry"},
-  BYG:{name:"Bygdøy 博物馆渡轮",enName:"Bygdøy Museum Ferry",badge:"BYG",color:"#1E40AF",tag:"博物馆渡轮",enTag:"Museum ferry"}
+  SJ:{name:"SJ 高速铁路 · X2000",enName:"SJ High-Speed · X2000",badge:"SJ",color:"#1A7F37",tag:"高铁",enTag:"High-speed",mode:"train",re:/\bsj\b|x2000/i},
+  DSB:{name:"DSB 丹麦铁路",enName:"DSB Rail",badge:"DSB",color:"#B41730",tag:"城际/沿海线",enTag:"Rail",mode:"train",re:/kystbanen|dsb|沿海火车|沿海铁路|s-tog/i},
+  PKP:{name:"PKP / SKM 波兰铁路",enName:"PKP / SKM Rail",badge:"PKP",color:"#1D4ED8",tag:"城铁/快车",enTag:"Rail",mode:"train",re:/pkm|skm|malbork|城际\/区域火车|火车回格但斯克/i},
+  FLY:{name:"Flytoget 机场快线",enName:"Flytoget Airport Express",badge:"FLY",color:"#E85D04",tag:"机场快线",enTag:"Express",mode:"train",re:/flytoget|机场快线/i},
+  BYB:{name:"Bybanen 轻轨 1 号线",enName:"Bybanen Light Rail",badge:"BYB",color:"#C8102E",tag:"轻轨",enTag:"Light rail",mode:"train",re:/bybanen/i},
+  HSL:{name:"HSL 赫尔辛基电车",enName:"HSL Helsinki Tram",badge:"HSL",color:"#007AC9",tag:"电车",enTag:"Tram",mode:"train",re:/2\s*路电车|7\/9\s*路电车|hernesaari/i},
+  SL:{name:"SL 斯德哥尔摩地铁",enName:"SL Stockholm Metro",badge:"SL",color:"#0077C8",tag:"地铁",enTag:"Metro",mode:"train",re:/gärdet|zinkensdamm|地铁红线/i},
+  RUT:{name:"Ruter 奥斯陆电车",enName:"Ruter Oslo Tram",badge:"RUT",color:"#D90429",tag:"电车",enTag:"Tram",mode:"train",re:/ruter|12\s*路电车/i},
+  TLLT:{name:"塔林有轨电车",enName:"Tallinn Tram",badge:"TRM",color:"#007A5E",tag:"电车",enTag:"Tram",mode:"train",re:/kadriorg|linnahall|有轨电车/i},
+  METRO_CPH:{name:"哥本哈根地铁",enName:"Copenhagen Metro",badge:"M",color:"#0F766E",tag:"地铁",enTag:"Metro",mode:"train",re:/地铁\s*m[234]|frederiksberg|nordhavn/i},
+  JR:{name:"JR 新干线 / 特急",enName:"JR Shinkansen / Express",badge:"JR",color:"#0072BC",tag:"新干线/JR",enTag:"JR Rail",mode:"train",re:/shinkansen|新干线|\bjr\b|narita\s*express|haruka/i},
+  TGV:{name:"SNCF / TGV 高铁",enName:"SNCF / TGV High-Speed",badge:"TGV",color:"#6D28D9",tag:"高铁",enTag:"High-speed",mode:"train",re:/\btgv\b|\bsncf\b|eurostar|欧洲之星/i},
+  TREN:{name:"Trenitalia / Frecciarossa",enName:"Frecciarossa High-Speed",badge:"FR",color:"#B91C1C",tag:"高铁",enTag:"High-speed",mode:"train",re:/trenitalia|frecciarossa|italo/i},
+  SBB:{name:"SBB 瑞士联邦铁路",enName:"SBB Swiss Rail",badge:"SBB",color:"#DC2626",tag:"城际/观光",enTag:"Swiss Rail",mode:"train",re:/\bsbb\b|glacier\s*express|bernina/i},
+  DB:{name:"DB ICE 高铁",enName:"DB ICE High-Speed",badge:"ICE",color:"#BE123C",tag:"ICE",enTag:"High-speed",mode:"train",re:/\bice\b|deutsche\s*bahn|\bdb\b/i},
+  TALLINK_SHIP:{name:"Tallink Silja · Silja Symphony",enName:"Tallink Silja · Silja Symphony",badge:"TS",color:"#003B71",tag:"旗舰过夜邮轮",enTag:"Overnight cruise",mode:"ferry",re:/silja\s*symphony|过夜邮轮|baltic\s*queen/i},
+  TALLINK_FAST:{name:"Tallink Shuttle · Megastar",enName:"Tallink Shuttle · Megastar",badge:"TS",color:"#0055A4",tag:"高速快船",enTag:"Fast ferry",mode:"ferry",re:/megastar|mystar|tallink\s*shuttle|快船/i},
+  FJORDS:{name:"The Fjords 全电动游船",enName:"The Fjords Electric Cruise",badge:"FJ",color:"#0F766E",tag:"峡湾观光船",enTag:"Fjord cruise",mode:"ferry",re:/the\s*fjords|电动|纳柔依/i},
+  WAX:{name:"Waxholmsbolaget 群岛船",enName:"Waxholmsbolaget",badge:"WAX",color:"#0369A1",tag:"群岛渡轮",enTag:"Archipelago ferry",mode:"ferry",re:/waxholm/i},
+  DJU:{name:"Djurgårdsfärjan 渡轮",enName:"Djurgårdsfärjan Ferry",badge:"SL",color:"#0077C8",tag:"市内渡轮",enTag:"City ferry",mode:"ferry",re:/djurgård/i},
+  BYG:{name:"Bygdøy 博物馆渡轮",enName:"Bygdøy Museum Ferry",badge:"BYG",color:"#1E40AF",tag:"博物馆渡轮",enTag:"Museum ferry",mode:"ferry",re:/bygdø|博物馆渡轮/i}
 };
-function detectTransitOp(mode,note){
-  var s=note||"";
-  if(mode==="ferry"){
-    if(/silja\s*symphony|过夜邮轮|baltic\s*queen/i.test(s))return "TALLINK_SHIP";
-    if(/megastar|mystar|tallink\s*shuttle|快船/i.test(s))return "TALLINK_FAST";
-    if(/the\s*fjords|电动|纳柔依/i.test(s))return "FJORDS";
-    if(/waxholm/i.test(s))return "WAX";
-    if(/djurgård/i.test(s))return "DJU";
-    if(/bygdø|博物馆渡轮/i.test(s))return "BYG";
-    return null;
-  }
-  if(/\bsj\b|x2000/i.test(s))return "SJ";
-  if(/flytoget|机场快线/i.test(s))return "FLY";
-  if(/bybanen/i.test(s))return "BYB";
-  if(/pkm|skm|malbork|城际\/区域火车|火车回格但斯克/i.test(s))return "PKP";
-  if(/kystbanen|dsb|沿海火车|沿海铁路|s-tog/i.test(s))return "DSB";
-  if(/地铁\s*m[234]|frederiksberg|nordhavn/i.test(s))return "METRO_CPH";
-  if(/ruter|12\s*路电车/i.test(s))return "RUT";
-  if(/gärdet|zinkensdamm|地铁红线/i.test(s))return "SL";
-  if(/2\s*路电车|7\/9\s*路电车|hernesaari/i.test(s))return "HSL";
-  if(/kadriorg|linnahall|有轨电车/i.test(s))return "TLLT";
-  return null;
+function detectTransitOp(modeName,note){
+  var s=String(note||""),hit=null;
+  Object.keys(TRANSIT_OPS).forEach(function(k){
+    if(hit)return;
+    var op=TRANSIT_OPS[k];
+    if(op.mode&&op.mode!==modeName)return;
+    var rx=op.re||(op.pattern?new RegExp(op.pattern,"i"):null);
+    if(rx&&rx.test(s))hit=k;
+  });
+  return hit;
 }
 function transitFromMove(s,dt){
   if(!s||s.t!=="move"||(s.mode!=="train"&&s.mode!=="ferry")||!s.path||s.path.length<2)return null;
-  var note=s.note||"",opKey=detectTransitOp(s.mode,note),op=opKey&&TRANSIT_OPS[opKey];
+  var note=s.note||"",opKey=s.op||detectTransitOp(s.mode,note),op=opKey&&TRANSIT_OPS[opKey];
   var p0=s.path[0],p1=s.path[s.path.length-1];
   var n0=typeof p0==="string"?plain("[["+p0+"]]"):"",n1=typeof p1==="string"?plain("[["+p1+"]]"):"";
   var dep=s.start||"",arr=s.end||"",nextDay=false;
   if(s.mode==="ferry"&&arr==="23:59"){
-    var nm=note.match(/次日\s*(\d{1,2}:\d{2})/);
+    var nm=note.match(/(?:次日|next\s*day)\s*(\d{1,2}:\d{2})/i);
     if(nm){arr=nm[1];nextDay=true;}
   }
   var minsVal=s.mins||dur(s);
@@ -1625,14 +1938,14 @@ function transitFromMove(s,dt){
   }
   var dr=minsVal?(minsVal>=60?(Math.floor(minsVal/60)+"h"+(minsVal%60?" "+(minsVal%60)+"m":"")):minsVal+"m"):"";
   var tm=note.match(/([+-]\s*\d+\s*h)/i);
-  var pm=note.match(/(?:€|US\$|\$)\s*\d[\d.,]*(?:\s*[–-]\s*(?:€|US\$|\$)?\d[\d.,]*)?|\d[\d,]*(?:\s*[–-]\s*\d[\d,]*)?\s*(?:SEK|NOK|DKK|EUR|PLN|USD)/i);
+  var pm=note.match(FL_PRICE_RE);
   var mdStr=dt?md(dt):"",arrDate=nextDay&&dt?md(addDays(dt,1)):mdStr;
   return {
     kind:s.mode,
-    badge:op?op.badge:(s.mode==="ferry"?"船":"轨"),
+    badge:op?op.badge:(s.badge||(s.mode==="ferry"?(en()?"FRY":"船"):(en()?"TRN":"轨"))),
     color:op?op.color:(s.mode==="ferry"?"#0369A1":"#1A7F37"),
-    airline:op?(en()&&op.enName?op.enName:op.name):(s.mode==="ferry"?U("渡轮"):U("火车")),
-    tag:op?(en()&&op.enTag?op.enTag:op.tag):"",
+    airline:op?(en()&&op.enName?op.enName:op.name):(s.carrier||(s.mode==="ferry"?U("渡轮"):U("火车"))),
+    tag:op?(en()&&op.enTag?op.enTag:op.tag):(s.tag?L(s.tag):""),
     fromName:n0,toName:n1,
     dep:dep,arr:arr,dateDep:mdStr,dateArr:arrDate,nextDay:nextDay,
     dur:dr,tz:tm?tm[1].replace(/\s+/g,""):"",price:pm?pm[0]:"",direct:false
@@ -1664,7 +1977,8 @@ function flightCards(list){
     var brand=f.airline||(codes.length?codes.map(function(c){return (AIRLINES[c]||{}).name||c;}).join(" / "):"Flight");
     var logos=isTransit
       ?'<span class="fl-logo code" style="--al:'+esc(alCol)+'">'+esc(f.badge||"")+'</span>'
-      :codes.map(function(c){return airlineBadge(c,brand);}).join("");
+      :(codes.length?codes.map(function(c){return airlineBadge(c,brand);}).join("")
+        :'<span class="fl-logo code" style="--al:'+esc(alCol)+'">'+esc(String(brand).replace(/[^A-Za-z]/g,"").slice(0,2).toUpperCase()||"FL")+'</span>');
     var badges=[];
     if(isTransit&&f.tag)badges.push('<span class="fl-badge">'+esc(f.tag)+'</span>');
     else if(!isTransit&&f.direct!==false)badges.push('<span class="fl-badge">'+esc(U("直飞"))+'</span>');
@@ -1673,8 +1987,8 @@ function flightCards(list){
     var midIcon=f.kind==="train"?ICON_TRAIN:(f.kind==="ferry"?ICON_SHIP:ICON_PLANE);
     var leftCode=isTransit?'<div class="fl-place">'+esc(f.fromName||"")+'</div>':'<div class="fl-iata">'+esc(f.from)+'</div>';
     var rightCode=isTransit?'<div class="fl-place">'+esc(f.toName||"")+'</div>':'<div class="fl-iata">'+esc(f.to)+'</div>';
-    var fCity=isTransit?"":(f.fromCity?(UIEN[f.fromCity]&&en()?UIEN[f.fromCity]:L(f.fromCity)):"");
-    var tCity=isTransit?"":(f.toCity?(UIEN[f.toCity]&&en()?UIEN[f.toCity]:L(f.toCity)):"");
+    var fCity=isTransit?"":(f.fromCity||iataCity(f.from));
+    var tCity=isTransit?"":(f.toCity||iataCity(f.to));
     return '<div class="fl-card" style="--al:'+esc(alCol)+'">'+
       '<div class="fl-top"><div class="fl-brand"><span class="fl-logos">'+logos+'</span><span class="fl-aname">'+esc(brand)+'</span>'+(!isTransit&&f.tag?'<span class="fl-tag">· '+esc(L(f.tag))+'</span>':'')+'</div>'+
       '<div class="fl-badges">'+badges.join("")+'</div></div>'+
@@ -1805,11 +2119,15 @@ $("dayNav").addEventListener("click",function(e){
 });
 
 /* ---------- Photos, Hero & Lightbox ---------- */
-var UTM="utm_source=nordic_trip_2027&utm_medium=referral";
+function utmParam(){
+  var src=CFG.utmSource||String((T&&(T.titleEn||T.title))||"trip_planner").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"")||"trip_planner";
+  return "utm_source="+encodeURIComponent(src)+"&utm_medium=referral";
+}
 var GPHOTOS={},GPHOTOS_WAIT={},GPHOTOS_OFF=false;
 var GINFO={},GINFO_WAIT={},GINFO_OFF=false;
 
 function backendAvailable(){
+  if(!planApi())return false;
   if(window.__NT_BACKEND_UP===false)return false;
   if(LOCALDEV&&!HAS_API_PARAM&&!accessCode())return false;
   return true;
@@ -1885,7 +2203,7 @@ function sized(src,w){
 function img(ph,w,cls,eager){
   return '<img class="'+(cls||"")+'" src="'+esc(sized(ph.src,w))+'" width="'+(ph.w||1200)+'" height="'+(ph.h||800)+'" alt="'+esc(ph.alt||"")+'" '+(eager?'fetchpriority="high"':'loading="lazy"')+' decoding="async" onload="this.classList.add(\'ok\')">';
 }
-function utm(u){return u+(u.indexOf("?")<0?"?":"&")+UTM;}
+function utm(u){return u+(u.indexOf("?")<0?"?":"&")+utmParam();}
 function credit(ph){
   if(ph.source==="google")return '<a class="credit" href="'+esc(ph.page||"https://maps.google.com/")+'" target="_blank" rel="noopener">'+esc(U("照片："))+esc(ph.author||"Google Maps")+"</a>";
   if(ph.author_link)return '<span class="credit">'+esc(U("摄影："))+'<a href="'+esc(utm(ph.author_link))+'" target="_blank" rel="noopener">'+esc(ph.author)+'</a> / <a href="'+esc(utm("https://unsplash.com/"))+'" target="_blank" rel="noopener">Unsplash</a></span>';
@@ -1952,18 +2270,63 @@ $("hero").addEventListener("click",function(e){
 });
 
 /* ---------- View 2.5: City & Landmark Deep-Dive Guide (#guideView) ---------- */
-var GUIDE_CITIES=[
-  {id:"kobenhavn",c:"dk",from:"2027-07-01",to:"2027-07-03"},
-  {id:"stockholm",c:"se",from:"2027-07-04",to:"2027-07-07"},
-  {id:"helsinki",c:"fi",from:"2027-07-08",to:"2027-07-08"},
-  {id:"tallinn",c:"ee",from:"2027-07-08",to:"2027-07-10"},
-  {id:"gdansk",c:"pl",from:"2027-07-11",to:"2027-07-13"},
-  {id:"bergen",c:"no",from:"2027-07-13",to:"2027-07-15"},
-  {id:"alesund",c:"no",from:"2027-07-18",to:"2027-07-19"},
-  {id:"oslo",c:"no",from:"2027-07-20",to:"2027-07-21"},
-  {id:"reykjavik",c:"is",from:"2027-07-31",to:"2027-08-01"}
-];
-var GUIDE_CITY_SET={kobenhavn:1,stockholm:1,helsinki:1,tallinn:1,gdansk:1,bergen:1,alesund:1,oslo:1,reykjavik:1};
+var GUIDE_CITIES=[];
+function isCityStoryPlace(pl){
+  if(!pl)return false;
+  if(pl.isCity===true)return true;
+  if(pl.isCity===false)return false;
+  return (pl.story||[]).concat(pl.guide||[]).some(function(ch){
+    return /^(城市画像|城市志|城市概览|city\s*(portrait|profile|overview|guide))$/i.test(String(ch&&ch[0]||"").trim());
+  });
+}
+function deriveGuideCities(){
+  if(!T||!T.places)return [];
+  var rawIds=[];
+  if(Array.isArray(T.guideCities)&&T.guideCities.length){
+    rawIds=T.guideCities.map(function(x){return typeof x==="string"?{id:x}:Object.assign({},x);});
+  }else{
+    Object.keys(T.places).forEach(function(id){
+      if(isCityStoryPlace(T.places[id]))rawIds.push({id:id});
+    });
+  }
+  var out=[];
+  rawIds.forEach(function(item){
+    var cid=item.id,pl=cid&&T.places[cid];
+    if(!pl)return;
+    var cityLL=N[cid],cDays=[];
+    T.days.forEach(function(D){
+      var hit=false;
+      D.segs.forEach(function(s){
+        if(hit||s.t!=="stop"||s.kind==="start"||!s.place)return;
+        if(s.place===cid||(cityLL&&N[s.place]&&hav(N[s.place],cityLL)<=28))hit=true;
+      });
+      if(!hit){
+        var st=stayOf(D),ship=/过夜邮轮|overnight\s*(cruise|ferry|ship)|silja\s*symphony/i.test(D.stayNote||"");
+        if(st&&!ship&&(st===cid||st.indexOf(cid+"_")===0||(cityLL&&N[st]&&hav(N[st],cityLL)<=20)))hit=true;
+      }
+      if(hit)cDays.push(D.date);
+    });
+    var from=item.from||(cDays.length?cDays[0]:T.dates.start);
+    var to=item.to||(cDays.length?cDays[cDays.length-1]:from);
+    var c=item.c||pl.c||"";
+    if(!c){
+      var wxLeg=(T.legs||[]).filter(function(l){return l.wx===cid;})[0];
+      if(wxLeg)c=wxLeg.c;
+    }
+    if(!c&&cityLL){
+      var bestC="",bestD=1e9;
+      Object.keys(T.countries).forEach(function(ck){
+        var ce=T.countries[ck]&&T.countries[ck].center;
+        if(ce&&ce.length===2){var dist=hav(cityLL,ce);if(dist<bestD){bestD=dist;bestC=ck;}}
+      });
+      if(bestC&&bestD<900)c=bestC;
+    }
+    if(!c)c=cOf(from)||Object.keys(T.countries)[0]||"";
+    out.push({id:cid,c:c,from:from,to:to});
+  });
+  out.sort(function(a,b){return a.from<b.from?-1:a.from>b.from?1:a.to<b.to?-1:a.to>b.to?1:0;});
+  return out;
+}
 
 function openGuide(id,fromDate){
   if(!id||!T||!T.places[id])return;
@@ -1986,25 +2349,26 @@ function guideMetaFor(id){
       if(o.place===id&&days.indexOf(D.date)<0)days.push(D.date);
     });
   });
-  var c=cm?cm.c:(days.length?cOf(days[0]):"is");
+  var c=cm?cm.c:(days.length?cOf(days[0]):guessPlaceCountry(id));
   return {c:c,cityMeta:cm||null,days:days,stops:stops};
 }
 
 function allGuideItems(){
   var seen={},out=[];
   GUIDE_CITIES.forEach(function(cm){
-    if(T.places[cm.id]&&T.places[cm.id].story&&T.places[cm.id].story.length){
+    var pl=T.places[cm.id];
+    if(pl&&guideChaps(pl).length){
       seen[cm.id]=1;out.push({id:cm.id,c:cm.c,date:cm.from,to:cm.to,isCity:true});
     }
   });
   T.days.forEach(function(D){
     D.segs.forEach(function(s){
-      if(s.t==="stop"&&s.place&&!seen[s.place]&&T.places[s.place]&&T.places[s.place].story&&T.places[s.place].story.length){
+      if(s.t==="stop"&&s.place&&!seen[s.place]&&T.places[s.place]&&guideChaps(T.places[s.place]).length){
         seen[s.place]=1;out.push({id:s.place,c:D.c,date:D.date,kind:s.kind,isCity:false});
       }
     });
     (D.options||[]).forEach(function(o){
-      if(o.place&&!seen[o.place]&&T.places[o.place]&&T.places[o.place].story&&T.places[o.place].story.length){
+      if(o.place&&!seen[o.place]&&T.places[o.place]&&guideChaps(T.places[o.place]).length){
         seen[o.place]=1;out.push({id:o.place,c:D.c,date:D.date,kind:o.kind,isCity:false});
       }
     });
@@ -2055,7 +2419,7 @@ function renderGuide(){
       var targetDate=m.cityMeta?m.cityMeta.from:m.days[0];
       var summaryLines=m.stops.slice(0,3).map(function(st){
         var b=st.s.body||"";
-        return b?'<p style="margin:0;font-size:13.2px;color:var(--text-soft);line-height:1.6">'+tx(b)+'</p>':"";
+        return b?'<p style="margin:0;font-size:13.2px;color:var(--text-dim);line-height:1.6">'+tx(b)+'</p>':"";
       }).filter(Boolean).join("");
       itinHtml='<div class="gd-itin-box" style="--c:'+esc(col)+'">'+
         '<div class="gd-itin-row"><span class="mono" style="font-size:11px;font-weight:600;color:'+esc(col)+'">'+esc(U("在本趟行程中"))+' · '+esc(dateBadge)+'</span>'+
@@ -2079,7 +2443,8 @@ function renderGuide(){
     /* Related landmarks when viewing a city */
     var relHtml="";
     if(m.cityMeta){
-      var rel=placeItems.filter(function(x){return x.c===m.c&&(m.c!=="no"||(x.date>=m.cityMeta.from&&x.date<=addDays(m.cityMeta.to,1)));});
+      var multiCityInC=GUIDE_CITIES.filter(function(x){return x.c===m.c;}).length>1;
+      var rel=placeItems.filter(function(x){return x.c===m.c&&(!multiCityInC||(x.date>=m.cityMeta.from&&x.date<=addDays(m.cityMeta.to,1)));});
       if(rel.length){
         relHtml='<section class="gd-sec"><div class="sec-head"><h3>'+esc(U("本城及周边深度专页"))+'</h3></div>'+
           '<div class="gd-place-grid">'+rel.map(guidePlaceCard).join("")+'</div></section>';
@@ -2105,28 +2470,32 @@ function renderGuide(){
       '</div>'+
       relHtml+
       '<nav class="daynav">'+
-        (prevIt?'<button type="button" class="dn-btn" data-gd-open="'+esc(prevIt.id)+'"><span class="mono">← '+esc(U("上一篇"))+'</span><b>'+pn(prevIt.id)+'</b></button>':'<span></span>')+
-        (nextIt?'<button type="button" class="dn-btn right" data-gd-open="'+esc(nextIt.id)+'"><span class="mono">'+esc(U("下一篇"))+' →</span><b>'+pn(nextIt.id)+'</b></button>':'<span></span>')+
+        (prevIt?'<button type="button" class="dn prev" style="--c:'+esc((T.countries[prevIt.c]||{}).color||"#1f5678")+'" data-gd-open="'+esc(prevIt.id)+'"><small>← '+esc(U("上一篇"))+'</small><b>'+pn(prevIt.id)+'</b></button>':'<span></span>')+
+        (nextIt?'<button type="button" class="dn next" style="--c:'+esc((T.countries[nextIt.c]||{}).color||"#1f5678")+'" data-gd-open="'+esc(nextIt.id)+'"><small>'+esc(U("下一篇"))+' →</small><b>'+pn(nextIt.id)+'</b></button>':'<span></span>')+
       '</nav></div>';
     return;
   }
 
-  /* Index Page: 9 Cities + Filterable Landmarks */
+  /* Index Page: Cities + Filterable Landmarks */
   var cntByC={all:placeItems.length};
   placeItems.forEach(function(x){cntByC[x.c]=(cntByC[x.c]||0)+1;});
-  var cOrder=[];T.legs.forEach(function(l){if(cOrder.indexOf(l.c)<0&&cntByC[l.c])cOrder.push(l.c);});
+  var cOrder=[];(TRIP_STATS||calcTripStats()).countries.forEach(function(c){if(cOrder.indexOf(c)<0&&cntByC[c])cOrder.push(c);});
+  Object.keys(cntByC).forEach(function(c){if(c!=="all"&&cOrder.indexOf(c)<0&&cntByC[c])cOrder.push(c);});
   var filterTabs=[["all",U("全部")]].concat(cOrder.map(function(c){return [c,pn(c,true)];})).map(function(p){
     var on=state.gdFilter===p[0];
-    return '<button type="button" role="tab" class="tab-pill" aria-selected="'+on+'" data-gd-c="'+p[0]+'">'+esc(p[1])+' <small>'+(cntByC[p[0]]||0)+'</small></button>';
+    var col=p[0]!=="all"?((T.countries[p[0]]||{}).color||"#1f5678"):"";
+    var dot=(!on&&col)?'<span class="dot" style="--c:'+esc(col)+'"></span>':"";
+    return '<button type="button" role="tab" class="tab-btn" aria-selected="'+on+'" data-gd-c="'+p[0]+'">'+dot+esc(p[1])+' <small>'+(cntByC[p[0]]||0)+'</small></button>';
   }).join("");
 
   var shownPlaces=state.gdFilter==="all"?placeItems:placeItems.filter(function(x){return x.c===state.gdFilter;});
+  var cityList=GUIDE_CITIES.filter(function(cm){return T.places[cm.id]&&guideChaps(T.places[cm.id]).length;});
 
-  var cityCards=GUIDE_CITIES.map(function(cm){
+  var cityCards=cityList.map(function(cm){
     var pl=T.places[cm.id];if(!pl)return "";
     var col=(T.countries[cm.c]||{}).color||"#1f5678";
     var phs=photosOf(cm.id),ph=phs[0]||null;
-    var sto=pl.story||[];
+    var sto=guideChaps(pl);
     var excerpt=sto.length?plain(L(sto[0][1])):"";
     var nChap=guideChaps(pl).length;
     var nm=names(cm.id)||{zh:cm.id,lo:cm.id};
@@ -2141,20 +2510,24 @@ function renderGuide(){
       '</div></button>';
   }).join("");
 
+  var subCopy=cityList.length
+    ?U("{c} 座城市 · {n} 处深度考据与人文故事",{c:cityList.length,n:placeItems.length})
+    :U("{n} 处深度考据与人文故事",{n:placeItems.length});
+
   box.innerHTML='<header class="sec-head">'+
       '<span class="eyebrow">'+esc(U("城市与风物志"))+'</span>'+
-      '<h1 style="font-size:clamp(23px,2.6vw,30px)">'+esc(U("沿途九城与风物深读"))+'</h1>'+
-      '<p class="sec-sub">'+esc(U("9 城 · {n} 处深度考据与人文故事",{n:placeItems.length}))+'</p>'+
+      '<h1 style="font-size:clamp(23px,2.6vw,30px)">'+esc(U(cityList.length?"沿途城市与风物深读":"沿途风物与人文深读"))+'</h1>'+
+      '<p class="sec-sub">'+esc(subCopy)+'</p>'+
     '</header>'+
-    '<section class="gd-sec" style="margin-top:16px">'+
-      '<div class="sec-head"><span class="eyebrow">'+esc(U("01 / 沿途九城志"))+'</span><h2>'+esc(U("沿途九座城市画像"))+'</h2></div>'+
+    (cityList.length?'<section class="gd-sec" style="margin-top:16px">'+
+      '<div class="sec-head"><span class="eyebrow">'+esc(U("01 / 沿途城市志"))+'</span><h2>'+esc(U("沿途 {c} 座城市画像",{c:cityList.length}))+'</h2></div>'+
       '<div class="gd-city-grid">'+cityCards+'</div>'+
-    '</section>'+
-    '<section class="gd-sec">'+
-      '<div class="sec-head"><span class="eyebrow">'+esc(U("02 / 地标与自然专页"))+'</span><h2>'+esc(U("重点地标 · 历史与人文故事"))+'</h2></div>'+
+    '</section>':'')+
+    (placeItems.length?'<section class="gd-sec"'+(cityList.length?'':' style="margin-top:16px"')+'>'+
+      '<div class="sec-head"><span class="eyebrow">'+esc(U(cityList.length?"02 / 地标与自然专页":"01 / 地标与自然专页"))+'</span><h2>'+esc(U("重点地标 · 历史与人文故事"))+'</h2></div>'+
       '<div class="tab-row" role="tablist">'+filterTabs+'</div>'+
       '<div class="gd-place-grid">'+shownPlaces.map(guidePlaceCard).join("")+'</div>'+
-    '</section>';
+    '</section>':'');
 }
 
 function guideChaps(pl){return (pl.guide&&pl.guide.length?pl.guide:pl.story)||[];}
@@ -2180,7 +2553,7 @@ function guidePlaceCard(x){
     '</div></button>';
 }
 
-$("guideView").addEventListener("click",function(e){
+if($("guideView"))$("guideView").addEventListener("click",function(e){
   var op=e.target.closest("[data-gd-open]");
   if(op){state.gdFrom=null;openGuide(op.dataset.gdOpen);return;}
   var ix=e.target.closest("[data-gd-index]");
@@ -2203,13 +2576,37 @@ $("guideView").addEventListener("click",function(e){
 });
 
 /* ---------- View 3: Photographic Archive (#photosView) ---------- */
-var UTIL_STOP={kef:1,osl:1,bgo:1,arn:1,cph:1,tll:1,gdn:1,hel:1,tll_airport:1,lotus_kef:1};
+var UTIL_CACHE=null;
+function buildUtilCache(){
+  var map={},scenicSeen={};
+  if(!T)return map;
+  T.days.forEach(function(D){
+    D.segs.forEach(function(s){
+      if(s.t==="stop"&&s.place&&SCENIC[s.kind])scenicSeen[s.place]=1;
+      if(s.t==="move"&&s.mode==="flight"&&s.path){
+        s.path.forEach(function(p){if(typeof p==="string")map[p]=1;});
+      }
+    });
+  });
+  Object.keys(T.places).forEach(function(pid){
+    var pl=T.places[pid]||{};
+    if(pl.utility===true){map[pid]=1;return;}
+    if(pl.photos&&pl.photos.length){delete map[pid];return;}
+    if(!scenicSeen[pid]&&(map[pid]||/(?:^|_)(airport|terminal|rental|car_rental)(?:_|$)/i.test(pid)))map[pid]=1;
+    else delete map[pid];
+  });
+  return map;
+}
+function isUtilStop(pid){
+  if(!UTIL_CACHE)UTIL_CACHE=buildUtilCache();
+  return !!UTIL_CACHE[pid];
+}
 function archivePhotos(uniqueOnly){
   if(!T)return [];
   var out=[],seenPlace={},seenSrc={};
   T.days.forEach(function(D){
     D.segs.forEach(function(s){
-      if(s.t!=="stop"||!s.place||UTIL_STOP[s.place]||!SCENIC[s.kind])return;
+      if(s.t!=="stop"||!s.place||isUtilStop(s.place)||!SCENIC[s.kind])return;
       var phs=photosOf(s.place);if(!phs.length)return;
       if(uniqueOnly&&seenPlace[s.place])return;
       seenPlace[s.place]=1;
@@ -2221,7 +2618,7 @@ function archivePhotos(uniqueOnly){
     });
   });
   Object.keys(T.places).forEach(function(pid){
-    if(UTIL_STOP[pid])return;
+    if(isUtilStop(pid))return;
     var phs=photosOf(pid);if(!phs.length)return;
     if(uniqueOnly&&seenPlace[pid])return;
     seenPlace[pid]=1;
@@ -2236,14 +2633,31 @@ function archivePhotos(uniqueOnly){
 }
 
 function guessPlaceCountry(pid){
-  var ll=N[pid];if(!ll)return "is";
-  if(ll[1]<-10)return "is";
-  if(ll[0]<55.2&&ll[1]>17)return "pl";
-  if(ll[0]>59.8&&ll[1]>23)return "fi";
-  if(ll[1]>22)return "ee";
-  if(ll[0]<56.5&&ll[1]>10&&ll[1]<16)return "dk";
-  if(ll[1]>15)return "se";
-  return "no";
+  var pl=T&&T.places&&T.places[pid];
+  if(pl&&pl.c)return pl.c;
+  for(var i=0;i<T.days.length;i++){
+    var D=T.days[i];
+    if(D.stay===pid||D.wx===pid)return D.c;
+    for(var j=0;j<D.segs.length;j++){if(D.segs[j].place===pid)return D.c;}
+    var opts=D.options||[];
+    for(var k=0;k<opts.length;k++){if(opts[k].place===pid)return D.c;}
+  }
+  var ll=N[pid];
+  if(ll){
+    var nearC="",nearD=1e9;
+    T.days.forEach(function(D){
+      D.segs.forEach(function(s){
+        if(s.t==="stop"&&s.place&&N[s.place]){var d=hav(ll,N[s.place]);if(d<nearD){nearD=d;nearC=D.c;}}
+      });
+    });
+    if(nearC&&nearD<300)return nearC;
+    Object.keys(T.countries).forEach(function(ck){
+      var ce=T.countries[ck]&&T.countries[ck].center;
+      if(ce&&ce.length===2){var d2=hav(ll,ce);if(d2<nearD){nearD=d2;nearC=ck;}}
+    });
+    if(nearC)return nearC;
+  }
+  return (DATES.length&&cOf(DATES[0]))||Object.keys(T.countries)[0]||"";
 }
 
 function renderPhotos(){
@@ -2468,8 +2882,10 @@ function renderGlance(){
     wxDesc=esc(wmo(w.code)+(locName?" · "+locName:""));
     wxMeta=[w.rain!=null?U("降水 {n}%",{n:w.rain}):"",U("风速 {n} m/s",{n:Math.round(w.wind/3.6)})].filter(Boolean).join(" · ");
   }else if(clim){
+    var mIdx=(+d.slice(5,7)||1)-1;
+    var climLbl=clim.label?L(clim.label):(en()?"Typical "+MON_FULL[mIdx]:(mIdx+1)+" 月常年");
     wxTemp=clim.hi+"° <small>/ "+clim.lo+"°C</small>";
-    wxDesc=esc(U("7 月常年")+(locName?" · "+locName:""));
+    wxDesc=esc(climLbl+(locName?" · "+locName:""));
     wxMeta=clim.rain?U("约 {n} 天有雨",{n:clim.rain}):"";
   }
 
@@ -2487,7 +2903,7 @@ function renderGlance(){
   var stayId=stayOf(D);
   var stayVal=stayId?pn(stayId):(d===T.dates.end?esc(U("当日返程")):"—");
   var staySub=D&&D.stayNote&&stayId?plain(D.stayNote):"";
-  var sunMain=sun?(sun.polar==="day"?esc(U("极昼")):esc(hmS(sun.len))):"—";
+  var sunMain=sun?(sun.polar==="day"?esc(U("极昼")):sun.polar==="night"?esc(U("极夜")):esc(hmS(sun.len))):"—";
   var sunSub=sun&&sun.rise?sun.rise+" – "+sun.set:"";
 
   var h='<div class="glance-top">'+
@@ -2554,41 +2970,81 @@ $("glance").addEventListener("click",function(e){
 
 /* ---------- View 4: Prep — Visas, Bookings, Checklists, Offline ---------- */
 var PASS=store("nt-passport")||{};
-function profile(){return PASS.p==="ca"?"ca":PASS.p==="cn"?"cn-"+(PASS.live||"ca"):null;}
+function hasEntry(){return !!(T&&T.entry&&T.entry.profiles&&Object.keys(T.entry.profiles).length);}
+function profile(){
+  if(!hasEntry())return null;
+  var k=PASS.key||(PASS.p?(PASS.live?PASS.p+"-"+PASS.live:PASS.p):null);
+  if(k&&T.entry.profiles[k])return k;
+  if(PASS.p){
+    var pfx=PASS.p+"-",hit=Object.keys(T.entry.profiles).filter(function(x){return x===PASS.p||x.indexOf(pfx)===0;})[0];
+    if(hit)return hit;
+  }
+  return null;
+}
+function profileLabel(k){
+  if(!hasEntry()||!k)return "";
+  var E=T.entry,pf=E.profiles[k];
+  if(pf&&(pf.label||pf.labelEn))return en()?(pf.labelEn||L(pf.label)):(pf.label||pf.labelEn);
+  var parts=String(k).split("-"),p=parts[0],lv=parts.slice(1).join("-");
+  var pRaw=(E.passports&&E.passports[p])?L(E.passports[p]):p.toUpperCase();
+  var lvRaw=(lv&&E.live&&E.live[lv])?L(E.live[lv]):(lv?lv.toUpperCase():"");
+  if(en()){
+    var pShort=lvRaw?pRaw.replace(/\s*passport$/i,""):pRaw.replace(/\s*passport$/i,"");
+    var lvShort=lvRaw.replace(/^the\s+/i,"");
+    return lvShort?(pShort+" · "+lvShort):pShort;
+  }
+  return lvRaw?(pRaw+" · "+lvRaw):pRaw;
+}
 function forMe(b){var pr=profile();return !b.who||!pr||b.who.indexOf(pr)>=0||b.who.indexOf(pr.split("-")[0])>=0;}
-function shownBookings(){return T.bookings.filter(forMe);}
-function passportText(){var pr=profile();return pr?(pr==="ca"?"Canadian passport":"Chinese passport, lives in "+{ca:"Canada",uk:"the UK",cn:"China"}[PASS.live||"ca"]):"";}
+function shownBookings(){return (T.bookings||[]).filter(forMe);}
+function passportText(){
+  var pr=profile();if(!pr||!hasEntry())return "";
+  return inLang("local",function(){
+    var E=T.entry,pf=E.profiles[pr]||{};
+    if(pf.labelEn||pf.label)return pf.labelEn||L(pf.label);
+    var parts=pr.split("-"),p=parts[0],lv=parts.slice(1).join("-");
+    var pTxt=(E.passports&&E.passports[p])?L(E.passports[p]):(p.toUpperCase()+" passport");
+    var lvTxt=(lv&&E.live&&E.live[lv])?L(E.live[lv]):lv;
+    return lvTxt?(pTxt+", lives in "+lvTxt):pTxt;
+  });
+}
 
 function setProfileKey(k){
   if(k==="all")PASS={};
-  else if(k==="ca")PASS={p:"ca"};
-  else PASS={p:"cn",live:k.slice(3)};
+  else if(k.indexOf("-")>0){var ps=k.split("-");PASS={key:k,p:ps[0],live:ps.slice(1).join("-")};}
+  else PASS={key:k,p:k};
   store("nt-passport",PASS);
   renderPrep();renderHeader();renderReady();
 }
 
 function renderEntry(){
+  if(!hasEntry())return "";
   var E=T.entry,pr=profile(),checked=store("nt-check")||{},shown=shownBookings();
-  var profTabs=[
-    ["all",U("全部同行人")],
-    ["cn-ca",U("中国护照 · 加拿大")],
-    ["cn-uk",U("中国护照 · 英国")],
-    ["cn-cn",U("中国护照 · 中国")],
-    ["ca",U("加拿大护照")]
-  ];
+  var profTabs=[["all",U("全部同行人")]].concat(Object.keys(E.profiles).map(function(k){
+    return [k,profileLabel(k)];
+  }));
   var curKey=pr||"all";
   var h='<div class="sec-head"><span class="eyebrow">'+esc(U("01 / 签证与入境"))+'</span><h2>'+esc(U("签证与入境"))+'</h2></div>';
   h+='<div class="entry-box"><div class="tab-row" role="tablist">'+profTabs.map(function(pt){
-    return '<button type="button" role="tab" class="tab-btn" data-prof-tab="'+pt[0]+'" aria-selected="'+(curKey===pt[0])+'">'+esc(pt[1])+'</button>';
+    var ic=pt[0]!=="all"?ICON.passport:"";
+    return '<button type="button" role="tab" class="tab-btn" data-prof-tab="'+esc(pt[0])+'" aria-selected="'+(curKey===pt[0])+'">'+ic+'<span>'+esc(pt[1])+'</span></button>';
   }).join("")+'</div>';
 
   if(!pr){
-    h+='<p class="entry-summary">'+esc(U("选择护照类型以筛选对应的签证、ETIAS 与入境步骤（仅保存在本设备）。"))+'</p></div>';
+    h+='<div class="entry-top"><span class="entry-ic">'+ICON.passport+'</span><div class="entry-top-txt"><b>'+esc(U("选择护照以查看对应的签证与入境步骤"))+'</b><p>'+esc(U("选择护照类型以筛选对应的签证、电子旅行授权与入境步骤（仅保存在本设备）。"))+'</p></div></div>';
+    h+='<div class="entry-opts">'+profTabs.slice(1).map(function(pt){
+      var pf=E.profiles[pt[0]];if(!pf)return "";
+      var tone=pf.visa?"visa":"free";
+      return '<button type="button" class="entry-opt '+tone+'" data-prof-tab="'+esc(pt[0])+'">'+
+        '<span class="entry-opt-ic">'+ICON.passport+'</span>'+
+        '<span class="entry-opt-body"><b>'+esc(pt[1])+'</b><span>'+tx(pf.head)+'</span></span>'+
+      '</button>';
+    }).join("")+'</div></div>';
     return h;
   }
   var P=E.profiles[pr];
-  h+='<div class="entry-summary"><b>'+tx(P.head)+'</b> · '+tx(P.sub)+'</div>';
-  h+='<ol class="entry-steps">'+P.steps.map(function(st,i){
+  h+='<div class="entry-top"><span class="entry-ic '+(P.visa?"visa":"free")+'">'+ICON.passport+'</span><div class="entry-top-txt"><b>'+tx(P.head)+'</b><p>'+tx(P.sub)+'</p></div></div>';
+  h+='<ol class="entry-steps">'+(P.steps||[]).map(function(st,i){
     var id="entry-"+pr+"-"+st.id,more=st.more?plain(st.more):"",long=more.length>150;
     var li='<li class="citem estep'+(st.hot?" hot":"")+'"><div class="citem-row"><label class="echeck"><input type="checkbox" data-id="'+esc(id)+'"'+(checked[id]?" checked":"")+'>';
     li+='<span class="et">'+pad2(i+1)+'. '+tx(st.t)+'</span><span class="ewhen">'+tx(st.when)+'</span></label>';
@@ -2607,13 +3063,17 @@ function renderEntry(){
 
 function dayBookings(d){
   var done=bookedIds();
-  return T.bookings.filter(function(b){return forMe(b)&&b.days&&b.days.indexOf(d)>=0;}).map(function(b){return {b:b,done:!!done[b.id]};});
+  return (T.bookings||[]).filter(function(b){return forMe(b)&&b.days&&b.days.indexOf(d)>=0;}).map(function(b){return {b:b,done:!!done[b.id]};});
 }
 
 var OPEN_BK_ID="";
 function renderPrep(){
   var today=homeToday(),done=bookedIds(),shown=shownBookings();
-  $("entry").innerHTML=renderEntry();
+  var entryHtml=renderEntry();
+  $("entry").hidden=!entryHtml;
+  $("entry").innerHTML=entryHtml;
+  if($("bookingsSec"))$("bookingsSec").hidden=!(T.bookings&&T.bookings.length);
+  if($("listsSec"))$("listsSec").hidden=!(T.prep&&T.prep.length);
 
   var now=[],later=[],booked=[];
   shown.forEach(function(b){(done[b.id]?booked:b.opens&&b.opens.slice(0,10)>today?later:now).push(b);});
@@ -2771,13 +3231,26 @@ function setCaption(label,t){
   c.innerHTML='<span class="cap-l">'+esc(label)+'</span>'+(t?'<span class="cap-t">'+esc(t)+'</span>':'');
 }
 
+function initialCenter(){
+  var pts=allPts();
+  if(pts.length){
+    var la=0,lo=0;pts.forEach(function(p){la+=p[0];lo+=p[1];});
+    return [la/pts.length,lo/pts.length];
+  }
+  var cks=T&&T.countries?Object.keys(T.countries):[];
+  for(var i=0;i<cks.length;i++){
+    var ce=T.countries[cks[i]]&&T.countries[cks[i]].center;
+    if(ce&&ce.length===2)return ce;
+  }
+  return [20,0];
+}
 window.gm_authFailure=function(){useLeaflet();};
 function useLeaflet(){
   if(lMap||embed)return;map=null;you=null;markers=[];lines=[];
   ensureLeaflet().then(function(Lf){
     if(lMap||map)return;
     var box=$("map");box.innerHTML="";
-    lMap=Lf.map(box,{center:[62,5],zoom:4,minZoom:2,maxZoom:21,zoomSnap:0,zoomDelta:.75,scrollWheelZoom:false,zoomControl:false,attributionControl:true});
+    lMap=Lf.map(box,{center:initialCenter(),zoom:4,minZoom:2,maxZoom:21,zoomSnap:0,zoomDelta:.75,scrollWheelZoom:false,zoomControl:false,attributionControl:true});
     Lf.control.zoom({position:"bottomright"}).addTo(lMap);
     Lf.tileLayer("https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}",{maxNativeZoom:20,maxZoom:21,attribution:"Map data &copy; Google"}).addTo(lMap);
     box.addEventListener("wheel",function(e){
@@ -2817,8 +3290,9 @@ function loadMap(){
   Promise.all([google.maps.importLibrary("maps"),google.maps.importLibrary("marker"),google.maps.importLibrary("core")]).then(function(libs){
     if(embed||lMap)return;
     G=google.maps;Marker=libs[1].AdvancedMarkerElement;
+    var ic=initialCenter();
     map=new libs[0].Map($("map"),{
-      center:{lat:62,lng:5},zoom:4,mapId:CFG.googleMapId||"DEMO_MAP_ID",mapTypeId:"hybrid",
+      center:{lat:ic[0],lng:ic[1]},zoom:4,mapId:CFG.googleMapId||"DEMO_MAP_ID",mapTypeId:"hybrid",
       disableDefaultUI:true,zoomControl:true,zoomControlOptions:{position:G.ControlPosition.RIGHT_BOTTOM},
       clickableIcons:false,gestureHandling:wide.matches?"greedy":"cooperative"
     });
@@ -2866,7 +3340,7 @@ function fitView(){
   hideHikeMap();caption();redrawMap();
   var D=day();
   if(embed){
-    if(state.view!=="day"){var l=legOf(state.date)||T.legs[0],c=T.countries[l.c]||{};embedArea(c.en||"Iceland",c.zoom||5);return;}
+    if(state.view!=="day"){var l=legOf(state.date)||T.legs[0]||{},c=T.countries[l.c]||{};embedArea(c.en||T.titleEn||T.title||"",c.zoom||5);return;}
     if(!D){var lw=wxPlace(state.date);if(lw)embedPlace(N[lw],7);return;}
     var r=embedDayRoute(D);if(r.length>1)embedRoute(r);else embedPlace(LL(D.stay||D.wx||(D.segs[0]||{}).place),10);
     return;
@@ -3117,22 +3591,34 @@ function langMorph(fn){
 }
 
 function rerender(lang){
+  applyStatic();
+  if(CFG.mode==="gate"||!T){if(CFG.mode==="gate")showTripGate();return;}
   var sel=state.sel;
-  applyStatic();renderCur();renderHeader();renderAll();renderStrip();markStrip();renderGuide();renderPhotos();renderPrep();renderMoney();
+  renderCur();renderHeader();renderAll();renderStrip();markStrip();renderGuide();renderPhotos();renderPrep();renderMoney();
   $("fitLabel").textContent=en()?(state.view==="day"?"Whole day":"Whole route"):(state.view==="day"?"全天":"全程");
   if(state.view==="day"){renderDay();if(sel!=null&&day()){state.sel=sel;paintOpen();}}
   if(lang){redrawMap();caption();document.dispatchEvent(new CustomEvent("trip:lang"));}
 }
 
-var CURS=[["local","KR","当地货币","Local currency"],["CAD","C$","加元","Canadian dollar"],["CNY","¥","人民币","Chinese yuan"],["USD","US$","美元","US dollar"]];
+var CURS=[["local","LOC","当地货币","Local currency"],["CAD","C$","加元","Canadian dollar"],["CNY","¥","人民币","Chinese yuan"],["USD","US$","美元","US dollar"],["EUR","€","欧元","Euro"]];
 function renderCur(){
   $("curLabel").textContent=CUR==="local"?"":CUR;
   $("curBtn").title=U("价格换算")+" · "+(CUR==="local"?U("当地货币"):CUR);
+  var tcs=tripCurrencies();
+  var localBadge=tcs.length===1?tcs[0]:"LOC";
   var h=CURS.map(function(c){
-    var on=c[0]===CUR,sub=c[0]==="local"?U("按原价显示，不换算"):(FX&&FX[c[0]]?"1 "+c[1]+" ≈ "+(FX.ISK/FX[c[0]]).toFixed(c[0]==="CNY"?1:0)+" ISK":"");
-    return '<button type="button" class="cur-opt" role="option" data-cur="'+c[0]+'" aria-selected="'+on+'">'+
-      '<span class="cur-badge">'+esc(c[1])+'</span>'+
-      '<span class="cur-txt"><b>'+esc(en()?c[3]:c[2])+(c[0]!=="local"?'<small>'+c[0]+'</small>':'')+'</b><small>'+esc(sub)+'</small></span>'+
+    var code=c[0],badge=code==="local"?localBadge:c[1];
+    var refCur=tcs.filter(function(k){return k!==code&&FX&&FX[k];})[0];
+    var sub="";
+    if(code==="local")sub=U("按原价显示，不换算");
+    else if(refCur&&FX&&FX[code]&&FX[refCur]){
+      var r=FX[refCur]/FX[code];
+      sub="1 "+c[1]+" ≈ "+r.toFixed(r>=20?0:r>=2?2:3)+" "+refCur;
+    }
+    var on=code===CUR;
+    return '<button type="button" class="cur-opt" role="option" data-cur="'+code+'" aria-selected="'+on+'">'+
+      '<span class="cur-badge">'+esc(badge)+'</span>'+
+      '<span class="cur-txt"><b>'+esc(en()?c[3]:c[2])+(code!=="local"?'<small>'+code+'</small>':'')+'</b><small>'+esc(sub)+'</small></span>'+
       '<svg class="cur-check" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg></button>';
   }).join("");
   var when=FXAT?new Date(FXAT):null;
@@ -3160,13 +3646,19 @@ var MCAT=[
   ["tickets","门票","Tickets","#2b7a52"],
   ["other","其他","Other","#647684"]
 ];
-var MCUR=["ISK","NOK","SEK","DKK","EUR","PLN","CAD","USD","CNY"],CCUR={is:"ISK",fo:"DKK",no:"NOK",se:"SEK",ee:"EUR",fi:"EUR",pl:"PLN",dk:"DKK"},MSYM={CAD:"C$",USD:"US$",CNY:"¥",EUR:"€"};
+function ledgerCurrencies(){
+  var out=[],seen={};
+  tripCurrencies().concat([settleCur(),"CAD","USD","EUR","CNY","GBP","JPY"]).forEach(function(c){
+    if(c&&!seen[c]){seen[c]=1;out.push(c);}
+  });
+  return out;
+}
 var MNY=store("nt-money")||{people:[],items:[]},OUT=store("nt-money-out")||[],mState={status:"",err:""},mTimer=null,flushing=null,formKey=null;
 function auth(){return window.tripAuth||{api:"",code:function(){return "";},setCode:function(){}};}
-function settleCur(){return CUR==="local"?"CAD":CUR;}
+function settleCur(){return CUR==="local"?(CFG.defaultCurrency||(T&&T.defaultCurrency)||"CAD"):CUR;}
 function fxTo(v,from,to){return FX&&FX[from]&&FX[to]?v/FX[from]*FX[to]:null;}
 function fmtC(v,code,typed){
-  var dec=code==="ISK"?0:typed?(Math.round(v*100)%100?2:0):Math.abs(v)<1000?2:0;
+  var dec=ZERO_DEC[code]?0:typed?(Math.round(v*100)%100?2:0):Math.abs(v)<1000?2:0;
   var t=(Math.round(v*Math.pow(10,dec))/Math.pow(10,dec)).toLocaleString("en-US",{minimumFractionDigits:dec,maximumFractionDigits:dec});
   return MSYM[code]?MSYM[code]+t:t+" "+code;
 }
@@ -3317,13 +3809,13 @@ function renderMoney(){
 }
 
 function renderMoneyForm(){
-  var P=MNY.people,f=$("moneyAdd"),key=P.join("\u0001")+"|"+NM;if(!P.length||key===formKey)return;formKey=key;
-  var me=store("nt-me"),day0=mDay(),cur=CCUR[cOf(day0)]||"CAD";
+  var P=MNY.people,f=$("moneyAdd"),mcurs=ledgerCurrencies(),key=P.join("\u0001")+"|"+NM+"|"+mcurs.join(",");if(!P.length||key===formKey)return;formKey=key;
+  var me=store("nt-me"),day0=mDay(),cur=countryCur(cOf(day0))||settleCur();
   f.innerHTML='<span class="mono">'+esc(U("记一笔开销"))+'</span>'+
-    '<input class="field" name="what" required maxlength="80" placeholder="'+esc(U("项目说明（例：Bónus 超市采购）"))+'" style="width:100%">'+
+    '<input class="field" name="what" required maxlength="80" placeholder="'+esc(U("项目说明（例：超市采购、加油、晚餐）"))+'" style="width:100%">'+
     '<div class="mny-row">'+
       '<input class="field tabular" name="amount" required inputmode="decimal" placeholder="'+esc(U("金额"))+'" style="width:130px">'+
-      '<select class="field" name="currency">'+MCUR.map(function(c){return '<option'+(c===cur?' selected':'')+'>'+c+'</option>';}).join("")+'</select>'+
+      '<select class="field" name="currency">'+mcurs.map(function(c){return '<option'+(c===cur?' selected':'')+'>'+c+'</option>';}).join("")+'</select>'+
       '<input class="field tabular" type="date" name="date" value="'+esc(day0)+'">'+
     '</div>'+
     '<div class="mny-cats" role="radiogroup">'+MCAT.map(function(c,i){
@@ -3405,7 +3897,7 @@ function renderOffline(){
       (OFF.fail&&!OFF.busy?' · <span style="color:var(--rose)">'+esc(U("{n} 张下载失败，联网后可重试",{n:OFF.fail}))+'</span>':'')+'</span></span>'+
       (all?'':'<button type="button" class="btn-secondary" id="offGet"'+(OFF.busy?" disabled":"")+'>'+esc(OFF.busy?U("正在下载 {a} / {b}…",{a:OFF.done,b:OFF.todo}):U("下载离线照片（约 {m} MB）",{m:Math.max(1,Math.round((n-(OFF.have||0))*0.27))}))+'</button>')+
     '</li>'+
-    '<li><span class="off-item-l"><span class="dot amber"></span><span>'+esc(U("地图底图与行程助手需联网；出发前请在 Google Maps 下载五国离线地图"))+'</span></span></li>'+
+    '<li><span class="off-item-l"><span class="dot amber"></span><span>'+esc(U("地图底图与行程助手需联网；出发前建议在 Google Maps 下载沿途离线地图"))+'</span></span></li>'+
   '</ul></div>';
   box.innerHTML=h;
 }
@@ -3418,18 +3910,23 @@ if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){
   navigator.serviceWorker.register("sw.js").then(function(reg){reg.update();}).catch(function(){});
 }
 
-/* ---------- Live Plan Loading & Local Fallback ---------- */
+/* ---------- Live Plan Loading & Static JSON Mode ---------- */
 var PLAN={rev:null,last:null},planTimer=null;
-function accessCode(){try{return (JSON.parse(localStorage.getItem("nt-chat-v1"))||{}).code||"";}catch(e){return "";}}
+function accessCode(){try{return (JSON.parse(localStorage.getItem(sk("nt-chat-v1")))||{}).code||"";}catch(e){return "";}}
 function setAccessCode(c){
   if(window.tripAuth){window.tripAuth.setCode(c);return;}
-  try{var s=JSON.parse(localStorage.getItem("nt-chat-v1"))||{};s.code=c;localStorage.setItem("nt-chat-v1",JSON.stringify(s));}catch(e){}
+  try{var s=JSON.parse(localStorage.getItem(sk("nt-chat-v1")))||{};s.code=c;localStorage.setItem(sk("nt-chat-v1"),JSON.stringify(s));}catch(e){}
 }
-var LOCALDEV=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+var LOCALDEV=/^(\[::1\]|::1|localhost|127\.0\.0\.1)$/.test(location.hostname);
 var HAS_API_PARAM=!!new URLSearchParams(location.search).get("api");
 function planApi(){
-  var a=((window.TRIP_CONFIG||{}).apiBase||"").replace(/\/$/,""),o=new URLSearchParams(location.search).get("api");
-  return o&&/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)?o:a;
+  var a=(CFG.apiBase||"").replace(/\/$/,""),o=new URLSearchParams(location.search).get("api");
+  if(o&&/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/[\w/-]*)?$/.test(o)){
+    var base=o.replace(/\/$/,"");
+    if(CFG.activeSlug&&!/\/t\/[^/]+$/.test(base))base+="/t/"+CFG.activeSlug;
+    return base;
+  }
+  return a;
 }
 
 var STALL=15000;
@@ -3458,13 +3955,13 @@ function keepPlan(p){
   storeKept({rev:p.rev,last:p.last,trip:p.trip,en:EN,enRev:ENREV},p.trip);
 }
 function keepEn(){
-  try{var k=JSON.parse(localStorage.getItem("nt-plan"));if(k&&k.rev===PLAN.rev){k.en=EN;k.enRev=ENREV;delete k.lean;storeKept(k,T||k.trip);}}catch(e){}
+  try{var k=JSON.parse(localStorage.getItem(sk("nt-plan")));if(k&&k.rev===PLAN.rev){k.en=EN;k.enRev=ENREV;delete k.lean;storeKept(k,T||k.trip);}}catch(e){}
 }
 /* The offline copy. With the long guide articles the plan can pass the browser's storage quota (about 5 MB in Safari):
    then keep it without them (marked lean), so the itinerary still opens offline and the guide falls back to the short
    stories; a lean copy is replaced by the full plan as soon as the backend answers. */
 function storeKept(o,full){
-  try{localStorage.setItem("nt-plan",JSON.stringify(o));return;}catch(e){}
+  try{localStorage.setItem(sk("nt-plan"),JSON.stringify(o));return;}catch(e){}
   try{
     var drop={},trip={},places={};
     Object.keys((full&&full.places)||{}).forEach(function(id){(full.places[id].guide||[]).forEach(function(g){drop[g[1]]=1;});});
@@ -3472,7 +3969,7 @@ function storeKept(o,full){
       Object.keys(x).forEach(function(k){if(k!=="guide"&&k!=="guideSrc")y[k]=x[k];});places[id]=y;});
     Object.keys(o.trip).forEach(function(k){trip[k]=o.trip[k];});trip.places=places;
     var en={};Object.keys(o.en||{}).forEach(function(k){if(!drop[k])en[k]=o.en[k];});
-    localStorage.setItem("nt-plan",JSON.stringify({rev:o.rev,last:o.last,trip:trip,en:en,enRev:o.enRev,lean:1}));
+    localStorage.setItem(sk("nt-plan"),JSON.stringify({rev:o.rev,last:o.last,trip:trip,en:en,enRev:o.enRev,lean:1}));
   }catch(e){}
 }
 function ensureEn(later){
@@ -3482,16 +3979,45 @@ function ensureEn(later){
   fetchPlan(0,null,"/api/plan/en").then(function(j){EN=j.en;ENREV=j.rev;keepEn();if(en())langMorph(function(){rerender(true);});})
     .catch(function(){}).then(function(){enBusy=false;});
 }
-function publishedPlan(){
-  if(!LOCALDEV)return Promise.reject(new Error("offline"));
-  var bar=$("bootBar"),bytes=$("bootBytes");
-  if(bar)bar.style.width="65%";
+function staticPlanUrls(){
+  var qPlan=LOCALDEV?new URLSearchParams(location.search).get("plan"):null;
+  var pUrl=(qPlan&&/^[\w./-]+\.json$/.test(qPlan)&&qPlan.indexOf("..")<0)?qPlan:(CFG.planUrl||"trip.json");
+  var qEn=LOCALDEV?new URLSearchParams(location.search).get("i18n"):null;
+  var eUrl=(qEn&&/^[\w./-]+\.json$/.test(qEn)&&qEn.indexOf("..")<0)?qEn:(CFG.i18nUrl||"i18n/en.json");
+  return {plan:pUrl,en:eUrl};
+}
+function tripMatchesSlug(trip,slug){
+  if(!trip||!slug)return false;
+  if(trip.slug&&String(trip.slug).toLowerCase()===slug)return true;
+  var hay=String((trip.titleEn||"")+" "+(trip.title||"")+" "+(trip.brandEn||"")+" "+(trip.dates&&trip.dates.start||"")).toLowerCase();
+  var toks=slug.split(/[-_]+/).filter(Boolean);
+  return toks.length>0&&toks.every(function(tk){return hay.indexOf(tk)>=0;});
+}
+function fetchJsonPair(pUrl,eUrl){
   return Promise.all([
-    fetch("trip.json",{cache:"no-cache"}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();}),
-    fetch("i18n/en.json",{cache:"no-cache"}).then(function(r){return r.ok?r.json():{};}).catch(function(){return {};})
-  ]).then(function(x){
+    fetch(pUrl,{cache:"no-cache"}).then(function(r){if(!r.ok)throw httpErr(r.status);return r.json();}),
+    fetch(eUrl,{cache:"no-cache"}).then(function(r){return r.ok?r.json():{};}).catch(function(){return {};})
+  ]).then(function(x){return {trip:x[0],en:x[1]||{}};});
+}
+function publishedPlan(){
+  if(!LOCALDEV&&planApi())return Promise.reject(new Error("offline"));
+  var bar=$("bootBar"),bytes=$("bootBytes"),urls=staticPlanUrls();
+  if(bar)bar.style.width="65%";
+  var slug=CFG.activeSlug,hasQPlan=!!(LOCALDEV&&new URLSearchParams(location.search).get("plan"));
+  var p=fetchJsonPair(urls.plan,urls.en);
+  if(LOCALDEV&&slug&&!hasQPlan){
+    p=p.catch(function(){
+      return fetchJsonPair("static/"+slug+"/trip.json","static/"+slug+"/en.json");
+    }).catch(function(){
+      return fetchJsonPair("trip.json","i18n/en.json").then(function(res){
+        if(!tripMatchesSlug(res.trip,slug))throw httpErr(404);
+        return res;
+      });
+    });
+  }
+  return p.then(function(res){
     if(bar)bar.style.width="100%";if(bytes)bytes.textContent="READY";
-    return {trip:x[0],en:x[1]||{}};
+    return res;
   });
 }
 
@@ -3526,11 +4052,13 @@ document.addEventListener("visibilitychange",function(){if(document.visibilitySt
 addEventListener("online",function(){if(T&&backendAvailable())checkPlan();});
 document.addEventListener("trip:plan",function(){if(T&&backendAvailable())fetchPlan().then(applyPlan).catch(function(){});});
 
-function lockOut(){try{localStorage.removeItem("nt-plan");}catch(e){}setAccessCode(null);location.reload();}
+function lockOut(){try{localStorage.removeItem(sk("nt-plan"));}catch(e){}setAccessCode(null);location.reload();}
 function showLock(msg){
   var box=$("lock");if(!box){box=document.createElement("div");box.id="lock";box.className="lock";document.body.appendChild(box);}
   document.documentElement.classList.add("locked");
-  box.innerHTML='<form class="lock-card" id="lockForm"><span class="eyebrow">NORDIC TRIP 2027</span><h1>'+esc(U("北欧之旅 2027"))+'</h1>'+
+  var eye=CFG.lockEyebrow||(T&&T.titleEn)||U("私享行程链接");
+  var ttl=CFG.lockTitle||(T&&(en()&&T.titleEn?T.titleEn:T.title))||(CFG.activeSlug?CFG.activeSlug.toUpperCase():(en()?"Private Itinerary":"私享行程"));
+  box.innerHTML='<form class="lock-card" id="lockForm"><span class="eyebrow">'+esc(String(eye).toUpperCase())+'</span><h1>'+esc(ttl)+'</h1>'+
     '<div class="lock-row"><input class="field" id="lockIn" type="password" autocomplete="current-password" placeholder="'+esc(U("输入访问码"))+'" aria-label="'+esc(U("访问码"))+'" required>'+
     '<button type="submit" class="btn-primary">'+esc(U("进入"))+'</button></div>'+
     '<div class="load-bar" id="lockLoad" hidden><div class="load-bar-head"><span class="mono" id="lockProgTxt"></span></div><div class="progress-line"><span id="lockProgBar" style="width:15%"></span></div></div>'+
@@ -3542,6 +4070,8 @@ function showLock(msg){
     er.textContent="";ll.hidden=false;lt.textContent=U("验证中…");lb.style.width="25%";
     fetch(planApi()+"/api/check",{method:"POST",headers:{"X-Access-Code":code}}).then(function(r){
       if(r.status===401){ll.hidden=true;er.textContent=U("访问码不正确。");inp.select();return;}
+      if(r.status===404){ll.hidden=true;er.textContent=U("找不到该行程，请检查链接或行程代号。");return;}
+      if(r.status===403){ll.hidden=true;er.textContent=U("该行程尚未配置独立访问码。");return;}
       if(!r.ok){ll.hidden=true;er.textContent=U("无法连接行程服务器。");return;}
       setAccessCode(code);window.__NT_BACKEND_UP=true;lt.textContent=U("正在载入行程…");lb.style.width="45%";
       return fetchPlan(0,function(g,n){lt.textContent=U("正在载入行程…")+" "+kb(g,n);if(n)lb.style.width=Math.min(98,Math.round(g/n*100))+"%";}).then(function(p){
@@ -3557,16 +4087,65 @@ function start(p){
   boot(p.trip);watchPlan();ensureEn(true);
 }
 
-applyTheme();
-applyStatic();
+/* ---------- Zero-Leak Trip Link Gate (Shown Only When `?trip=` Is Omitted) ---------- */
+function showTripGate(){
+  document.title=U("打开专属行程");
+  document.documentElement.lang=en()?"en":"zh-Hans";
+  if($("brandName"))$("brandName").textContent="Trip";
+  if($("bootState"))$("bootState").hidden=true;
+  if($("mapCol"))$("mapCol").hidden=true;
+  if($("stripWrap"))$("stripWrap").hidden=true;
+  if($("curBox"))$("curBox").hidden=true;
+  if($("askBtn"))$("askBtn").hidden=true;
+  var nt=document.querySelector(".nav-tabs");if(nt)nt.hidden=true;
 
-var kept=null;try{kept=JSON.parse(localStorage.getItem("nt-plan"));}catch(e){}
-if(kept&&kept.trip&&accessCode()){
-  start(kept);
-}else if(LOCALDEV&&!HAS_API_PARAM&&!accessCode()){
-  /* Local preview: load publishedPlan() directly without hitting remote Tailscale 401 */
+  var box=$("lock");if(!box){box=document.createElement("div");box.id="lock";box.className="lock";document.body.appendChild(box);}
+  document.documentElement.classList.add("locked");
+  box.innerHTML='<form class="lock-card" id="gateForm">'+
+    '<span class="eyebrow">'+esc(U("私享行程链接"))+'</span>'+
+    '<h1>'+esc(U("打开专属行程"))+'</h1>'+
+    '<p style="font-size:13.5px;color:var(--text-dim);margin:0">'+esc(U("请打开同行人分享的专属行程链接，或输入行程代号进入。"))+'</p>'+
+    '<div class="lock-row">'+
+      '<input class="field" id="gateIn" type="text" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="'+esc(U("行程代号"))+'" aria-label="'+esc(U("行程代号"))+'" required>'+
+      '<button type="submit" class="btn-primary">'+esc(U("前往"))+'</button>'+
+    '</div>'+
+    '<p class="lock-err" id="gateErr"></p>'+
+  '</form>';
+  var inp=$("gateIn");if(inp)inp.focus();
+  $("gateForm").addEventListener("submit",function(e){
+    e.preventDefault();
+    var raw=(inp.value||"").trim().toLowerCase();
+    if(!/^[a-z0-9][a-z0-9_-]{0,39}$/.test(raw)){
+      $("gateErr").textContent=U("找不到该行程，请检查链接或行程代号。");
+      inp.select();
+      return;
+    }
+    var qApi=new URLSearchParams(location.search).get("api");
+    location.href="?trip="+encodeURIComponent(raw)+(qApi?"&api="+encodeURIComponent(qApi):"")+(location.hash||"#all");
+  });
+}
+
+applyTheme();
+applyNames();
+applyStatic();
+paintOnline();
+
+if(CFG.mode==="gate"){
+  showTripGate();
+  return;
+}
+
+var kept=null;try{kept=JSON.parse(localStorage.getItem(sk("nt-plan")));}catch(e){}
+var HAS_CUSTOM_PLAN=!!(LOCALDEV&&new URLSearchParams(location.search).get("plan"));
+if(!planApi()||(LOCALDEV&&!HAS_API_PARAM&&(!accessCode()||HAS_CUSTOM_PLAN))){
+  /* Standalone static JSON mode or local preview */
   window.__NT_BACKEND_UP=false;
-  publishedPlan().then(start).catch(function(e){console.error(e);});
+  publishedPlan().then(start).catch(function(e){
+    console.error(e);
+    var bm=$("bootMsg");if(bm)bm.textContent=e&&e.code===404?U("找不到该行程，请检查链接或行程代号。"):U("无法连接行程服务器。");
+  });
+}else if(kept&&kept.trip&&accessCode()){
+  start(kept);
 }else if(!accessCode()&&!LOCALDEV){
   showLock();
 }else{
@@ -3576,11 +4155,12 @@ if(kept&&kept.trip&&accessCode()){
     if(br&&n)br.style.width=Math.min(96,Math.max(20,Math.round(g/n*100)))+"%";
   }).then(function(p){keepPlan(p);return p;}).catch(function(e){
     window.__NT_BACKEND_UP=false;
-    if(e.code===401&&!LOCALDEV){setAccessCode(null);showLock();return null;}
+    if((e.code===401||e.code===403)&&!LOCALDEV){setAccessCode(null);showLock(e.code===403?U("该行程尚未配置独立访问码。"):"");return null;}
+    if(e.code===404&&!LOCALDEV){showLock(U("找不到该行程，请检查链接或行程代号。"));return null;}
     return publishedPlan();
   }).then(function(p){if(p)start(p);}).catch(function(e){
     console.error(e);
-    var bm=$("bootMsg");if(bm)bm.textContent=U("无法连接行程服务器。");
+    var bm=$("bootMsg");if(bm)bm.textContent=e&&e.code===404?U("找不到该行程，请检查链接或行程代号。"):U("无法连接行程服务器。");
   });
 }
 })();

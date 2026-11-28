@@ -1,13 +1,64 @@
-// Public settings for the page. These ship to every visitor, so no secrets here.
+// Public runtime settings for the travel planner. No secrets or trip catalog here:
+// each itinerary is opened directly via its own link (`?trip=<slug>#all`) and unlocked
+// with its own dedicated access code on the backend, so visitors never see other trips.
 window.TRIP_CONFIG = {
-  // Backend (chat, expense log, live plan): the Raspberry Pi, published at /nordic on its
-  // Tailscale Funnel (see "Run the backend" in the README).
-  // For local testing, open the page with ?api=http://localhost:8791 (only localhost overrides are accepted).
-  apiBase: "https://pi.tail3d8516.ts.net/nordic",
+  // Multi-trip backend root (Tailscale Funnel or custom domain).
+  // Opening `?trip=<slug>` automatically routes API calls to `<apiRoot>/t/<slug>/api/...`.
+  apiRoot: "https://pi.tail3d8516.ts.net/nordic",
 
-  // Google Maps JavaScript API key, restricted to your GitHub Pages site (see README).
-  // Empty = Google's basic embedded map, one place or one drive at a time.
+  // Keep empty ("") so bare `/` shows only a neutral trip-ID prompt with zero trip names exposed.
+  // (Set a slug here only if you want bare `/` to open one default trip automatically.)
+  defaultTrip: "",
+
+  // Optional Google Maps JavaScript API key (empty uses Leaflet + hybrid tiles).
   googleMapsKey: "",
-  // Optional Map ID from Google Cloud (Map Management). Empty uses Google's demo map style.
-  googleMapId: ""
+  googleMapId: "",
+
+  // Optional serverless static trips (`apiBase: ""` reads static JSON directly without a backend):
+  // staticTrips: {
+  //   "sample-archive": { planUrl: "static/sample-archive/trip.json", i18nUrl: "static/sample-archive/en.json" }
+  // }
+  staticTrips: {}
 };
+
+(function resolveActiveTrip(cfg) {
+  var sp = new URLSearchParams(window.location.search);
+  var rawSlug = (sp.get("trip") || sp.get("t") || "").trim().toLowerCase();
+  var slug = /^[a-z0-9][a-z0-9_-]{0,39}$/.test(rawSlug) ? rawSlug : "";
+  var hasPlanParam = !!sp.get("plan");
+
+  if (!slug && !hasPlanParam && cfg.defaultTrip && /^[a-z0-9][a-z0-9_-]{0,39}$/.test(cfg.defaultTrip)) {
+    slug = cfg.defaultTrip.toLowerCase();
+  }
+
+  if (slug) {
+    var root = (cfg.apiRoot || cfg.apiBase || "").replace(/\/t\/[^/]+\/?$/, "").replace(/\/$/, "");
+    var st = cfg.staticTrips && cfg.staticTrips[slug];
+    cfg.mode = "trip";
+    cfg.activeSlug = slug;
+    cfg.storagePrefix = "trip-" + slug + "-";
+    if (st) {
+      cfg.apiBase = "";
+      cfg.planUrl = st.planUrl || ("static/" + slug + "/trip.json");
+      cfg.i18nUrl = st.i18nUrl || ("static/" + slug + "/en.json");
+      Object.keys(st).forEach(function (k) { cfg[k] = st[k]; });
+    } else {
+      cfg.apiBase = root ? (root + "/t/" + slug) : "";
+      cfg.planUrl = "trips/" + slug + "/trip.json";
+      cfg.i18nUrl = "trips/" + slug + "/i18n/en.json";
+    }
+    return;
+  }
+
+  if (hasPlanParam) {
+    cfg.mode = "trip";
+    cfg.activeSlug = "preview";
+    cfg.apiBase = "";
+    cfg.storagePrefix = "preview-";
+    return;
+  }
+
+  cfg.mode = "gate";
+  cfg.activeSlug = "";
+  cfg.apiBase = "";
+})(window.TRIP_CONFIG);

@@ -28,12 +28,23 @@ from pathlib import Path
 PLACE = re.compile(r"\[\[([\w-]+)\]\]")
 CJK = re.compile(r"[㐀-鿿]")
 MAPS = {"/places", "/countries", "/kinds"}  # objects keyed by id rather than records with fixed fields
-# Chinese text the page doesn't look up in en.json (place and country names carry their own English)
-NO_EN = {"/places/{}/zh", "/countries/{}/zh"}
+# Chinese/CJK text the page doesn't look up in en.json (place and country names carry their own `en` field)
+NO_EN = {"/places/{}/zh", "/places/{}/local", "/countries/{}/zh", "/countries/{}/local"}
 # fields the page understands that the plan may not use yet: pattern -> {field: kinds}
-EXTRA = {"/bookings/[]": {"booked": {"bool"}}, "/days/[]": {"options": {"list"}, "tips": {"list"}}, "/days/[]/segs/[]": {"group": {"str"}},
-         "/days/[]/options/[]": {"geom": {"str"}},
-         "/places/{}": {"story": {"list"}, "guide": {"list"}, "guideSrc": {"list"}, "gid": {"str"}}, "/places/{}/photos/[]": {"license": {"str"}}}
+EXTRA = {
+    "": {
+        "brand": {"str"}, "brandEn": {"str"}, "homeTz": {"str"}, "defaultCurrency": {"str"},
+        "highlights": {"list"}, "guideCities": {"list"}, "chatSuggestions": {"dict", "list"},
+        "budget": {"dict"}, "conditions": {"list"}, "entry": {"dict"}, "fx": {"dict"},
+    },
+    "/bookings/[]": {"booked": {"bool"}, "who": {"list"}, "opens": {"str"}, "badge": {"str"}, "hot": {"bool"}},
+    "/days/[]": {"options": {"list"}, "tips": {"list"}, "hero": {"str"}, "pace": {"num"}, "paceNote": {"str"}, "bring": {"list"}, "wx": {"str"}, "stayNote": {"str"}},
+    "/days/[]/segs/[]": {"group": {"str"}, "geom": {"str"}, "km": {"num"}, "mins": {"num"}},
+    "/days/[]/options/[]": {"geom": {"str"}},
+    "/places/{}": {"story": {"list"}, "guide": {"list"}, "guideSrc": {"list"}, "gid": {"str"}, "isCity": {"bool"}, "utility": {"bool"}, "code": {"str"}, "c": {"str"}, "tagline": {"str"}},
+    "/places/{}/photos/[]": {"license": {"str"}},
+    "/countries/{}": {"currency": {"str"}},
+}
 # fields that may be left out even where every record so far has them: a photo from Wikimedia Commons has a
 # license and no author_link (that one is Unsplash's photographer page)
 OPTIONAL = {"/places/{}/photos/[]": {"author_link"}}
@@ -272,15 +283,48 @@ def apply_op(root: dict, op: str, path: str, value=None) -> None:
 # ---------- the store ----------
 
 class Plan:
-    def __init__(self, data_dir: Path, docs: Path):
+    def __init__(self, data_dir: Path, docs: Path, seed_trip: Path | None = None, seed_en: Path | None = None):
         self.dir = data_dir / "plan"
         (self.dir / "snapshots").mkdir(parents=True, exist_ok=True)
         self.trip_file, self.en_file = self.dir / "trip.json", self.dir / "en.json"
-        self.repo_trip, self.repo_en = docs / "trip.json", docs / "i18n" / "en.json"
+        self.repo_trip = seed_trip or (docs / "trip.json")
+        self.repo_en = seed_en or (docs / "i18n" / "en.json")
         self.log_file = self.dir / "history.jsonl"
         self._seed()
         self._load()
         self.shape = derive_shape(self.trip)
+
+    @classmethod
+    def bootstrap(cls, data_dir: Path, docs: Path, trip: dict, en: dict, summary: str = "", validate=None) -> "Plan":
+        """Validate and initialize a brand-new trip folder from uploaded JSON (`scripts/plan.sh push ... <slug>`)."""
+        if not isinstance(trip, dict) or not isinstance(en, dict):
+            raise PlanError("trip and en must both be objects")
+        for req in ("title", "dates", "countries", "places", "days"):
+            if req not in trip:
+                raise PlanError(f"missing required top-level field: {req}")
+        shape = derive_shape(trip)
+        errors = check(trip, shape)
+        missing = sorted(s for s in zh_strings(trip) if s not in en)
+        if missing:
+            errors.append("English missing in en for: " + json.dumps(missing[:20], ensure_ascii=False))
+        if not errors and validate:
+            try:
+                validate(trip)
+            except Exception as e:
+                errors.append(f"the plan can't be read: {type(e).__name__}: {e}")
+        if errors:
+            raise PlanError("Cannot initialize plan:\n- " + "\n- ".join(errors[:25]))
+        plan_dir = data_dir / "plan"
+        (plan_dir / "snapshots").mkdir(parents=True, exist_ok=True)
+        for path, raw in ((plan_dir / "trip.json", dumps(trip).encode()), (plan_dir / "en.json", dumps(en).encode())):
+            tmp = path.with_suffix(".tmp")
+            tmp.write_bytes(raw)
+            os.replace(tmp, path)
+        cid = f"{int(time.time()):x}{secrets.token_hex(2)}"
+        with (plan_dir / "history.jsonl").open("a") as f:
+            f.write(json.dumps({"id": cid, "ts": time.time(), "by": "laptop", "kind": "start",
+                                "summary": summary or "Initialized plan"}, ensure_ascii=False) + "\n")
+        return cls(data_dir, docs)
 
     # files
     @staticmethod
