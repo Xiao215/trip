@@ -1805,29 +1805,29 @@ var AIRLINES={
   SK:{name:"SAS",logo:"img/airlines/SK.png",color:"#00205B",re:/\bsas\b|斯堪的纳维亚/i},
   DY:{name:"Norwegian",logo:"img/airlines/DY.png",color:"#D81939",full:true,re:/norwegian|挪威航空/i},
   AC:{name:"Air Canada",logo:"img/airlines/AC.png",color:"#D80621",re:/air\s*canada|加航/i},
-  W6:{name:"Wizz Air",badge:"W6",color:"#C6007E",re:/wizz\s*air|威兹/i},
-  LH:{name:"Lufthansa",badge:"LH",color:"#05164D",re:/lufthansa|汉莎/i},
-  AF:{name:"Air France",badge:"AF",color:"#002157",re:/air\s*france|法航/i},
-  KL:{name:"KLM",badge:"KL",color:"#00A1DE",re:/\bklm\b|荷航/i},
-  AY:{name:"Finnair",badge:"AY",color:"#0B1560",re:/finnair|芬兰航空/i},
-  LX:{name:"SWISS",badge:"LX",color:"#C8102E",re:/\bswiss\b|瑞航/i},
-  FR:{name:"Ryanair",badge:"FR",color:"#073590",re:/ryanair|瑞安/i},
-  U2:{name:"easyJet",badge:"U2",color:"#FF6600",re:/easyjet|易捷/i},
-  NH:{name:"ANA",badge:"NH",color:"#13448F",re:/\bana\b|全日空/i},
-  JL:{name:"JAL",badge:"JL",color:"#C8102E",re:/\bjal\b|japan\s*airlines|日航/i},
-  SQ:{name:"Singapore Airlines",badge:"SQ",color:"#1D428A",re:/singapore\s*airlines|新航/i},
-  CX:{name:"Cathay Pacific",badge:"CX",color:"#006564",re:/cathay|国泰/i},
-  KE:{name:"Korean Air",badge:"KE",color:"#0064DE",re:/korean\s*air|大韩航空/i},
-  BR:{name:"EVA Air",badge:"BR",color:"#006940",re:/eva\s*air|长荣/i},
-  CI:{name:"China Airlines",badge:"CI",color:"#1E3A8A",re:/china\s*airlines|华航/i},
-  UA:{name:"United",badge:"UA",color:"#005DAA",re:/\bunited\b|美联航/i},
-  DL:{name:"Delta",badge:"DL",color:"#003366",re:/\bdelta\b|达美/i},
-  AA:{name:"American",badge:"AA",color:"#0078D2",re:/american\s*airlines|美航/i},
-  QF:{name:"Qantas",badge:"QF",color:"#E40000",re:/qantas|澳航/i},
-  NZ:{name:"Air New Zealand",badge:"NZ",color:"#111827",re:/air\s*new\s*zealand|纽航/i},
-  EK:{name:"Emirates",badge:"EK",color:"#D71921",re:/emirates|阿联酋航空/i},
-  QR:{name:"Qatar Airways",badge:"QR",color:"#5C0632",re:/qatar\s*airways|卡塔尔航空/i},
-  TK:{name:"Turkish Airlines",badge:"TK",color:"#C8102E",re:/turkish\s*airlines|土航/i}
+  W6:{name:"Wizz Air",logo:"img/airlines/W6.png",color:"#C6007E",re:/wizz\s*air|威兹/i},
+  LH:{name:"Lufthansa",logo:"img/airlines/LH.png",color:"#05164D",re:/lufthansa|汉莎/i},
+  AF:{name:"Air France",logo:"img/airlines/AF.png",color:"#002157",re:/air\s*france|法航/i},
+  KL:{name:"KLM",logo:"img/airlines/KL.png",color:"#00A1DE",re:/\bklm\b|荷航/i},
+  AY:{name:"Finnair",logo:"img/airlines/AY.png",color:"#0B1560",re:/finnair|芬兰航空/i},
+  LX:{name:"SWISS",logo:"img/airlines/LX.png",color:"#C8102E",re:/\bswiss\b|瑞航/i},
+  FR:{name:"Ryanair",logo:"img/airlines/FR.png",full:true,color:"#073590",re:/ryanair|瑞安/i},
+  U2:{name:"easyJet",logo:"img/airlines/U2.png",color:"#FF6600",re:/easyjet|易捷/i},
+  NH:{name:"ANA",logo:"img/airlines/NH.png",color:"#13448F",re:/\bana\b|全日空/i},
+  JL:{name:"JAL",logo:"img/airlines/JL.png",color:"#C8102E",re:/\bjal\b|japan\s*airlines|日航/i},
+  SQ:{name:"Singapore Airlines",logo:"img/airlines/SQ.png",color:"#1D428A",re:/singapore\s*airlines|新航/i},
+  CX:{name:"Cathay Pacific",logo:"img/airlines/CX.png",color:"#006564",re:/cathay|国泰/i},
+  KE:{name:"Korean Air",logo:"img/airlines/KE.png",full:true,color:"#0064DE",re:/korean\s*air|大韩航空/i},
+  BR:{name:"EVA Air",logo:"img/airlines/BR.png",color:"#006940",re:/eva\s*air|长荣/i},
+  CI:{name:"China Airlines",logo:"img/airlines/CI.png",color:"#1E3A8A",re:/china\s*airlines|华航/i},
+  UA:{name:"United",logo:"img/airlines/UA.png",full:true,color:"#005DAA",re:/\bunited\b|美联航/i},
+  DL:{name:"Delta",logo:"img/airlines/DL.png",color:"#003366",re:/\bdelta\b|达美/i},
+  AA:{name:"American",logo:"img/airlines/AA.png",color:"#0078D2",re:/american\s*airlines|美航/i},
+  QF:{name:"Qantas",logo:"img/airlines/QF.png",color:"#E40000",re:/qantas|澳航/i},
+  NZ:{name:"Air New Zealand",logo:"img/airlines/NZ.png",color:"#111827",re:/air\s*new\s*zealand|纽航/i},
+  EK:{name:"Emirates",logo:"img/airlines/EK.png",color:"#D71921",re:/emirates|阿联酋航空/i},
+  QR:{name:"Qatar Airways",logo:"img/airlines/QR.png",color:"#5C0632",re:/qatar\s*airways|卡塔尔航空/i},
+  TK:{name:"Turkish Airlines",logo:"img/airlines/TK.png",color:"#C8102E",re:/turkish\s*airlines|土航/i}
 };
 var IATA_CITY={
   YYZ:["多伦多","Toronto"],YVR:["温哥华","Vancouver"],YUL:["蒙特利尔","Montréal"],YYC:["卡尔加里","Calgary"],
@@ -3310,7 +3310,7 @@ function driveOf(D){return D.segs.reduce(function(a,s){return a+(s.t==="move"&&s
 function caption(){
   var S=TRIP_STATS||calcTripStats();
   var D=day(),s=state.view==="day"&&D&&state.sel!=null?D.segs[state.sel]:null;
-  if(s)setCaption(s.t==="move"?moveLabel(s,true):pad2(s.num)+" · "+plain(s.name||"[["+s.place+"]]"),s.t==="move"&&dur(s)?mode(s.mode)+" "+hmS(dur(s)):"");
+  if(s)setCaption(s.t==="move"?moveLabel(s,true):s.num+" · "+plain(s.name||"[["+s.place+"]]"),s.t==="move"&&dur(s)?mode(s.mode)+" "+hmS(dur(s)):"");
   else if(state.view==="day")setCaption(mdPad(state.date)+" · "+(D?plain(D.short||D.title):U("规划中")),D&&driveOf(D)?hmS(driveOf(D)):"");
   else setCaption(en()?(S.countries.length+" COUNTRIES · "+S.days+" DAYS"):(S.countries.length+" 国全程路线 · "+S.days+" 天"));
 }
@@ -3643,7 +3643,7 @@ function redrawMap(){
     Object.keys(groups).forEach(function(pl){
       var stops=groups[pl];
       var mCol=KCOL[stops[0].kind]||colorOf(D.date);
-      addMarker(N[pl],stops.map(function(s){return pad2(s.num);}).join("·"),plain(stops[0].name||"[["+pl+"]]"),mCol,function(){
+      addMarker(N[pl],stops.map(function(s){return s.num;}).join("·"),plain(stops[0].name||"[["+pl+"]]"),mCol,function(){
         var cur=state.sel!=null?D.segs[state.sel]:null,idx=stops.indexOf(cur),next=stops[(idx+1)%stops.length];
         select(next.i);var li=document.querySelector('#rows li[data-i="'+next.i+'"]');if(li)li.scrollIntoView({block:"nearest",behavior:"smooth"});
       }).stops=stops;
