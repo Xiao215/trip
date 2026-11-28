@@ -3303,6 +3303,19 @@ html.locked body > *:not(.lock) { display: none !important; }
   transform: translateY(0.5px) scale(0.985);
 }
 
+/* Language switch: the old page fades out as the new one fades in (see langMorph in app.js) */
+html.vt-lang::view-transition-old(root),
+html.vt-lang::view-transition-new(root) {
+  animation-duration: 0.3s;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+html.vt-lang::view-transition-old(root) { animation-name: vt-lang-out; }
+html.vt-lang::view-transition-new(root) { animation-name: vt-lang-in; }
+@keyframes vt-lang-out { to { opacity: 0; filter: blur(1.5px); } }
+@keyframes vt-lang-in { from { opacity: 0; filter: blur(1.5px); } }
+.content.lang-fade { animation: lang-fade 0.24s ease-out; }
+@keyframes lang-fade { from { opacity: 0.35; } }
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto !important;

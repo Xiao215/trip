@@ -3060,9 +3060,25 @@ function applyNames(){
 document.querySelectorAll(".names button").forEach(function(b){
   b.addEventListener("click",function(){
     if(NM===b.dataset.nm)return;
-    NM=b.dataset.nm;store("nt-names",NM);applyNames();applyTheme();rerender(true);ensureEn();
+    var nm=b.dataset.nm;
+    langMorph(function(){NM=nm;store("nt-names",NM);applyNames();applyTheme();rerender(true);});
+    ensureEn();
   });
 });
+/* Switching language changes every label's width at once: cross-fade the old page into the new one instead of a
+   jump (View Transitions; a short fade of the content where they're missing; nothing for reduced motion). */
+function langMorph(fn){
+  var root=document.documentElement;
+  if(prefersStill()||document.hidden){fn();return;}
+  if(!document.startViewTransition){
+    fn();var c=document.querySelector(".content");
+    if(c){c.classList.remove("lang-fade");void c.offsetWidth;c.classList.add("lang-fade");}
+    return;
+  }
+  root.classList.add("vt-lang");
+  var t=document.startViewTransition(fn),done=function(){root.classList.remove("vt-lang");};
+  t.ready.catch(function(){});t.finished.then(done,done);
+}
 
 function rerender(lang){
   var sel=state.sel;
@@ -3426,7 +3442,7 @@ function ensureEn(later){
   if(!PLAN.rev||ENREV===PLAN.rev||enBusy||!backendAvailable())return;
   if(later&&!en()){setTimeout(function(){ensureEn();},5000);return;}
   enBusy=true;
-  fetchPlan(0,null,"/api/plan/en").then(function(j){EN=j.en;ENREV=j.rev;keepEn();if(en())rerender(true);})
+  fetchPlan(0,null,"/api/plan/en").then(function(j){EN=j.en;ENREV=j.rev;keepEn();if(en())langMorph(function(){rerender(true);});})
     .catch(function(){}).then(function(){enBusy=false;});
 }
 function publishedPlan(){
