@@ -398,6 +398,16 @@ function gRoute(ids,m){var c=ids.map(function(id){var p=LL(id);return p[0]+","+p
 function legOf(d){return (T.legs||[]).filter(function(l){return d>=l.from&&d<=l.to;})[0]||null;}
 function cOf(d){var D=BYDATE[d];return D?D.c:(legOf(d)||{}).c;}
 function colorOf(d){var c=cOf(d);return (T&&T.countries&&T.countries[c]&&T.countries[c].color)||"#1f5678";}
+/* Minutes the clock moves forward going from day a's time zone to day b's (an overnight ferry into Finland: +60). */
+function tzShift(a,b){
+  function off(d){
+    var at=new Date(d+"T12:00:00Z"),p={};
+    try{new Intl.DateTimeFormat("en-CA",{timeZone:tzOf(d),hour:"2-digit",minute:"2-digit",day:"2-digit",hourCycle:"h23"}).formatToParts(at).forEach(function(x){p[x.type]=+x.value;});}catch(e){return 0;}
+    var dd=p.day-at.getUTCDate();if(dd>1)dd=-1;else if(dd<-1)dd=1;
+    return (dd*1440+p.hour*60+p.minute)-720;
+  }
+  return off(b)-off(a);
+}
 function tzOf(d){
   var c=T&&T.countries&&T.countries[cOf(d)];
   if(c&&c.tz)return c.tz;
@@ -1211,7 +1221,7 @@ function setView(v,date){
   state.view=v;
   if(date)state.date=date;
   if(!state.date)state.date=T.dates.start;
-  state.sel=null;
+  state.sel=null;FOCUS_GRP=null;
   placeMap(null,true);
   store("nt-pos",{view:v,date:state.date});
 
@@ -1558,16 +1568,18 @@ function grpRow(run,cur){
 
   b.addEventListener("click",function(){
     var on=!li.classList.contains("open");
-    if(on){closeGroups(li);closeOpts(null);if(state.sel!=null){state.sel=null;paintOpen();markSel();}}
-    else if(run.some(function(x){return x.i===state.sel;})){state.sel=null;paintOpen();markSel();}
+    if(on){closeGroups(li);closeOpts(null);FOCUS_GRP={date:state.date,run:run,li:li};if(state.sel!=null){state.sel=null;paintOpen();}markSel();}
+    else{if(FOCUS_GRP&&FOCUS_GRP.li===li)FOCUS_GRP=null;if(run.some(function(x){return x.i===state.sel;})){state.sel=null;paintOpen();}markSel();}
     GOPEN[id]=on;li.classList.toggle("open",on);b.setAttribute("aria-expanded",on);
     animateFold(fold,on);
-    if(on)frameGroup(pts);else if(state.sel==null)fitView();
+    var gp=on&&!embed?focusPts(mapFocus()):[];
+    if(on){if(gp.length>1&&(map||lMap)){hideHikeMap();caption();fitPts(gp,16);}else frameGroup(pts);}else if(state.sel==null)fitView();
   });
   b.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();b.click();}});
   return li;
 }
 function closeGroups(keep){
+  if(FOCUS_GRP&&FOCUS_GRP.li!==keep)FOCUS_GRP=null;
   document.querySelectorAll("#rows li.grp.open").forEach(function(el){
     if(el===keep)return;
     el.classList.remove("open");el.querySelector(".grp-row").setAttribute("aria-expanded","false");
@@ -1934,7 +1946,7 @@ function transitFromMove(s,dt){
   var minsVal=s.mins||dur(s);
   if(nextDay&&dep&&arr){
     var m1=mins(dep),m2=mins(arr);
-    if(m1!=null&&m2!=null)minsVal=(1440-m1)+m2+(note.indexOf("+1")>=0?-60:0);
+    if(m1!=null&&m2!=null)minsVal=(1440-m1)+m2-(dt?tzShift(dt,addDays(dt,1)):(note.indexOf("+1")>=0?60:0));
   }
   var dr=minsVal?(minsVal>=60?(Math.floor(minsVal/60)+"h"+(minsVal%60?" "+(minsVal%60)+"m":"")):minsVal+"m"):"";
   var tm=note.match(/([+-]\s*\d+\s*h)/i);
@@ -1961,10 +1973,22 @@ function extractFlights(s){
     var segs=day().segs,nx=segs[s.i+1],pv=segs[s.i-1];
     var adj=(nx&&nx.t==="move"&&(nx.mode==="flight"||nx.mode==="ferry"||(nx.mode==="train"&&dur(nx)>=120))&&nx.path&&nx.path[0]===s.place)?nx:
             (pv&&pv.t==="move"&&(pv.mode==="flight"||pv.mode==="ferry"||(pv.mode==="train"&&dur(pv)>=120))&&pv.path&&pv.path[pv.path.length-1]===s.place)?pv:null;
-    var af=adj?(adj.mode==="flight"?flightFromMove(adj,state.date):transitFromMove(adj,state.date)):null;
+    var adjDt=state.date;
+    if(!adj){var ib=inboundMove(day(),s.i);if(ib&&ib.date!==state.date&&ib.seg.mode==="ferry"){adj=ib.seg;adjDt=ib.date;}}
+    var af=adj?(adj.mode==="flight"?flightFromMove(adj,adjDt):transitFromMove(adj,adjDt)):null;
     if(af)flights.push(af);
   }
   return {flights:flights,facts:rest};
+}
+/* The move that brings you to stop i: the seg before it, or for a day's first stop the previous day's
+   last move when it ends here (an overnight ferry that docks the next morning). */
+function inboundMove(D,i){
+  var s=D&&D.segs[i];if(!s||s.t!=="stop")return null;
+  var pv=D.segs[i-1];
+  if(pv)return pv.t==="move"?{seg:pv,date:D.date}:null;
+  var P=BYDATE[addDays(D.date,-1)],l=P&&P.segs[P.segs.length-1];
+  if(l&&l.t==="move"&&l.path&&l.path[l.path.length-1]===s.place)return {seg:l,date:P.date};
+  return null;
 }
 function flightCards(list){
   if(!list||!list.length)return "";
@@ -3414,7 +3438,6 @@ function fitView(){
   fitPts(dayPts(D),13);
 }
 
-function around(pts,c){return pts.concat(pts.map(function(p){return [2*c[0]-p[0],2*c[1]-p[1]];}));}
 function stopOnRoute(s){
   var D=day();if(!D||s.t!=="stop"||!s.place)return null;
   var r=embedDayRoute(D),at=LL(s.place),i=-1;
@@ -3461,8 +3484,10 @@ function frame(s){
     return;
   }
   if(!map&&!lMap)return;
-  if(on){fitPts(around(dayPts(day()),on.at),14);return;}
-  if(s.pts&&s.pts.length>1)fitPts(s.pts,s.t==="move"?13:15);else fitPts([LL(s.place)],s.zoom||14);
+  redrawMap();
+  var fp=focusPts(mapFocus());
+  if(fp.length>1)fitPts(fp,16);
+  else if(s.pts&&s.pts.length>1)fitPts(s.pts,s.t==="move"?13:15);else fitPts([LL(s.place)],s.zoom||14);
 }
 
 var tLoadP=null,gHikeLines=[],lHikeLines=[],optMark=null;
@@ -3505,7 +3530,42 @@ $("fitBtn").addEventListener("click",function(){
   fitView();
 });
 
-var drawnFor=null;
+var drawnFor=null,FOCUS_GRP=null;
+/* What the map shows in the day view: the whole day, or only the opened event. A move shows its own line and
+   the stops at its ends; a stop shows the move that gets you there and where that move starts; an open
+   walking route shows its walks and stops. */
+function mapFocus(){
+  var D=state.view==="day"?day():null;if(!D)return null;
+  if(state.sel!=null&&D.segs[state.sel])return focusOf(D,state.sel);
+  if(FOCUS_GRP&&FOCUS_GRP.date===state.date)return {key:"g"+FOCUS_GRP.run[0].i,segs:FOCUS_GRP.run};
+  return null;
+}
+function focusOf(D,i){
+  var s=D.segs[i],out=[s];
+  if(s.t==="move"){
+    var pv=D.segs[i-1],nx=D.segs[i+1],p=s.path||[];
+    if(pv&&pv.t==="stop"&&pv.place===p[0])out.unshift(pv);
+    if(nx&&nx.t==="stop"&&nx.place===p[p.length-1])out.push(nx);
+  }else{
+    var ib=inboundMove(D,i);
+    if(ib){
+      out.unshift(ib.seg);
+      var o=ib.date===D.date?D.segs[i-2]:null;
+      if(o&&o.t==="stop"&&ib.seg.path&&o.place===ib.seg.path[0])out.unshift(o);
+    }
+  }
+  return {key:"s"+i,segs:out};
+}
+function focusPts(F){
+  var a=[];if(!F)return a;
+  F.segs.forEach(function(s){
+    if(s.t==="move"){if(s.mode==="flight"&&s.pts&&s.pts.length>1)a.push(s.pts[0],s.pts[s.pts.length-1]);else if(s.pts)a=a.concat(s.pts);}
+    else if(s.pts&&s.pts.length>1)a=a.concat(s.pts);
+    else if(s.place)a.push(LL(s.place));
+  });
+  return a;
+}
+function mapKey(){var F=mapFocus();return (state.view==="day"?state.date:"all")+NM+(F?"|"+F.key:"");}
 function gc(a,b,n){
   var r=Math.PI/180,la1=a[0]*r,lo1=a[1]*r,la2=b[0]*r,lo2=b[1]*r,out=[];
   var d=2*Math.asin(Math.sqrt(Math.pow(Math.sin((la2-la1)/2),2)+Math.cos(la1)*Math.cos(la2)*Math.pow(Math.sin((lo2-lo1)/2),2)));if(!d)return [a,b];
@@ -3540,12 +3600,20 @@ function moveLine(s,col,strong,casingW,pick,tp){
 
 function redrawMap(){
   if(!map&&!lMap)return;
-  var key=state.view==="day"?state.date+NM:"all"+NM;if(drawnFor===key)return;drawnFor=key;
+  var key=mapKey();if(drawnFor===key)return;drawnFor=key;
   if(lMap){lLayer.clearLayers();markers=[];you=null;}
   else{lines.forEach(function(l){l.setMap(null);});lines=[];markers.forEach(function(m){m.map=null;});markers=[];}
 
-  var D=state.view==="day"?day():null;
-  T.days.forEach(function(X){
+  var D=state.view==="day"?day():null,F=D?mapFocus():null;
+  function ofDay(s){return D&&D.segs[s.i]===s;}
+  if(F)F.segs.forEach(function(s){
+    if(s.t==="move"&&s.pts&&s.pts.length>1)moveLine(s,"#f59e0b",true,6.5,ofDay(s)?function(){select(s.i);}:null,"");
+    else if(s.t==="stop"&&s.pts&&s.pts.length>1&&lMap){
+      window.L.polyline(s.pts,{color:"#ffffff",weight:5.8,opacity:.88,interactive:false,lineCap:"round",lineJoin:"round"}).addTo(lLayer);
+      window.L.polyline(s.pts,{color:"#16a34a",weight:3.5,opacity:1,dashArray:"2,7",lineCap:"round",lineJoin:"round"}).addTo(lLayer).on("click",function(){select(s.i);});
+    }
+  });
+  if(!F)T.days.forEach(function(X){
     var mine=D===X;
     var cCol=(T.countries[X.c]||{}).color||"#2F6C8F";
     var col=!D?cCol:(mine?"#f59e0b":"rgba(255,255,255,0.42)");
@@ -3571,7 +3639,7 @@ function redrawMap(){
   });
 
   if(D){
-    var groups={};D.segs.forEach(function(s){if(s.t!=="stop")return;(groups[s.place]=groups[s.place]||[]).push(s);});
+    var groups={};(F?F.segs.filter(ofDay):D.segs).forEach(function(s){if(s.t!=="stop")return;(groups[s.place]=groups[s.place]||[]).push(s);});
     Object.keys(groups).forEach(function(pl){
       var stops=groups[pl];
       var mCol=KCOL[stops[0].kind]||colorOf(D.date);
@@ -3612,6 +3680,7 @@ function addMarker(ll,badgeTxt,nameTxt,col,onClick){
   m.el=el;m.nameEl=name;m.addEventListener("gmp-click",function(){onClick(m);});markers.push(m);return m;
 }
 function markSel(){
+  if((map||lMap)&&drawnFor!==mapKey()){redrawMap();return;}
   var D=day(),sel=state.view==="day"&&D&&state.sel!=null&&D.segs[state.sel];
   markers.forEach(function(m){
     var on=!!(sel&&m.stops&&m.stops.indexOf(sel)>=0);
