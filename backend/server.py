@@ -9,6 +9,7 @@ Supports both:
 
 import asyncio
 import gzip
+import hashlib
 import hmac
 import json
 import os
@@ -363,6 +364,12 @@ _GPHOTOS_TTL = 7 * 86400
 _GINFO_TTL = 14 * 86400
 
 
+def guide_version(p: dict) -> str:
+    """A short hash of a place's deep-dive article: part of its URL, so a copy can be kept until the article changes."""
+    raw = json.dumps([p.get("guide"), p.get("guideSrc")], ensure_ascii=False, sort_keys=True).encode()
+    return hashlib.sha1(raw).hexdigest()[:12]
+
+
 class TripStore:
     """Isolated runtime state, files, locks, proposals, and caches for a single trip."""
 
@@ -378,6 +385,7 @@ class TripStore:
         self.plan_lock = asyncio.Lock()
         self.gplaces_lock = asyncio.Lock()
         self.plan_gz: dict = {}
+        self.light: dict = {}
         self.sys_cache: dict = {"rev": None, "system": None}
         self.proposals: dict[str, dict] = {}
 
@@ -423,10 +431,41 @@ class TripStore:
     def plan_meta(self) -> dict:
         return {"rev": self.plan.rev, "last": self.plan.last()}
 
+    def light_plan(self) -> tuple[dict, dict]:
+        """The plan and its English as the page downloads them: the long deep-dive articles (places.<id>.guide, several
+        MB with their English) are left out, so every change to the plan doesn't send them again. A place with one keeps
+        its chapter headings (guideToc) and its version (guideV); the page fetches the article from /api/guide/<id> when
+        it's opened."""
+        if self.light.get("rev") != self.plan.rev:
+            trip, bodies, places = dict(self.plan.trip), set(), {}
+            for pid, p in self.plan.trip.get("places", {}).items():
+                if p.get("guide"):
+                    q = {k: v for k, v in p.items() if k not in ("guide", "guideSrc")}
+                    q["guideToc"] = [h for h, _ in p["guide"]]
+                    q["guideV"] = guide_version(p)
+                    bodies |= {t for _, t in p["guide"]}
+                    places[pid] = q
+                else:
+                    places[pid] = p
+            trip["places"] = places
+            self.light = {"rev": self.plan.rev, "trip": trip, "en": {k: v for k, v in self.plan.en.items() if k not in bodies}}
+        return self.light["trip"], self.light["en"]
+
+    def guide_body(self, pid: str) -> bytes:
+        """One place's deep-dive article with its sources and English, as JSON."""
+        p = self.plan.trip.get("places", {}).get(pid)
+        if not p or not p.get("guide"):
+            raise HTTPException(404, "no deep-dive article for this place")
+        strings = {x for pair in p["guide"] for x in pair}
+        return json.dumps({"id": pid, "v": guide_version(p), "guide": p["guide"], "guideSrc": p.get("guideSrc", []),
+                           "en": {k: self.plan.en[k] for k in strings if k in self.plan.en}},
+                          ensure_ascii=False, separators=(",", ":")).encode()
+
     def plan_body(self, kind: str) -> tuple[bytes, bytes]:
         key = (kind, self.plan.rev)
         if key not in self.plan_gz:
-            part = {"all": {"trip": self.plan.trip, "en": self.plan.en}, "zh": {"trip": self.plan.trip}, "en": {"en": self.plan.en}}[kind]
+            trip, en = self.light_plan()
+            part = {"all": {"trip": trip, "en": en}, "zh": {"trip": trip}, "en": {"en": en}}[kind]
             raw = json.dumps({**self.plan_meta(), **part}, ensure_ascii=False, separators=(",", ":")).encode()
             for k in [k for k in self.plan_gz if k[1] != self.plan.rev]:
                 del self.plan_gz[k]
@@ -1366,6 +1405,20 @@ async def get_plan_en(trip_slug: str | None = None, if_none_match: str | None = 
     store = get_store(trip_slug)
     store.check_code(x_access_code)
     return store.plan_response("en", if_none_match, accept_encoding)
+
+
+# One place's deep-dive article with its English. The URL carries the article's version (?v=, from guideV in the
+# plan), so the answer never changes for that URL: the page keeps it until the article changes.
+@router.get("/api/guide/{pid}")
+async def get_guide(pid: str, trip_slug: str | None = None, accept_encoding: str | None = Header(default=None),
+                    x_access_code: str | None = Header(default=None)):
+    store = get_store(trip_slug)
+    store.check_code(x_access_code)
+    raw = store.guide_body(pid)
+    headers = {"Cache-Control": "private, max-age=31536000, immutable", "Vary": "Accept-Encoding"}
+    if "gzip" in (accept_encoding or ""):
+        return Response(gzip.compress(raw, 6), media_type="application/json", headers={**headers, "Content-Encoding": "gzip"})
+    return Response(raw, media_type="application/json", headers=headers)
 
 
 @router.post("/api/plan/replace")

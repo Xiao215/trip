@@ -98,7 +98,7 @@ var NM=store("nt-names")==="local"||store("nt-names")==="en"?"local":"zh";
 function en(){return NM==="local";}
 var EN={};
 function normEnPunct(s){return en()?String(s).replace(/、/g,", "):String(s);}
-function L(s){if(s==null)return "";var r=en()&&EN[s]!=null?EN[s]:s;return normEnPunct(r);}
+function L(s){if(s==null)return "";var r=en()&&EN[s]!=null?EN[s]:en()&&GEN[s]!=null?GEN[s]:s;return normEnPunct(r);}
 
 var UIEN={
   "私享行程链接":"PRIVATE ITINERARY","打开专属行程":"Open your itinerary",
@@ -109,8 +109,8 @@ var UIEN={
   "城市与风物志":"CITIES & DEEP-DIVES","沿途城市与风物深读":"Cities, History & Stories","沿途风物与人文深读":"Landmarks, History & Stories",
   "01 / 沿途城市志":"01 / CITIES ALONG THE ROUTE","沿途 {c} 座城市画像":"{c} Cities Along the Route",
   "01 / 地标与自然专页":"01 / LANDMARK STORIES","02 / 地标与自然专页":"02 / LANDMARK STORIES","重点地标 · 历史与人文故事":"Landmarks, History & Local Lore",
-  "阅读城市专页 →":"Read city guide →","阅读深度专页 →":"Read full story →","深度专页":"Full story",
-  "{n} 篇专题":"{n} chapters","资料来源 · {n}":"Sources · {n}","约 {n} 分钟读完":"{n} min read","← 返回风物志":"← All guides","← 返回 {d} 行程":"← Back to {d}",
+  "阅读城市专页 →":"Read city guide →","阅读深度专页 →":"Read full story →","阅读深度专页":"Read full story","深度专页":"Full story",
+  "{n} 篇专题":"{n} chapters","正在下载…":"Downloading…","目录":"Contents","全文需联网载入一次；这里先显示简介。":"The full story needs a connection once; showing the summary for now.","已缓存 {a} / {b} 篇深度专页":"{a} / {b} full stories saved offline","下载全部深度专页":"Save all full stories","资料来源 · {n}":"Sources · {n}","约 {n} 分钟读完":"{n} min read","← 返回风物志":"← All guides","← 返回 {d} 行程":"← Back to {d}",
   "在本趟行程中":"IN YOUR ITINERARY","本城及周边深度专页":"Deep-Dive Stops in This Region",
   "上一篇":"Previous","下一篇":"Next","{c} 座城市 · {n} 处深度考据与人文故事":"{c} cities · {n} deep-dive place stories","{n} 处深度考据与人文故事":"{n} deep-dive place stories",
   "主导航":"Main navigation","问行程助手":"Ask trip assistant","视图":"Views","价格换算":"Currency","货币":"Currency","语言":"Language",
@@ -1545,7 +1545,7 @@ function grpRow(run,cur){
   var pts=[];run.forEach(function(x){(x.t==="stop"?[x.place]:x.path).forEach(function(p){if(typeof p==="string"&&pts[pts.length-1]!==p)pts.push(p);});});
   var acts=document.createElement("div");acts.className="grp-acts";
   acts.innerHTML=(pts.length>1?'<a class="btn-secondary" target="_blank" rel="noopener" href="'+esc(gRoute(pts.slice(0,10),"walking"))+'">'+ICON.dir+esc(U("整条步行导航"))+' ↗</a>':'')+
-    '<button type="button" class="btn-secondary icon-btn grp-ask" title="'+esc(U("询问助手"))+'" aria-label="'+esc(U("询问助手"))+'">'+ICON.ask+'</button>';
+    '<button type="button" class="btn-secondary btn-ic grp-ask" title="'+esc(U("询问助手"))+'" aria-label="'+esc(U("询问助手"))+'">'+ICON.ask+'</button>';
   acts.querySelector(".grp-ask").addEventListener("click",function(){
     if(!window.tripChat)return;
     var dt=state.date;
@@ -1607,8 +1607,8 @@ function optCard(o,k){
   if(o.why)h+='<p style="color:var(--text-dim);font-size:13px">'+tx(o.why)+'</p>';
   if(o.body)h+='<p class="body">'+tx(o.body)+'</p>';
   if(o.facts&&o.facts.length)h+='<dl class="facts">'+o.facts.map(factRow).join("")+'</dl>';
-  h+='<div class="item-actions">'+(o.place&&N[o.place]?'<a class="btn-secondary icon-btn" target="_blank" rel="noopener" href="'+esc(gPlace(o.place))+'" title="'+esc(U("在 Google 地图打开"))+'" aria-label="'+esc(U("在 Google 地图打开"))+'">'+ICON.map+'</a>':'')+
-     '<button type="button" class="btn-secondary icon-btn" data-opt-ask="'+esc(k)+'" title="'+esc(U("询问助手"))+'" aria-label="'+esc(U("询问助手"))+'">'+ICON.ask+'</button></div></div>';
+  h+='<div class="item-actions">'+(o.place&&N[o.place]?'<a class="btn-secondary btn-ic" target="_blank" rel="noopener" href="'+esc(gPlace(o.place))+'" title="'+esc(U("在 Google 地图打开"))+'" aria-label="'+esc(U("在 Google 地图打开"))+'">'+ICON.map+'</a>':'')+
+     '<button type="button" class="btn-secondary btn-ic" data-opt-ask="'+esc(k)+'" title="'+esc(U("询问助手"))+'" aria-label="'+esc(U("询问助手"))+'">'+ICON.ask+'</button></div></div>';
   return optMove(o["in"])+h+optMove(o.out);
 }
 function optByKey(k){var p=k.split("#");return (optGroups(day())[p[0]]||[])[+p[1]];}
@@ -2020,21 +2020,20 @@ function detail(s){
   var sto=s.t==="stop"&&T.places[s.place]&&T.places[s.place].story;
   if(sto&&sto.length){
     var previewSto=sto.slice(0,2);
-    h+='<section class="story"><div class="story-head-row"><h5>'+esc(U("背景与考据"))+'</h5>'+
-      '<button type="button" class="text-link go-guide" style="font-size:12px" data-guide-id="'+esc(s.place)+'">'+ICON.book+esc(U("阅读深度专页 →"))+'</button></div>'+
+    h+='<section class="story"><div class="story-head-row"><h5>'+esc(U("背景与考据"))+'</h5></div>'+
       '<dl>'+previewSto.map(function(x){
         return '<div><dt>'+esc(L(x[0]))+'</dt><dd>'+tx(x[1])+'</dd></div>';
       }).join("")+'</dl></section>';
   }
 
   var acts=[];
-  if(sto&&sto.length)acts.push('<button type="button" class="btn-primary go-guide" data-guide-id="'+esc(s.place)+'">'+ICON.book+esc(U("深度专页"))+' →</button>');
-  if(s.t==="stop")acts.push('<a class="btn-secondary icon-btn" target="_blank" rel="noopener" href="'+esc(gPlace(s.place))+'" title="'+esc(U("在 Google 地图打开"))+'" aria-label="'+esc(U("在 Google 地图打开"))+'">'+ICON.map+'</a>');
+  if(sto&&sto.length)acts.push('<button type="button" class="btn-primary btn-ic go-guide" data-guide-id="'+esc(s.place)+'" title="'+esc(U("阅读深度专页"))+'" aria-label="'+esc(U("阅读深度专页"))+'">'+ICON.book+'</button>');
+  if(s.t==="stop")acts.push('<a class="btn-secondary btn-ic" target="_blank" rel="noopener" href="'+esc(gPlace(s.place))+'" title="'+esc(U("在 Google 地图打开"))+'" aria-label="'+esc(U("在 Google 地图打开"))+'">'+ICON.map+'</a>');
   if(s.t==="move"&&(s.mode==="drive"||s.mode==="walk"||s.mode==="bike"||s.mode==="train"||s.mode==="bus")){
     var ends=[s.path[0],s.path[s.path.length-1]].filter(function(x){return typeof x==="string";});
-    if(ends.length===2)acts.push('<a class="btn-secondary icon-btn" target="_blank" rel="noopener" href="'+esc(gRoute(s.path.filter(function(x){return typeof x==="string";}),s.mode==="drive"?"driving":s.mode==="walk"?"walking":s.mode==="bike"?"bicycling":"transit"))+'" title="'+esc(U("导航"))+'" aria-label="'+esc(U("导航"))+'">'+ICON.dir+'</a>');
+    if(ends.length===2)acts.push('<a class="btn-secondary btn-ic" target="_blank" rel="noopener" href="'+esc(gRoute(s.path.filter(function(x){return typeof x==="string";}),s.mode==="drive"?"driving":s.mode==="walk"?"walking":s.mode==="bike"?"bicycling":"transit"))+'" title="'+esc(U("导航"))+'" aria-label="'+esc(U("导航"))+'">'+ICON.dir+'</a>');
   }
-  acts.push('<button type="button" class="btn-secondary icon-btn ask" title="'+esc(U("询问助手"))+'" aria-label="'+esc(U("询问助手"))+'">'+ICON.ask+'</button>');
+  acts.push('<button type="button" class="btn-secondary btn-ic ask" title="'+esc(U("询问助手"))+'" aria-label="'+esc(U("询问助手"))+'">'+ICON.ask+'</button>');
   h+='<div class="item-actions actions">'+acts.join("")+'</div>';
   d.innerHTML=h;
 
@@ -2275,7 +2274,7 @@ function isCityStoryPlace(pl){
   if(!pl)return false;
   if(pl.isCity===true)return true;
   if(pl.isCity===false)return false;
-  return (pl.story||[]).concat(pl.guide||[]).some(function(ch){
+  return (pl.story||[]).concat(pl.guide||[],(pl.guideToc||[]).map(function(h){return [h];})).some(function(ch){
     return /^(城市画像|城市志|城市概览|city\s*(portrait|profile|overview|guide))$/i.test(String(ch&&ch[0]||"").trim());
   });
 }
@@ -2330,7 +2329,7 @@ function deriveGuideCities(){
 
 function openGuide(id,fromDate){
   if(!id||!T||!T.places[id])return;
-  state.guideId=id;
+  state.guideId=id;if(GD_WAIT[id]==="fail")delete GD_WAIT[id];
   if(fromDate)state.gdFrom={date:fromDate,place:id};
   morph(function(){setView("guide");renderGuide();window.scrollTo({top:0,behavior:"instant"});});
 }
@@ -2357,18 +2356,18 @@ function allGuideItems(){
   var seen={},out=[];
   GUIDE_CITIES.forEach(function(cm){
     var pl=T.places[cm.id];
-    if(pl&&guideChaps(pl).length){
+    if(pl&&guideCount(pl)){
       seen[cm.id]=1;out.push({id:cm.id,c:cm.c,date:cm.from,to:cm.to,isCity:true});
     }
   });
   T.days.forEach(function(D){
     D.segs.forEach(function(s){
-      if(s.t==="stop"&&s.place&&!seen[s.place]&&T.places[s.place]&&guideChaps(T.places[s.place]).length){
+      if(s.t==="stop"&&s.place&&!seen[s.place]&&T.places[s.place]&&guideCount(T.places[s.place])){
         seen[s.place]=1;out.push({id:s.place,c:D.c,date:D.date,kind:s.kind,isCity:false});
       }
     });
     (D.options||[]).forEach(function(o){
-      if(o.place&&!seen[o.place]&&T.places[o.place]&&guideChaps(T.places[o.place]).length){
+      if(o.place&&!seen[o.place]&&T.places[o.place]&&guideCount(T.places[o.place])){
         seen[o.place]=1;out.push({id:o.place,c:D.c,date:D.date,kind:o.kind,isCity:false});
       }
     });
@@ -2427,18 +2426,26 @@ function renderGuide(){
         summaryLines+'</div>';
     }
 
-    /* the long article (places.<id>.guide) when there is one, else the short story the day view shows */
-    var chaps=guideChaps(pl);
-    var chapsHtml='<div class="gd-chaps" style="--c:'+esc(col)+'">'+chaps.map(function(ch,idx){
+    /* the long article when there is one (fetched now if it isn't here yet: its headings show while it loads),
+       else the short story the day view shows */
+    loadGuide(id);
+    var art=guideOf(id),wait=!art&&pl.guideToc&&GD_WAIT[id]==="wait";
+    var chaps=wait?pl.guideToc.map(function(h){return [h,""];}):guideChaps(pl,id);
+    var chapsHtml='<div class="gd-chaps'+(wait?' gd-wait':'')+'" style="--c:'+esc(col)+'">'+
+      (!art&&pl.guideToc&&GD_WAIT[id]==="fail"?'<p class="gd-note">'+esc(U("全文需联网载入一次；这里先显示简介。"))+'</p>':'')+
+      chaps.map(function(ch,idx){
       var paras=String(L(ch[1])).split(/\n\s*\n/).filter(function(x){return x.trim();});
-      return '<article class="gd-chap"><div class="gd-chap-head"><span class="gd-chap-num">'+pad2(idx+1)+'</span><h3>'+esc(L(ch[0]))+'</h3></div>'+
-        paras.map(function(x){return '<p>'+tx(x.trim())+'</p>';}).join("")+'</article>';
+      return '<article class="gd-chap" id="gd-ch-'+(idx+1)+'"><div class="gd-chap-head"><span class="gd-chap-num">'+pad2(idx+1)+'</span><h3>'+esc(L(ch[0]))+'</h3></div>'+
+        (wait?'<p class="gd-skel"></p><p class="gd-skel"></p><p class="gd-skel short"></p>':paras.map(function(x){return '<p>'+tx(x.trim())+'</p>';}).join(""))+'</article>';
     }).join("")+'</div>';
-    var srcs=(pl.guide&&pl.guide.length&&pl.guideSrc)||[];
+    /* a long article opens with its contents, each heading a link to its chapter */
+    var tocHtml=art&&chaps.length>=5?'<nav class="gd-toc" aria-label="'+esc(U("目录"))+'"><span class="eyebrow">'+esc(U("目录"))+'</span><ol>'+chaps.map(function(ch,idx){
+      return '<li><a href="#" data-gd-ch="'+(idx+1)+'">'+esc(L(ch[0]))+'</a></li>';}).join("")+'</ol></nav>':"";
+    var srcs=(art&&art.guideSrc)||[];
     var srcHtml=srcs.length?'<details class="gd-src"><summary>'+esc(U("资料来源 · {n}",{n:srcs.length}))+'</summary><ol>'+srcs.map(function(x){
       return '<li><a href="'+esc(x[1])+'" target="_blank" rel="noopener">'+esc(x[0])+'</a></li>';
     }).join("")+'</ol></details>':"";
-    var mins=readMins(chaps);
+    var mins=wait?0:readMins(chaps);
 
     /* Related landmarks when viewing a city */
     var relHtml="";
@@ -2463,10 +2470,10 @@ function renderGuide(){
         '<div class="gd-art-kicker"><span class="dot" style="--c:'+esc(col)+'"></span><span>'+esc(pn(m.c,true))+'</span>'+(dateBadge?'<span>· '+esc(dateBadge)+'</span>':'')+(mins>1?'<span>· '+esc(U("约 {n} 分钟读完",{n:mins}))+'</span>':'')+'</div>'+
         '<h1 class="gd-art-title">'+esc(titleMain)+(titleSub?' <span class="gd-art-local">'+esc(titleSub)+'</span>':'')+'</h1>'+
       '</header>'+
-      heroHtml+itinHtml+chapsHtml+srcHtml+
+      heroHtml+itinHtml+tocHtml+chapsHtml+srcHtml+
       '<div class="item-actions actions">'+
-        '<a class="btn-secondary icon-btn" target="_blank" rel="noopener" href="'+esc(gPlace(id))+'" title="'+esc(U("在 Google 地图打开"))+'" aria-label="'+esc(U("在 Google 地图打开"))+'">'+ICON.map+'</a>'+
-        '<button type="button" class="btn-secondary icon-btn" data-gd-ask="'+esc(id)+'" title="'+esc(U("询问助手"))+'" aria-label="'+esc(U("询问助手"))+'">'+ICON.ask+'</button>'+
+        '<a class="btn-secondary btn-ic" target="_blank" rel="noopener" href="'+esc(gPlace(id))+'" title="'+esc(U("在 Google 地图打开"))+'" aria-label="'+esc(U("在 Google 地图打开"))+'">'+ICON.map+'</a>'+
+        '<button type="button" class="btn-secondary btn-ic" data-gd-ask="'+esc(id)+'" title="'+esc(U("询问助手"))+'" aria-label="'+esc(U("询问助手"))+'">'+ICON.ask+'</button>'+
       '</div>'+
       relHtml+
       '<nav class="daynav">'+
@@ -2489,7 +2496,7 @@ function renderGuide(){
   }).join("");
 
   var shownPlaces=state.gdFilter==="all"?placeItems:placeItems.filter(function(x){return x.c===state.gdFilter;});
-  var cityList=GUIDE_CITIES.filter(function(cm){return T.places[cm.id]&&guideChaps(T.places[cm.id]).length;});
+  var cityList=GUIDE_CITIES.filter(function(cm){return T.places[cm.id]&&guideCount(T.places[cm.id]);});
 
   var cityCards=cityList.map(function(cm){
     var pl=T.places[cm.id];if(!pl)return "";
@@ -2497,7 +2504,7 @@ function renderGuide(){
     var phs=photosOf(cm.id),ph=phs[0]||null;
     var sto=guideChaps(pl);
     var excerpt=sto.length?plain(L(sto[0][1])):"";
-    var nChap=guideChaps(pl).length;
+    var nChap=guideCount(pl,cm.id);
     var nm=names(cm.id)||{zh:cm.id,lo:cm.id};
     var span=cm.from===cm.to?md(cm.from):md(cm.from)+"–"+md(cm.to);
     return '<button type="button" class="gd-city-card" style="--c:'+esc(col)+'" data-gd-open="'+esc(cm.id)+'">'+
@@ -2530,7 +2537,42 @@ function renderGuide(){
     '</section>':'');
 }
 
-function guideChaps(pl){return (pl.guide&&pl.guide.length?pl.guide:pl.story)||[];}
+/* The deep-dive articles aren't in the plan the backend sends, only their chapter headings (guideToc) and version
+   (guideV): an article is fetched from /api/guide/<id> when its page opens, and the page keeps a copy for
+   offline use in the browser's cache (Prep → Offline access can fetch them all). A local preview of trip.json has them in the plan itself.
+   GEN holds the English of the fetched articles, apart from EN, which a new plan replaces. */
+var GUIDES={},GEN={},GD_WAIT={};
+function guideOf(id){
+  var pl=T.places[id]||{},g=GUIDES[id];
+  if(pl.guide&&pl.guide.length)return {guide:pl.guide,guideSrc:pl.guideSrc||[]};
+  return g&&g.v===pl.guideV?g:null;
+}
+/* the page keeps each article in the browser's cache (nt-guides) under its versioned URL, replacing older versions */
+function guideUrl(id){return planApi()+"/api/guide/"+encodeURIComponent(id)+"?v="+T.places[id].guideV;}
+function fetchGuide(id){
+  var url=guideUrl(id),path=new URL(url).pathname,box=window.caches?caches.open("nt-guides").catch(function(){return null;}):Promise.resolve(null);
+  return box.then(function(c){
+    return (c?c.match(url):Promise.resolve(null)).then(function(r){
+      if(r)return r.json();
+      return fetch(url,{headers:{"X-Access-Code":accessCode()}}).then(function(n){
+        if(!n.ok)throw httpErr(n.status);
+        if(!c)return n.json();
+        var keep=n.clone();
+        return c.keys().then(function(ks){return Promise.all(ks.filter(function(k){return new URL(k.url).pathname===path;}).map(function(k){return c.delete(k);}));})
+          .then(function(){return c.put(url,keep);}).catch(function(){}).then(function(){return n.json();});
+      });
+    });
+  }).then(function(j){if(!j||!j.guide)throw new Error("no article");GUIDES[id]=j;Object.keys(j.en||{}).forEach(function(k){GEN[k]=j.en[k];});return j;});
+}
+function loadGuide(id){
+  var pl=T.places[id];if(!pl||!pl.guideV||guideOf(id)||GD_WAIT[id])return;
+  GD_WAIT[id]="wait";
+  fetchGuide(id).then(function(){delete GD_WAIT[id];GOFF.have=null;},function(){GD_WAIT[id]="fail";}).then(function(){
+    if(state.view==="guide"&&state.guideId===id){var y=window.scrollY;renderGuide();window.scrollTo({top:y,behavior:"instant"});}
+  });
+}
+function guideChaps(pl,id){var g=id&&guideOf(id);return (g?g.guide:pl.guide&&pl.guide.length?pl.guide:pl.story)||[];}
+function guideCount(pl,id){return pl.guideToc?pl.guideToc.length:guideChaps(pl,id).length;}
 /* reading time: about 400 Chinese characters or 220 English words a minute */
 function readMins(chaps){
   var t=chaps.map(function(c){return L(c[0])+" "+L(c[1]);}).join(" ");
@@ -2562,13 +2604,15 @@ if($("guideView"))$("guideView").addEventListener("click",function(e){
   if(bd){goToPlace(bd.dataset.place,bd.dataset.gdBackDay);return;}
   var gt=e.target.closest("[data-gd-goto]");
   if(gt){goToPlace(gt.dataset.gdGoto,gt.dataset.date);return;}
+  var tc=e.target.closest("[data-gd-ch]");
+  if(tc){e.preventDefault();var ch=$("gd-ch-"+tc.dataset.gdCh);if(ch)ch.scrollIntoView({behavior:"instant",block:"start"});return;}
   var fc=e.target.closest("[data-gd-c]");
   if(fc){state.gdFilter=fc.dataset.gdC;renderGuide();return;}
   var lb=e.target.closest("[data-gd-lb]");
   if(lb&&GUIDE_HERO_LB.length){openLb(GUIDE_HERO_LB,+lb.dataset.gdLb||0);return;}
   var ak=e.target.closest("[data-gd-ask]");
   if(ak&&window.tripChat){
-    var pid=ak.dataset.gdAsk,pl=T.places[pid]||{},st=guideChaps(pl).map(function(s){return s[0]+"："+s[1];}).join("\n").slice(0,2400);
+    var pid=ak.dataset.gdAsk,pl=T.places[pid]||{},st=guideChaps(pl,pid).map(function(s){return s[0]+"："+s[1];}).join("\n").slice(0,2400);
     window.tripChat.quote(quoteEvent("GUIDE [place="+pid+"]",function(){
       return {meta:U("风物"),title:plain("[["+pid+"]]"),sub:plain((pl.story&&pl.story[0]&&pl.story[0][1])||"").slice(0,180),full:st};
     }));
@@ -3128,7 +3172,7 @@ function renderPrep(){
       ?'<span class="tag-chip ok">'+esc(U("全员已订"))+'</span>'
       :'<button type="button" class="btn-secondary" data-done="'+esc(b.id)+'">'+esc(U(isDone?"取消已订":"标记已订"))+'</button>';
     extraLinks.forEach(function(l){acts+='<a class="btn-secondary" target="_blank" rel="noopener" href="'+esc(l[1])+'">'+esc(L(l[0]))+' ↗</a>';});
-    acts+='<button type="button" class="btn-secondary icon-btn" data-ask="'+esc(b.id)+'" title="'+esc(U("询问助手"))+'" aria-label="'+esc(U("询问助手"))+'">'+ICON.ask+'</button>';
+    acts+='<button type="button" class="btn-secondary btn-ic" data-ask="'+esc(b.id)+'" title="'+esc(U("询问助手"))+'" aria-label="'+esc(U("询问助手"))+'">'+ICON.ask+'</button>';
     acts+='</div>';
     h+=acts;
     if(b.steps&&b.steps.length)h+='<details class="allsteps"><summary>'+esc(U("展开步骤"))+' ('+b.steps.length+') ▾</summary><ol class="steps-ol">'+b.steps.map(function(s){return '<li>'+tx(s)+'</li>';}).join("")+'</ol></details>';
@@ -3856,7 +3900,21 @@ $("moneyView").addEventListener("click",function(e){
 });
 
 /* ---------- Offline Photo Cache (#offline on Prep) ---------- */
-var PHOTOC="nt-photos",OFF={busy:false,have:null,done:0,todo:0,fail:0};
+var PHOTOC="nt-photos",OFF={busy:false,have:null,done:0,todo:0,fail:0},GOFF={busy:false,have:null};
+/* the deep-dive articles kept for offline use (fetchGuide) */
+function guideIds(){return Object.keys(T.places).filter(function(k){return T.places[k].guideV;});}
+function countGuides(){
+  if(!window.caches)return Promise.resolve(null);
+  return caches.open("nt-guides").then(savedUrls).then(function(have){
+    return guideIds().filter(function(k){return have[new URL(guideUrl(k),location.href).href];}).length;
+  }).catch(function(){return null;});
+}
+function getGuides(){
+  if(GOFF.busy)return;GOFF.busy=true;renderOffline();
+  var list=guideIds(),i=0;
+  function next(){if(i>=list.length)return Promise.resolve();var k=list[i++];return fetchGuide(k).catch(function(){}).then(next);}
+  Promise.all([next(),next(),next()]).then(countGuides).then(function(n){GOFF.busy=false;GOFF.have=n;renderOffline();});
+}
 function allPhotos(){
   var seen={},out=[];
   Object.keys(T.places).forEach(function(k){
@@ -3883,6 +3941,8 @@ function renderOffline(){
   var box=$("offline");if(!box||!T)return;
   var h='<div class="sec-head"><span class="eyebrow">'+esc(U("04 / 离线缓存"))+'</span><h2>'+esc(U("离线使用"))+'</h2></div>';
   if(!("serviceWorker" in navigator)||!window.caches){box.innerHTML=h;return;}
+  var gn=T?guideIds().length:0;
+  if(gn&&GOFF.have==null&&!GOFF.busy)countGuides().then(function(n){if(n!=null&&GOFF.have!==n){GOFF.have=n;renderOffline();}});
   if(OFF.have==null&&!OFF.busy)countPhotos().then(function(n){if(n!=null&&OFF.have!==n){OFF.have=n;renderOffline();}});
   var n=allPhotos().length,all=OFF.have===n;
   var pct=OFF.busy&&OFF.todo?Math.round(OFF.done/OFF.todo*100):(OFF.have!=null&&n?Math.round(OFF.have/n*100):0);
@@ -3897,11 +3957,13 @@ function renderOffline(){
       (OFF.fail&&!OFF.busy?' · <span style="color:var(--rose)">'+esc(U("{n} 张下载失败，联网后可重试",{n:OFF.fail}))+'</span>':'')+'</span></span>'+
       (all?'':'<button type="button" class="btn-secondary" id="offGet"'+(OFF.busy?" disabled":"")+'>'+esc(OFF.busy?U("正在下载 {a} / {b}…",{a:OFF.done,b:OFF.todo}):U("下载离线照片（约 {m} MB）",{m:Math.max(1,Math.round((n-(OFF.have||0))*0.27))}))+'</button>')+
     '</li>'+
+    (gn?'<li><span class="off-item-l"><span class="dot '+(GOFF.have===gn?"emerald":"sky")+'"></span><span>'+esc(U("已缓存 {a} / {b} 篇深度专页",{a:GOFF.have||0,b:gn}))+'</span></span>'+
+      (GOFF.have===gn?'':'<button type="button" class="btn-secondary" id="offGuides"'+(GOFF.busy?" disabled":"")+'>'+esc(GOFF.busy?U("正在下载…"):U("下载全部深度专页"))+'</button>')+'</li>':'')+
     '<li><span class="off-item-l"><span class="dot amber"></span><span>'+esc(U("地图底图与行程助手需联网；出发前建议在 Google Maps 下载沿途离线地图"))+'</span></span></li>'+
   '</ul></div>';
   box.innerHTML=h;
 }
-$("offline").addEventListener("click",function(e){if(e.target.closest("#offGet"))getPhotos();});
+$("offline").addEventListener("click",function(e){if(e.target.closest("#offGet"))getPhotos();if(e.target.closest("#offGuides"))getGuides();});
 
 function paintOnline(){$("offlineBar").hidden=navigator.onLine!==false;}
 addEventListener("offline",paintOnline);
@@ -3957,7 +4019,7 @@ function keepPlan(p){
 function keepEn(){
   try{var k=JSON.parse(localStorage.getItem(sk("nt-plan")));if(k&&k.rev===PLAN.rev){k.en=EN;k.enRev=ENREV;delete k.lean;storeKept(k,T||k.trip);}}catch(e){}
 }
-/* The offline copy. With the long guide articles the plan can pass the browser's storage quota (about 5 MB in Safari):
+/* The offline copy. With the long guide articles inline (a local preview of trip.json) the plan can pass the browser's storage quota (about 5 MB in Safari):
    then keep it without them (marked lean), so the itinerary still opens offline and the guide falls back to the short
    stories; a lean copy is replaced by the full plan as soon as the backend answers. */
 function storeKept(o,full){

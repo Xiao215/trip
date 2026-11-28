@@ -831,8 +831,8 @@ code {
 .nav-tab { align-items: center; }
 .nav-tab .ni { width: 15px; height: 15px; opacity: 0.85; }
 .nav-tab[aria-selected="true"] .ni { opacity: 1; }
-.btn-secondary.icon-btn { width: 34px; padding: 0; }
-.btn-secondary.icon-btn svg { width: 16px; height: 16px; }
+.btn-secondary.btn-ic, .btn-primary.btn-ic { width: 34px; height: 34px; padding: 0; }
+.btn-secondary.btn-ic svg, .btn-primary.btn-ic svg { width: 16px; height: 16px; }
 
 /* ---------- Country-Colored Day Strip (#stripWrap) ---------- */
 .strip-wrap {
@@ -2581,8 +2581,6 @@ li.open > .row .chev,
 .facts .fi.bare { display: flex; align-items: flex-start; gap: 8px; }
 .facts .fi.bare dt { padding-top: 2px; }
 .facts .fi.bare .fact-ic { width: 15px; height: 15px; }
-.text-link.go-guide { display: inline-flex; align-items: center; gap: 5px; }
-.text-link.go-guide svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 .detail .body { font-size: 14px; max-width: 66ch; }
@@ -3892,6 +3890,20 @@ html.chat-held body { position: fixed; left: 0; right: 0; width: 100%; }
 .gd-chap h3 { margin: 0; font-size: 16px; font-weight: 600; }
 .gd-chap p { margin: 0; font-size: 14.5px; line-height: 1.78; color: var(--text); }
 .gd-chap p + p { margin-top: 4px; }
+/* an article's contents, and the grey lines that stand in for its text while it loads */
+.gd-toc { margin: 18px 0 4px; padding: 14px 16px; border: 1px solid var(--hairline); border-radius: var(--radius); background: var(--surface); }
+.gd-toc ol { margin: 8px 0 0; padding-left: 22px; columns: 2 240px; column-gap: 28px; font-size: 13.5px; line-height: 1.5; }
+.gd-toc li { margin: 0 0 6px; break-inside: avoid; }
+.gd-toc li::marker { font-family: var(--mono); font-size: 11px; color: var(--c, var(--fjord)); }
+.gd-toc a { color: var(--text); text-decoration: none; }
+.gd-toc a:hover { color: var(--fjord); text-decoration: underline; }
+.gd-chap { scroll-margin-top: 80px; }
+.gd-skel { height: 12px; border-radius: 4px; background: var(--surface-2); animation: gd-pulse 1.2s ease-in-out infinite alternate; }
+.gd-skel + .gd-skel { margin-top: 10px; }
+.gd-skel.short { width: 60%; }
+@keyframes gd-pulse { from { opacity: .55; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .gd-skel { animation: none; } }
+.gd-note { margin: 0 0 4px; font-size: 13px; color: var(--text-dim); }
 .gd-src { font-size: 12.5px; color: var(--text-dim); padding: 0 4px; }
 .gd-src summary { cursor: pointer; font-family: var(--mono); font-size: 11.5px; color: var(--text-faint); }
 .gd-src ol { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; }
