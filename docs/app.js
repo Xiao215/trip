@@ -197,7 +197,7 @@ var UIEN={
   "请输入大于 0 的金额。":"Enter an amount greater than 0.","请至少选择一人分摊。":"Select at least one person.",
   "确定删除「{w}」？":"Delete “{w}”?","确定移除成员 {p}？":"Remove {p}?","{p} 名下仍有账目，请先删除相关记录。":"{p} still has logged expenses.",
   "晴":"Clear","晴间多云":"Partly cloudy","阴":"Overcast","雾":"Fog","毛毛雨":"Drizzle","雨":"Rain","雪":"Snow","阵雨":"Showers","阵雪":"Snow showers","雷雨":"Thunderstorm",
-  "摄影：":"Photo: ","照片：":"Photo: ","进入":"Unlock","这一天尚在规划中":"This day is not yet scheduled","让助手草拟当天安排":"Ask assistant to draft this day"
+  "进入":"Unlock","这一天尚在规划中":"This day is not yet scheduled","让助手草拟当天安排":"Ask assistant to draft this day"
 };
 
 function U(s,v){
@@ -1641,7 +1641,7 @@ $("rows").addEventListener("click",function(e){
     return;
   }
   var pf=e.target.closest(".d-photo[data-opt-k]");
-  if(pf&&!e.target.closest(".credit")){
+  if(pf){
     var kk=pf.dataset.optK.split("#"),oo=optGroups(day())[kk[0]][+kk[1]];
     if(oo&&oo.place){var phs=photosOf(oo.place);if(phs.length)openLb(phs.map(function(p){return {s:{place:oo.place,name:oo.name},ph:p,date:state.date};}),+pf.dataset.k||0);}
   }
@@ -2041,7 +2041,6 @@ function detail(s){
     var cur=s.t==="stop"?photosOf(s.place):[];
     d.querySelectorAll(".d-photo[data-k]").forEach(function(fig){
       fig.addEventListener("click",function(e){
-        if(e.target.closest(".credit"))return;
         var ph=cur[+fig.dataset.k];if(!ph)return;
         var g=cur.length>3?cur.map(function(p){return {s:s,ph:p,date:state.date};}):dayGallery(day());
         if(!g.length)g=cur.map(function(p){return {s:s,ph:p,date:state.date};});
@@ -2118,10 +2117,6 @@ $("dayNav").addEventListener("click",function(e){
 });
 
 /* ---------- Photos, Hero & Lightbox ---------- */
-function utmParam(){
-  var src=CFG.utmSource||String((T&&(T.titleEn||T.title))||"trip_planner").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"")||"trip_planner";
-  return "utm_source="+encodeURIComponent(src)+"&utm_medium=referral";
-}
 var GPHOTOS={},GPHOTOS_WAIT={},GPHOTOS_OFF=false;
 var GINFO={},GINFO_WAIT={},GINFO_OFF=false;
 
@@ -2202,12 +2197,6 @@ function sized(src,w){
 function img(ph,w,cls,eager){
   return '<img class="'+(cls||"")+'" src="'+esc(sized(ph.src,w))+'" width="'+(ph.w||1200)+'" height="'+(ph.h||800)+'" alt="'+esc(ph.alt||"")+'" '+(eager?'fetchpriority="high"':'loading="lazy"')+' decoding="async" onload="this.classList.add(\'ok\')">';
 }
-function utm(u){return u+(u.indexOf("?")<0?"?":"&")+utmParam();}
-function credit(ph){
-  if(ph.source==="google")return '<a class="credit" href="'+esc(ph.page||"https://maps.google.com/")+'" target="_blank" rel="noopener">'+esc(U("照片："))+esc(ph.author||"Google Maps")+"</a>";
-  if(ph.author_link)return '<span class="credit">'+esc(U("摄影："))+'<a href="'+esc(utm(ph.author_link))+'" target="_blank" rel="noopener">'+esc(ph.author)+'</a> / <a href="'+esc(utm("https://unsplash.com/"))+'" target="_blank" rel="noopener">Unsplash</a></span>';
-  return '<a class="credit" href="'+esc(ph.page)+'" target="_blank" rel="noopener">'+esc(U("照片："))+esc(ph.author||"")+(ph.license?" · "+esc(ph.license):"")+"</a>";
-}
 
 function photoGrid(phs,optK){
   var oa=optK!=null?' data-opt-k="'+esc(optK)+'"':"";
@@ -2216,7 +2205,7 @@ function photoGrid(phs,optK){
   return '<div class="d-photos-block" style="display:grid;gap:6px"><div class="d-photos n'+show.length+'">'+show.map(function(ph,k){
     var more=(extra>0&&k===show.length-1)?'<span class="d-photo-more">+'+extra+'</span>':"";
     return '<div class="d-photo-wrap"><figure class="img-frame d-photo"'+oa+' data-k="'+k+'">'+(k===0?tag:"")+img(ph,k?600:1200)+more+'</figure></div>';
-  }).join("")+'</div><div style="display:flex;justify-content:flex-end">'+credit(show[0])+'</div></div>';
+  }).join("")+'</div></div>';
 }
 
 function dayStops(D){
@@ -2260,11 +2249,10 @@ function renderHero(){
       img(x.ph,240)+'<span>'+pad2(x.s.num)+'</span></button>';
   }).join("")+'</div>':"";
   box.innerHTML='<figure class="img-frame hero-fig" data-lb="1"><span class="img-tag"><span class="dot" style="--c:'+esc(col)+'"></span>'+esc(tag)+'</span>'+img(h.ph,1600,"hero-img",true)+'</figure>'+
-    '<div class="hero-bar"><div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-size:12.5px"><b>'+tx(h.s.name||"[["+h.s.place+"]]")+'</b>'+credit(h.ph)+'</div>'+switchers+'</div>';
+    '<div class="hero-bar"><div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-size:12.5px"><b>'+tx(h.s.name||"[["+h.s.place+"]]")+'</b></div>'+switchers+'</div>';
 }
 $("hero").addEventListener("click",function(e){
   var t=e.target.closest(".ht");if(t){select(+t.dataset.i,false);return;}
-  if(e.target.closest(".credit"))return;
   if(e.target.closest("[data-lb]")){var D=day(),g=dayGallery(D);if(g.length)openLb(g,galleryIndex(g,heroOf(D).ph));}
 });
 
@@ -2804,7 +2792,7 @@ function showLb(){
   im.src=sized(x.ph.src,2000);im.alt=x.ph.alt||"";
   var pName=x.s?(x.s.name?tx(x.s.name):pn(x.s.place)):pn(x.place);
   var dt=x.date||null,dIdx=dt?dayNum(dt):null;
-  $("lbCap").innerHTML='<b>'+pName+'</b>'+credit(x.ph)+
+  $("lbCap").innerHTML='<b>'+pName+'</b>'+
     (LB.list.length>1?'<span class="lb-n">'+pad2(LB.i+1)+' / '+pad2(LB.list.length)+'</span>':'')+
     (dt?'<button type="button" class="text-link" style="color:#67c6eb" data-lb-go="'+esc((x.s&&x.s.place)||x.place||"")+'" data-date="'+esc(dt)+'">'+esc(U("第 {n} 天 →",{n:pad2(dIdx)}))+'</button>':'');
   $("lbPrev").hidden=$("lbNext").hidden=LB.list.length<2;
@@ -2842,7 +2830,7 @@ function mapPlace(s){
   var kind=v.map(function(x){return x.kind;}).filter(function(k){return k&&T.kinds[k]&&!/^(stay|start|food|shop)$/.test(k);})[0];
   return {id:id,name:pn(id,true),local:NM!=="local"&&n.lo!==n.zh?n.lo:"",kind:kind?L(T.kinds[kind]):"",
     days:v.map(function(x){return {date:x.date,label:md(x.date)};}),
-    photos:phs.map(function(ph,k){return img(ph,k?500:960);}),thumb:phs.length?img(phs[0],500):"",credit:phs.length?credit(phs[0]):""};
+    photos:phs.map(function(ph,k){return img(ph,k?500:960);}),thumb:phs.length?img(phs[0],500):""};
 }
 function goToPlace(id,date){
   if(DATES.indexOf(date)<0)return;

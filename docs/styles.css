@@ -482,18 +482,6 @@ code {
   text-overflow: ellipsis;
 }
 
-.credit {
-  font-size: 11px;
-  color: var(--text-faint);
-  text-decoration: none;
-}
-
-.credit a {
-  color: inherit;
-  text-decoration: underline;
-  text-decoration-color: var(--hairline-strong);
-}
-
 /* ---------- Sticky Global Top Navigation ---------- */
 .sticky {
   position: sticky;
@@ -3359,7 +3347,7 @@ body.lb-open { overflow: hidden; }
 .lb-fig img { max-width: 100%; max-height: calc(100dvh - 110px); object-fit: contain; border-radius: var(--radius); opacity: 0; transition: opacity 150ms ease; }
 .lb-fig img.ok { opacity: 1; }
 .lb-fig figcaption { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 6px 14px; font-size: 13.5px; text-align: center; }
-.lb-fig figcaption .credit, .lb-n { color: #9ab0c1; }
+.lb-n { color: #9ab0c1; }
 .lb-n { font-family: var(--mono); font-size: 11.5px; }
 
 .lb-x, .lb-nav {
