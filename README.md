@@ -1,6 +1,6 @@
-# Nordic Trip 2027 · 北欧之旅 2027
+# Trip Planner · 旅行手账与行程规划
 
-Trip planner for Jul 4 – Aug 1, 2027 (Iceland → Norway → Stockholm → Visby → Copenhagen). The page is in Chinese or English (中文 / EN switch in the sticky bar). In Chinese, place names show in Chinese and hovering one shows its local spelling; in English, the whole page is English and place names are written the way signs and maps show them (Icelandic, Norwegian, Swedish, Danish). The chat answers in the page's language.
+Data-driven, multi-trip itinerary planner (`?trip=<slug>#all`) with bilingual Chinese/English switch (中文 / EN in the sticky bar). In Chinese, place names show in Chinese and hovering one shows its local spelling; in English, the whole page is English and place names are written the way signs and maps show them. The chat answers in the page's language.
 
 A currency menu next to the language switch shows every price in the local currency as written (ISK, NOK, SEK, DKK, €) or converted to CAD, CNY or USD with the latest rates from [open.er-api.com](https://open.er-api.com) (cached for 12 hours, with a fallback in `trip.json` under `fx`). Hover a converted price to see the original.
 
@@ -92,26 +92,26 @@ python3 scripts/build_routes.py
 
 The backend runs on the Raspberry Pi (`ssh pi`), set up like the Pi's other services, and nothing runs on the Mac:
 
-- It's the user service `nordic-trip` on `127.0.0.1:8791`, public through Tailscale Funnel at `https://pi.tail3d8516.ts.net/nordic` (the address in `docs/config.js`).
+- It's the user service `trip` on `127.0.0.1:8791`, public through Tailscale Funnel at `https://pi.tail3d8516.ts.net/trip` (the address in `docs/config.js`).
 - The chat answers through cli-bridge on the Pi (`ANTHROPIC_BASE_URL=http://127.0.0.1:8787`), so it uses the Claude Code sign-in there, not an API key.
-- Everything lives in `~/services/nordic-trip`: `repo` (a checkout of `main`), `.venv`, `.env` (settings and secrets, from `backend/.env.example`) and `data` (the expense log and `plan/`: the live plan, its change history and the versions kept for undo; back this folder up).
-- The user timer `nordic-trip-backup.timer` runs `scripts/pi-backup-plan.sh` every 15 minutes: when anything in `data` changed, it commits it to a git history in `data` itself (nothing goes to the public repo). Set `BACKUP_REMOTE` in `.env` to a private repo to also push it off the Pi.
+- Everything lives in `~/services/trip`: `repo` (a checkout of `main`), `.venv`, `.env` (settings and secrets, from `backend/.env.example`) and `data` (the expense log and `plan/`: the live plan, its change history and the versions kept for undo; plus `trips/<slug>/` for additional trips; back this folder up).
+- The user timer `trip-backup.timer` runs `scripts/pi-backup-plan.sh` every 15 minutes: when anything in `data` changed, it commits it to a git history in `data` itself (nothing goes to the public repo). Set `BACKUP_REMOTE` in `.env` to a private repo to also push it off the Pi.
 - **Deploys are automatic:** it's listed in `~/services/services.json`, so pi-dash checks GitHub every 5 minutes. When `main` has new commits, pi-dash pulls them, runs `scripts/pi-update.sh` (Python packages, systemd units, restart) and health-checks it. The page itself is on GitHub Pages and updates on push too.
 
 Useful commands on the Pi:
 
 ```bash
-journalctl --user -u nordic-trip -f
+journalctl --user -u trip -f
 ```
 
 ```bash
-systemctl --user restart nordic-trip
+systemctl --user restart trip
 ```
 
-To set it up on a fresh Pi, put the `.env` in `~/services/nordic-trip/.env`, then run (safe to run again):
+To set it up on a fresh Pi, put the `.env` in `~/services/trip/.env`, then run (safe to run again):
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/Xiao215/nordic-trip-2027/main/scripts/pi-setup.sh)
+bash <(curl -fsSL https://raw.githubusercontent.com/Xiao215/trip/main/scripts/pi-setup.sh)
 ```
 
 ## Google Maps
@@ -131,8 +131,8 @@ Then open `http://localhost:8001/?api=http://localhost:8791` to point the chat a
 There is **no public dashboard or trip catalog** in `docs/config.js` or on screen — travelers only ever see the specific trip link shared with them, and each trip has its own separate password, storage namespace, AI chat, and expense ledger:
 
 - **Direct per-trip links**:
-  - `https://xiao215.github.io/nordic-trip-2027/?trip=nordic-2027#all` (or `http://localhost:8001/?trip=nordic-2027#all` locally)
-  - `https://xiao215.github.io/nordic-trip-2027/?trip=japan-2028#all`
+  - `https://xiao215.github.io/trip/?trip=nordic-2027#all` (or `http://localhost:8001/?trip=nordic-2027#all` locally)
+  - `https://xiao215.github.io/trip/?trip=japan-2028#all`
   - Opening bare `/` without `?trip=` shows only a minimal Trip ID prompt with zero trip names or metadata exposed.
 - **Create & password-protect a new private trip on the same Pi**:
   1. Prepare the new trip locally in `docs/trips/<slug>/trip.json` and `docs/trips/<slug>/i18n/en.json` (`docs/trips/` is gitignored so private plans never go to GitHub):
@@ -147,7 +147,7 @@ There is **no public dashboard or trip catalog** in `docs/config.js` or on scree
      scripts/plan.sh list                                      # inspect all live trips on the Pi
      ```
      *(If you run `push` before `set-code`, the Pi automatically generates a fresh random password in `data/trips/<slug>/access.code` and prints it in the response; `scripts/plan.sh get-code <slug>` prints it anytime.)*
-  3. Share `https://xiao215.github.io/nordic-trip-2027/?trip=japan-2028#all` + `your-group-password` with that group — zero edits to `docs/config.js` needed!
+  3. Share `https://xiao215.github.io/trip/?trip=japan-2028#all` + `your-group-password` with that group — zero edits to `docs/config.js` needed!
 - **Optional serverless static trips (zero backend needed)**:
   1. Commit `docs/static/<slug>/trip.json` + `docs/static/<slug>/en.json`.
   2. Add `"<slug>": { planUrl: "static/<slug>/trip.json", i18nUrl: "static/<slug>/en.json" }` under `staticTrips` in `docs/config.js`.
@@ -166,4 +166,4 @@ Everything on screen adapts automatically to `trip.json`, with optional fields w
 
 ## Host the frontend
 
-GitHub Pages serving `docs/` from `main`, at `https://xiao215.github.io/nordic-trip-2027/`.
+GitHub Pages serving `docs/` from `main`, at `https://xiao215.github.io/trip/`.

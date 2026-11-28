@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Keeps a git history of all live trips' data on the Pi (~/services/nordic-trip/data: both the default
+# Keeps a git history of all live trips' data on the Pi (~/services/trip/data: both the default
 # plan/ + expenses.json and any additional trips/<slug>/ folders), committed every 15 minutes by
-# nordic-trip-backup.timer when something changed. Secrets (`admin.token`, `access.code`) are gitignored.
+# trip-backup.timer when something changed. Secrets (`admin.token`, `access.code`) are gitignored.
 set -euo pipefail
-S=~/services/nordic-trip
+S=~/services/trip
 cd "$S/data"
 if [ ! -d .git ]; then
   git init -q

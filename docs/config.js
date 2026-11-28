@@ -4,7 +4,7 @@
 window.TRIP_CONFIG = {
   // Multi-trip backend root (Tailscale Funnel or custom domain).
   // Opening `?trip=<slug>` automatically routes API calls to `<apiRoot>/t/<slug>/api/...`.
-  apiRoot: "https://pi.tail3d8516.ts.net/nordic",
+  apiRoot: "https://pi.tail3d8516.ts.net/trip",
 
   // Keep empty ("") so bare `/` shows only a neutral trip-ID prompt with zero trip names exposed.
   // (Set a slug here only if you want bare `/` to open one default trip automatically.)

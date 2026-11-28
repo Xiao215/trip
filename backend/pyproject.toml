@@ -1,7 +1,7 @@
 [project]
-name = "nordic-trip-backend"
+name = "trip-backend"
 version = "0.1.0"
-description = "Chat backend for the Nordic Trip 2027 planner"
+description = "Backend for the multi-trip itinerary planner, AI assistant, and shared expense ledger"
 requires-python = ">=3.11"
 dependencies = [
     "anthropic",

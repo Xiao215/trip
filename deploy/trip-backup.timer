@@ -1,6 +1,6 @@
 # Every 15 minutes: commit the trip data on the Pi when it changed.
 [Unit]
-Description=Nordic Trip 2027: back up the live plan every 15 minutes
+Description=Trip Planner: back up live trip data every 15 minutes
 
 [Timer]
 OnBootSec=5min

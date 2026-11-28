@@ -11,7 +11,7 @@
 #   scripts/plan.sh list                        # list all live trips stored on the Pi
 set -euo pipefail
 PI_HOST=${PI_HOST:-xiao215@pi.tail3d8516.ts.net}
-S='~/services/nordic-trip'
+S='~/services/trip'
 DEFAULT_SLUG=${DEFAULT_TRIP:-nordic-2027}
 cd "$(dirname "$0")/.."
 

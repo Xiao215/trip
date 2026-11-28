@@ -16,7 +16,7 @@ import urllib.request
 from pathlib import Path
 
 TRIP = Path(__file__).resolve().parent.parent / "docs" / "trip.json"
-UA = {"User-Agent": "nordic-trip-planner/1.0 (personal trip page)", "Accept": "application/json"}
+UA = {"User-Agent": "trip-planner/1.0 (personal trip page)", "Accept": "application/json"}
 WALK_HW = {"path", "footway", "steps", "track", "bridleway", "pedestrian", "cycleway", "service", "unclassified", "tertiary", "residential"}
 
 
