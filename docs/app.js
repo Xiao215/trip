@@ -247,6 +247,7 @@ var ICON={
   map:'<svg viewBox="0 0 20 20"><path d="M10 17.5s5.5-5 5.5-9.2a5.5 5.5 0 1 0-11 0c0 4.2 5.5 9.2 5.5 9.2z"/><circle cx="10" cy="8.3" r="1.9"/></svg>',
   dir:'<svg viewBox="0 0 20 20"><path d="M4 15.5V9.5a2.5 2.5 0 0 1 2.5-2.5H15"/><path d="M12 4l3.5 3-3.5 3"/></svg>',
   ask:'<svg viewBox="0 0 24 24"><path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.13-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.13a.5.5 0 0 1 .96 0L14.06 8.5A2 2 0 0 0 15.5 9.94l6.13 1.58a.5.5 0 0 1 0 .96L15.5 14.06a2 2 0 0 0-1.44 1.44l-1.58 6.13a.5.5 0 0 1-.96 0z"/><path d="M20 3v4M22 5h-4M4 17v2M5 18H3"/></svg>',
+  book:'<svg viewBox="0 0 24 24"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg>',
   globe:'<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.2"/><path d="M2.8 10h14.4M10 2.8c2.1 2 3.2 4.5 3.2 7.2s-1.1 5.2-3.2 7.2c-2.1-2-3.2-4.5-3.2-7.2S7.9 4.8 10 2.8z"/></svg>',
   peak:'<svg viewBox="0 0 20 20"><path d="M2.5 15.5l5.2-9 3.2 5.2 2.2-3.5 4.4 7.3z"/></svg>',
   north:'<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.2"/><path d="M10 5l2.2 5-2.2 5-2.2-5z"/></svg>',
@@ -1150,6 +1151,43 @@ function walkKm(s){if(s.km)return s.km;var ps=(s.path||[]).map(function(x){retur
   for(var j=1;j<ps.length;j++)k+=hav(ps[j-1],ps[j]);return Math.round(k*1.25*10)/10;}
 function inLang(l,fn){var was=NM;NM=l;try{return fn();}finally{NM=was;}}
 function quoteEvent(ref,fn){return {ref:ref,zh:inLang("zh",fn),en:inLang("local",fn)};}
+/* Stop facts: a generic label (路线, 停车费, 门票…) shows as an icon alone, one with more to it (停车费（2026）) as icon
+   and text; labels with no fitting icon stay text. The label is always the tooltip and what screen readers read. */
+var FACT_SVG={
+  plane:'<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>',
+  parking:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/>',
+  bulb:'<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4"/>',
+  ticket:'<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2M13 17v2M13 11v2"/>',
+  coins:'<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18M7 6h1v4M16.71 13.88l.7.71-2.82 2.82"/>',
+  clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  timer:'<path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/>',
+  walk:'<path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0ZM20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0ZM16 17h4M4 13h4"/>',
+  route:'<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',
+  ruler:'<path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2M11.5 9.5l2-2M8.5 6.5l2-2M17.5 15.5l2-2"/>',
+  climb:'<path d="m8 3 4 8 5-5 5 15H2L8 3z"/>',
+  gauge:'<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
+  pin:'<path d="M20 10c0 4.99-5.53 10.19-7.4 11.8a1 1 0 0 1-1.2 0C9.53 20.19 4 14.99 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+  book:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"/>',
+  alert:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>',
+  road:'<path d="M4 20 8 4M20 20 16 4M12 6v2M12 11v2M12 16v2"/>',
+  cart:'<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  shield:'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>'
+};
+var FACT_RULES=[[/航班/,"plane"],[/停车/,"parking"],[/省钱/,"bulb"],[/票/,"ticket"],[/费用|付款|过路费|新费/,"coins"],
+  [/营业|开放/,"clock"],[/时长/,"timer"],[/步行/,"walk"],[/路线|步道|短线|环线|自己走/,"route"],[/距离/,"ruler"],[/爬升/,"climb"],
+  [/难度/,"gauge"],[/地址|定位/,"pin"],[/预订|预约|导览|徒步团|Guides|Adventure/,"book"],[/注意|规定|新规|关闭|风险|预警|管制/,"alert"],
+  [/路况|道路/,"road"],[/超市/,"cart"],[/包含/,"check"],[/保险|覆盖/,"shield"]];
+var FACT_BARE={"路线":1,"停车费":1,"停车":1,"门票":1,"步行":1,"费用":1,"票价":1,"营业时间":1,"开放时间":1,"开放":1,"地址":1,"距离":1,
+  "时长":1,"难度":1,"爬升":1,"定位":1,"付款":1,"买票":1,"预订":1,"预约":1,"注意":1,"规定":1,"路况":1,"道路":1,"步道":1,"包含":1,"超市":1,"过路费":1};
+function factRow(f){
+  var k=null,lab=L(f[0]);
+  for(var i=0;i<FACT_RULES.length&&!k;i++)if(FACT_RULES[i][0].test(f[0]))k=FACT_RULES[i][1];
+  if(!k)return '<div><dt>'+esc(lab)+'</dt><dd>'+tx(f[1])+'</dd></div>';
+  var ic='<svg class="fact-ic" viewBox="0 0 24 24" aria-hidden="true">'+FACT_SVG[k]+'</svg>';
+  if(FACT_BARE[f[0]])return '<div class="fi bare"><dt title="'+esc(lab)+'">'+ic+'<span class="sr">'+esc(lab)+'</span></dt><dd>'+tx(f[1])+'</dd></div>';
+  return '<div class="fi"><dt>'+ic+esc(lab)+'</dt><dd>'+tx(f[1])+'</dd></div>';
+}
 function itemLines(x){
   var out=[],sto=x.place&&T.places[x.place]&&T.places[x.place].story;
   if(x.why)out.push(plain(x.why));
@@ -1304,7 +1342,7 @@ function optCard(o,k){
   if(phs.length)h+=photoGrid(phs,k);
   if(o.why)h+='<p style="color:var(--text-dim);font-size:13px">'+tx(o.why)+'</p>';
   if(o.body)h+='<p class="body">'+tx(o.body)+'</p>';
-  if(o.facts&&o.facts.length)h+='<dl class="facts">'+o.facts.map(function(f){return '<div><dt>'+esc(L(f[0]))+'</dt><dd>'+tx(f[1])+'</dd></div>';}).join("")+'</dl>';
+  if(o.facts&&o.facts.length)h+='<dl class="facts">'+o.facts.map(factRow).join("")+'</dl>';
   h+='<div class="item-actions">'+(o.place&&N[o.place]?'<a class="btn-secondary icon-btn" target="_blank" rel="noopener" href="'+esc(gPlace(o.place))+'" title="'+esc(U("在 Google 地图打开"))+'" aria-label="'+esc(U("在 Google 地图打开"))+'">'+ICON.map+'</a>':'')+
      '<button type="button" class="btn-secondary icon-btn" data-opt-ask="'+esc(k)+'" title="'+esc(U("询问助手"))+'" aria-label="'+esc(U("询问助手"))+'">'+ICON.ask+'</button></div></div>';
   return optMove(o["in"])+h+optMove(o.out);
@@ -1661,7 +1699,7 @@ function detail(s){
 
   var fl=extractFlights(s);
   if(fl.flights.length)h+=flightCards(fl.flights);
-  if(fl.facts.length)h+='<dl class="facts">'+fl.facts.map(function(f){return '<div><dt>'+esc(L(f[0]))+'</dt><dd>'+tx(f[1])+'</dd></div>';}).join("")+'</dl>';
+  if(fl.facts.length)h+='<dl class="facts">'+fl.facts.map(factRow).join("")+'</dl>';
   var body=s.body||s.note;if(body)h+='<p class="body">'+tx(body)+'</p>';
   if(s.tips&&s.tips.length)h+='<ul class="tips">'+s.tips.map(function(t){return '<li>'+tx(t)+'</li>';}).join("")+'</ul>';
 
@@ -1669,14 +1707,14 @@ function detail(s){
   if(sto&&sto.length){
     var previewSto=sto.slice(0,2);
     h+='<section class="story"><div class="story-head-row"><h5>'+esc(U("背景与考据"))+'</h5>'+
-      '<button type="button" class="text-link go-guide" style="font-size:12px" data-guide-id="'+esc(s.place)+'">📖 '+esc(U("阅读深度专页 →"))+'</button></div>'+
+      '<button type="button" class="text-link go-guide" style="font-size:12px" data-guide-id="'+esc(s.place)+'">'+ICON.book+esc(U("阅读深度专页 →"))+'</button></div>'+
       '<dl>'+previewSto.map(function(x){
         return '<div><dt>'+esc(L(x[0]))+'</dt><dd>'+tx(x[1])+'</dd></div>';
       }).join("")+'</dl></section>';
   }
 
   var acts=[];
-  if(sto&&sto.length)acts.push('<button type="button" class="btn-primary go-guide" data-guide-id="'+esc(s.place)+'">📖 '+esc(U("深度专页"))+' →</button>');
+  if(sto&&sto.length)acts.push('<button type="button" class="btn-primary go-guide" data-guide-id="'+esc(s.place)+'">'+ICON.book+esc(U("深度专页"))+' →</button>');
   if(s.t==="stop")acts.push('<a class="btn-secondary icon-btn" target="_blank" rel="noopener" href="'+esc(gPlace(s.place))+'" title="'+esc(U("在 Google 地图打开"))+'" aria-label="'+esc(U("在 Google 地图打开"))+'">'+ICON.map+'</a>');
   if(s.t==="move"&&(s.mode==="drive"||s.mode==="walk"||s.mode==="bike"||s.mode==="train"||s.mode==="bus")){
     var ends=[s.path[0],s.path[s.path.length-1]].filter(function(x){return typeof x==="string";});
@@ -2620,7 +2658,7 @@ function renderPrep(){
     if(b.select&&b.select.length)h+='<ol class="select">'+b.select.map(function(x){return '<li><small>'+esc(L(x[0]))+'</small><b>'+tx(x[1])+'</b></li>';}).join("")+'</ol>';
     var bFl=[],bRest=[];(b.key||[]).forEach(function(f){var fl=parseFlightFact(f);if(fl)bFl.push(fl);else bRest.push(f);});
     if(bFl.length)h+=flightCards(bFl);
-    if(bRest.length)h+='<dl class="facts">'+bRest.map(function(f){return '<div><dt>'+esc(L(f[0]))+'</dt><dd>'+tx(f[1])+'</dd></div>';}).join("")+'</dl>';
+    if(bRest.length)h+='<dl class="facts">'+bRest.map(factRow).join("")+'</dl>';
     if(b.tip)h+='<p>'+tx(b.tip)+'</p>';
 
     var link=(b.links||[])[0],extraLinks=(b.links||[]).slice(1);

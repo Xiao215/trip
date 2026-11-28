@@ -2549,6 +2549,14 @@ li.open > .row .chev,
 
 .facts dt { font-family: var(--mono); font-size: 10px; text-transform: uppercase; color: var(--text-faint); }
 .facts dd { font-size: 13px; font-weight: 500; color: var(--text); }
+.facts .fi dt { display: flex; align-items: center; gap: 5px; }
+.fact-ic { width: 13px; height: 13px; flex: none; fill: none; stroke: var(--fjord); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.facts .fi.bare { display: flex; align-items: flex-start; gap: 8px; }
+.facts .fi.bare dt { padding-top: 2px; }
+.facts .fi.bare .fact-ic { width: 15px; height: 15px; }
+.text-link.go-guide { display: inline-flex; align-items: center; gap: 5px; }
+.text-link.go-guide svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 .detail .body { font-size: 14px; max-width: 66ch; }
 .tips { padding-left: 18px; display: grid; gap: 4px; font-size: 13px; color: var(--text-dim); }
