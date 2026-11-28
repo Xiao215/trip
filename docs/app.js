@@ -105,7 +105,7 @@ var UIEN={
   "01 / 沿途九城志":"01 / NINE CITIES","沿途九座城市画像":"Nine Cities Along the Route",
   "02 / 地标与自然专页":"02 / LANDMARK STORIES","重点地标 · 历史与人文故事":"Landmarks, History & Local Lore",
   "阅读城市专页 →":"Read city guide →","阅读深度专页 →":"Read full story →","深度专页":"Full story",
-  "{n} 篇专题":"{n} chapters","← 返回风物志":"← All guides","← 返回 {d} 行程":"← Back to {d}",
+  "{n} 篇专题":"{n} chapters","资料来源 · {n}":"Sources · {n}","约 {n} 分钟读完":"{n} min read","← 返回风物志":"← All guides","← 返回 {d} 行程":"← Back to {d}",
   "在本趟行程中":"IN YOUR ITINERARY","本城及周边深度专页":"Deep-Dive Stops in This Region",
   "上一篇":"Previous","下一篇":"Next","9 城 · {n} 处深度考据与人文故事":"9 cities · {n} deep-dive place stories",
   "主导航":"Main navigation","视图":"Views","价格换算":"Currency","货币":"Currency","语言":"Language",
@@ -2027,9 +2027,18 @@ function renderGuide(){
         summaryLines+'</div>';
     }
 
-    var chapsHtml='<div class="gd-chaps" style="--c:'+esc(col)+'">'+sto.map(function(ch,idx){
-      return '<article class="gd-chap"><div class="gd-chap-head"><span class="gd-chap-num">'+pad2(idx+1)+'</span><h3>'+esc(L(ch[0]))+'</h3></div><p>'+tx(ch[1])+'</p></article>';
+    /* the long article (places.<id>.guide) when there is one, else the short story the day view shows */
+    var chaps=guideChaps(pl);
+    var chapsHtml='<div class="gd-chaps" style="--c:'+esc(col)+'">'+chaps.map(function(ch,idx){
+      var paras=String(L(ch[1])).split(/\n\s*\n/).filter(function(x){return x.trim();});
+      return '<article class="gd-chap"><div class="gd-chap-head"><span class="gd-chap-num">'+pad2(idx+1)+'</span><h3>'+esc(L(ch[0]))+'</h3></div>'+
+        paras.map(function(x){return '<p>'+tx(x.trim())+'</p>';}).join("")+'</article>';
     }).join("")+'</div>';
+    var srcs=(pl.guide&&pl.guide.length&&pl.guideSrc)||[];
+    var srcHtml=srcs.length?'<details class="gd-src"><summary>'+esc(U("资料来源 · {n}",{n:srcs.length}))+'</summary><ol>'+srcs.map(function(x){
+      return '<li><a href="'+esc(x[1])+'" target="_blank" rel="noopener">'+esc(x[0])+'</a></li>';
+    }).join("")+'</ol></details>':"";
+    var mins=readMins(chaps);
 
     /* Related landmarks when viewing a city */
     var relHtml="";
@@ -2050,10 +2059,10 @@ function renderGuide(){
     box.innerHTML='<div class="gd-article">'+
       '<div class="gd-backbar"><button type="button" class="btn-secondary" data-gd-index="1">'+esc(U("← 返回风物志"))+'</button>'+backBtn+'</div>'+
       '<header class="gd-art-head">'+
-        '<div class="gd-art-kicker"><span class="dot" style="--c:'+esc(col)+'"></span><span>'+esc(pn(m.c,true))+'</span>'+(dateBadge?'<span>· '+esc(dateBadge)+'</span>':'')+'</div>'+
+        '<div class="gd-art-kicker"><span class="dot" style="--c:'+esc(col)+'"></span><span>'+esc(pn(m.c,true))+'</span>'+(dateBadge?'<span>· '+esc(dateBadge)+'</span>':'')+(mins>1?'<span>· '+esc(U("约 {n} 分钟读完",{n:mins}))+'</span>':'')+'</div>'+
         '<h1 class="gd-art-title">'+esc(titleMain)+(titleSub?' <span class="gd-art-local">'+esc(titleSub)+'</span>':'')+'</h1>'+
       '</header>'+
-      heroHtml+itinHtml+chapsHtml+
+      heroHtml+itinHtml+chapsHtml+srcHtml+
       '<div class="item-actions actions">'+
         '<a class="btn-secondary" target="_blank" rel="noopener" href="'+esc(gPlace(id))+'">'+ICON.map+esc(U("在 Google 地图打开"))+' ↗</a>'+
         '<button type="button" class="btn-secondary" data-gd-ask="'+esc(id)+'">'+ICON.ask+esc(U("询问助手"))+'</button>'+
@@ -2083,6 +2092,7 @@ function renderGuide(){
     var phs=photosOf(cm.id),ph=phs[0]||null;
     var sto=pl.story||[];
     var excerpt=sto.length?plain(L(sto[0][1])):"";
+    var nChap=guideChaps(pl).length;
     var nm=names(cm.id)||{zh:cm.id,lo:cm.id};
     var span=cm.from===cm.to?md(cm.from):md(cm.from)+"–"+md(cm.to);
     return '<button type="button" class="gd-city-card" style="--c:'+esc(col)+'" data-gd-open="'+esc(cm.id)+'">'+
@@ -2091,7 +2101,7 @@ function renderGuide(){
         '<div class="gd-city-meta"><span>'+esc(pn(cm.c,true))+'</span><span>'+esc(span)+'</span></div>'+
         '<div class="gd-city-title"><h3>'+esc(en()?nm.lo:nm.zh)+'</h3>'+(nm.lo!==nm.zh&&!en()?'<span>'+esc(nm.lo)+'</span>':'')+'</div>'+
         '<p class="gd-city-excerpt">'+esc(excerpt)+'</p>'+
-        '<div class="gd-city-foot"><span>'+esc(U("{n} 篇专题",{n:sto.length}))+'</span><span>'+esc(U("阅读城市专页 →"))+'</span></div>'+
+        '<div class="gd-city-foot"><span>'+esc(U("{n} 篇专题",{n:nChap}))+'</span><span>'+esc(U("阅读城市专页 →"))+'</span></div>'+
       '</div></button>';
   }).join("");
 
@@ -2109,6 +2119,13 @@ function renderGuide(){
       '<div class="tab-row" role="tablist">'+filterTabs+'</div>'+
       '<div class="gd-place-grid">'+shownPlaces.map(guidePlaceCard).join("")+'</div>'+
     '</section>';
+}
+
+function guideChaps(pl){return (pl.guide&&pl.guide.length?pl.guide:pl.story)||[];}
+/* reading time: about 400 Chinese characters or 220 English words a minute */
+function readMins(chaps){
+  var t=chaps.map(function(c){return L(c[0])+" "+L(c[1]);}).join(" ");
+  return Math.round(en()?t.split(/\s+/).length/220:t.replace(/\s/g,"").length/400);
 }
 
 function guidePlaceCard(x){
@@ -2142,7 +2159,7 @@ $("guideView").addEventListener("click",function(e){
   if(lb&&GUIDE_HERO_LB.length){openLb(GUIDE_HERO_LB,+lb.dataset.gdLb||0);return;}
   var ak=e.target.closest("[data-gd-ask]");
   if(ak&&window.tripChat){
-    var pid=ak.dataset.gdAsk,pl=T.places[pid]||{},st=(pl.story||[]).map(function(s){return s[0]+"："+s[1];}).join("\n");
+    var pid=ak.dataset.gdAsk,pl=T.places[pid]||{},st=guideChaps(pl).map(function(s){return s[0]+"："+s[1];}).join("\n").slice(0,2400);
     window.tripChat.quote(quoteEvent("GUIDE [place="+pid+"]",function(){
       return {meta:U("风物"),title:plain("[["+pid+"]]"),sub:plain((pl.story&&pl.story[0]&&pl.story[0][1])||"").slice(0,180),full:st};
     }));
@@ -3385,10 +3402,25 @@ function kb(got,total){return Math.round(got/1024)+(total?" / "+Math.round(total
 var ENREV=null,enBusy=false;
 function keepPlan(p){
   PLAN={rev:p.rev,last:p.last};if(p.en){EN=p.en;ENREV=p.rev;}
-  try{localStorage.setItem("nt-plan",JSON.stringify({rev:p.rev,last:p.last,trip:p.trip,en:EN,enRev:ENREV}));}catch(e){}
+  storeKept({rev:p.rev,last:p.last,trip:p.trip,en:EN,enRev:ENREV},p.trip);
 }
 function keepEn(){
-  try{var k=JSON.parse(localStorage.getItem("nt-plan"));if(k&&k.rev===PLAN.rev){k.en=EN;k.enRev=ENREV;localStorage.setItem("nt-plan",JSON.stringify(k));}}catch(e){}
+  try{var k=JSON.parse(localStorage.getItem("nt-plan"));if(k&&k.rev===PLAN.rev){k.en=EN;k.enRev=ENREV;delete k.lean;storeKept(k,T||k.trip);}}catch(e){}
+}
+/* The offline copy. With the long guide articles the plan can pass the browser's storage quota (about 5 MB in Safari):
+   then keep it without them (marked lean), so the itinerary still opens offline and the guide falls back to the short
+   stories; a lean copy is replaced by the full plan as soon as the backend answers. */
+function storeKept(o,full){
+  try{localStorage.setItem("nt-plan",JSON.stringify(o));return;}catch(e){}
+  try{
+    var drop={},trip={},places={};
+    Object.keys((full&&full.places)||{}).forEach(function(id){(full.places[id].guide||[]).forEach(function(g){drop[g[1]]=1;});});
+    Object.keys(o.trip.places||{}).forEach(function(id){var x=o.trip.places[id],y={};
+      Object.keys(x).forEach(function(k){if(k!=="guide"&&k!=="guideSrc")y[k]=x[k];});places[id]=y;});
+    Object.keys(o.trip).forEach(function(k){trip[k]=o.trip[k];});trip.places=places;
+    var en={};Object.keys(o.en||{}).forEach(function(k){if(!drop[k])en[k]=o.en[k];});
+    localStorage.setItem("nt-plan",JSON.stringify({rev:o.rev,last:o.last,trip:trip,en:en,enRev:o.enRev,lean:1}));
+  }catch(e){}
 }
 function ensureEn(later){
   if(!PLAN.rev||ENREV===PLAN.rev||enBusy||!backendAvailable())return;
@@ -3415,11 +3447,11 @@ function checkPlan(){
   fetch(planApi()+"/api/plan/rev",{cache:"no-store",headers:{"X-Access-Code":accessCode()}}).then(function(r){
     if(r.status===401){if(!LOCALDEV)lockOut();return null;}
     return r.ok?r.json():null;
-  }).then(function(j){if(j&&j.rev&&j.rev!==PLAN.rev)return fetchPlan().then(applyPlan);}).catch(function(){});
+  }).then(function(j){if(j&&j.rev&&(j.rev!==PLAN.rev||PLAN.lean))return fetchPlan().then(applyPlan);}).catch(function(){});
 }
 function applyPlan(p){
-  if(!p||p.rev===PLAN.rev)return;
-  var quiet=!PLAN.rev;keepPlan(p);
+  if(!p||(p.rev===PLAN.rev&&!PLAN.lean))return;
+  var quiet=!PLAN.rev||p.rev===PLAN.rev;keepPlan(p);
   index(p.trip);
   if(DATES.indexOf(state.date)<0)state.date=DATES[0];
   var D=day();if(state.sel!=null&&(!D||state.sel>=D.segs.length))state.sel=null;
@@ -3467,8 +3499,8 @@ function showLock(msg){
 }
 
 function start(p){
-  if(p.en&&Object.keys(p.en).length){EN=p.en;ENREV="enRev" in p?p.enRev:p.rev;}
-  if(p.rev)PLAN={rev:p.rev,last:p.last};
+  if(p.en&&Object.keys(p.en).length){EN=p.en;ENREV=p.lean?null:"enRev" in p?p.enRev:p.rev;}
+  if(p.rev)PLAN={rev:p.rev,last:p.last,lean:!!p.lean};
   boot(p.trip);watchPlan();ensureEn(true);
 }
 

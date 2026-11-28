@@ -49,6 +49,8 @@ def main():
     found += [v for v in trip["kinds"].values() if CJK.search(v)]
     # a place's story (history, fun facts) is ordinary text, unlike its names
     found += strings([p.get("story", []) for p in trip["places"].values()])
+    # the long deep-dive article ([heading, text] like story); its sources ([title, url]) need no English
+    found += strings([p.get("guide", []) for p in trip["places"].values()])
     found = list(dict.fromkeys(found))
     have = json.loads(EN.read_text()) if EN.exists() else {}
     todo = [s for s in found if s not in have]

@@ -3632,6 +3632,11 @@ html.chat-held body { position: fixed; left: 0; right: 0; width: 100%; }
 .gd-chap-num { font-family: var(--mono); font-size: 11px; color: var(--c, var(--fjord)); font-weight: 600; padding: 2px 6px; border-radius: 4px; background: var(--surface-2); }
 .gd-chap h3 { margin: 0; font-size: 16px; font-weight: 600; }
 .gd-chap p { margin: 0; font-size: 14.5px; line-height: 1.78; color: var(--text); }
+.gd-chap p + p { margin-top: 4px; }
+.gd-src { font-size: 12.5px; color: var(--text-soft); padding: 0 4px; }
+.gd-src summary { cursor: pointer; font-family: var(--mono); font-size: 11.5px; color: var(--text-faint); }
+.gd-src ol { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+.gd-src a { color: var(--text-soft); word-break: break-word; }
 
 .story-head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .story-head-row h5 { margin: 0 !important; }
