@@ -164,7 +164,7 @@ var UIEN={
   "约 {n} 天有雨":"~{n} rainy days","风速 {n} m/s":"Wind {n} m/s","降水 {n}%":"{n}% rain","极昼":"Midnight sun","极夜":"Polar night",
   "注意":"HEADS-UP","带上":"BRING","当日预订":"BOOKINGS","已订":"Booked","待订":"Open",
   "{n} 个节点":"{n} STOPS","现在":"NOW","直飞":"Nonstop","官网":"Official site","导航":"Directions","询问助手":"Ask assistant",
-  "背景与考据":"Background","可选":"Optional","回到起点":"loop to start","{n} 站":"{n} stops","步行 {t}":"{t} walk","整条步行导航":"Walk directions",
+  "背景与考据":"Background","可选":"Optional","回到起点":"loop to start","{n} 站":"{n} stops","步行 {t}":"{t} walk",
   "正在载入第 {d} 天照片 · {a} / {b}":"Loading Day {d} · {a} / {b} photos",
   "正在载入影像 · {a} / {b}":"Loading archive · {a} / {b} photos",
   "{p} 张照片 · 覆盖 {s} 处地点 · {a} – {b}":"{p} photographs across {s} places · {a} – {b}",
@@ -1562,10 +1562,8 @@ function grpRow(run,cur){
   var box=document.createElement("div");box.className="grp-box";
   var ul=document.createElement("ol");ul.className="grp-list";
   run.forEach(function(x){ul.appendChild(segLi(x,cur,true));});
-  var pts=[];run.forEach(function(x){(x.t==="stop"?[x.place]:x.path).forEach(function(p){if(typeof p==="string"&&pts[pts.length-1]!==p)pts.push(p);});});
   var acts=document.createElement("div");acts.className="grp-acts";
-  acts.innerHTML=(pts.length>1?'<a class="btn-secondary" target="_blank" rel="noopener" href="'+esc(gRoute(pts.slice(0,10),"walking"))+'">'+ICON.dir+esc(U("整条步行导航"))+' ↗</a>':'')+
-    '<button type="button" class="btn-secondary btn-ic grp-ask" title="'+esc(U("询问助手"))+'" aria-label="'+esc(U("询问助手"))+'">'+ICON.ask+'</button>';
+  acts.innerHTML='<button type="button" class="btn-secondary btn-ic grp-ask" title="'+esc(U("询问助手"))+'" aria-label="'+esc(U("询问助手"))+'">'+ICON.ask+'</button>';
   acts.querySelector(".grp-ask").addEventListener("click",function(){
     if(!window.tripChat)return;
     var dt=state.date;
