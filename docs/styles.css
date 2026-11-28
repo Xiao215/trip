@@ -2259,6 +2259,13 @@ button.kv-row:hover {
   transition: background-color 150ms ease, box-shadow 150ms ease;
 }
 
+/* Titles and their meta line stay selectable for copying; app.js ignores the click that ends a selection. */
+.row .n,
+.row .s {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
 .timeline > li:not(.open):not(.closing) > .row:hover {
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--hairline), 0 1px 3px rgba(15, 30, 44, 0.04);

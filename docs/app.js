@@ -1633,6 +1633,11 @@ function optRow(o,k){
   return li;
 }
 
+/* Selecting a row's title by dragging ends in a click: swallow it so the row doesn't open or close. */
+$("rows").addEventListener("click",function(e){
+  var row=e.detail&&e.target.closest(".row"),sel=row&&window.getSelection&&getSelection();
+  if(sel&&!sel.isCollapsed&&String(sel).trim()&&row.contains(sel.anchorNode))e.stopPropagation();
+},true);
 $("rows").addEventListener("click",function(e){
   var t=e.target.closest(".opt-toggle");
   if(t){
