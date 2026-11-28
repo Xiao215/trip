@@ -2418,12 +2418,13 @@ function renderGuide(){
       var targetDate=m.cityMeta?m.cityMeta.from:m.days[0];
       var summaryLines=m.stops.slice(0,3).map(function(st){
         var b=st.s.body||"";
-        return b?'<p style="margin:0;font-size:13.2px;color:var(--text-dim);line-height:1.6">'+tx(b)+'</p>':"";
+        return b?'<li>'+tx(b)+'</li>':"";
       }).filter(Boolean).join("");
-      itinHtml='<div class="gd-itin-box" style="--c:'+esc(col)+'">'+
-        '<div class="gd-itin-row"><span class="mono" style="font-size:11px;font-weight:600;color:'+esc(col)+'">'+esc(U("在本趟行程中"))+' · '+esc(dateBadge)+'</span>'+
-        (targetDate?'<button type="button" class="text-link" data-gd-goto="'+esc(id)+'" data-date="'+esc(targetDate)+'">'+esc(U("第 {n} 天 →",{n:pad2(dayNum(targetDate))}))+'</button>':'')+'</div>'+
-        summaryLines+'</div>';
+      itinHtml='<div class="gd-itin-box">'+
+        '<div class="gd-itin-row"><span class="gd-side-label">'+esc(U("在本趟行程中"))+'</span><span class="gd-itin-date">'+esc(dateBadge)+'</span></div>'+
+        (summaryLines?'<ul class="gd-itin-list">'+summaryLines+'</ul>':'')+
+        (targetDate?'<button type="button" class="gd-itin-go" data-gd-goto="'+esc(id)+'" data-date="'+esc(targetDate)+'">'+esc(U("第 {n} 天 →",{n:pad2(dayNum(targetDate))}))+'</button>':'')+
+      '</div>';
     }
 
     /* the long article when there is one (fetched now if it isn't here yet: its headings show while it loads),
@@ -2431,16 +2432,17 @@ function renderGuide(){
     loadGuide(id);
     var art=guideOf(id),wait=!art&&pl.guideToc&&GD_WAIT[id]==="wait";
     var chaps=wait?pl.guideToc.map(function(h){return [h,""];}):guideChaps(pl,id);
-    var chapsHtml='<div class="gd-chaps'+(wait?' gd-wait':'')+'" style="--c:'+esc(col)+'">'+
+    var chapsHtml='<div class="gd-chaps'+(wait?' gd-wait':'')+'">'+
       (!art&&pl.guideToc&&GD_WAIT[id]==="fail"?'<p class="gd-note">'+esc(U("全文需联网载入一次；这里先显示简介。"))+'</p>':'')+
       chaps.map(function(ch,idx){
       var paras=String(L(ch[1])).split(/\n\s*\n/).filter(function(x){return x.trim();});
-      return '<article class="gd-chap" id="gd-ch-'+(idx+1)+'"><div class="gd-chap-head"><span class="gd-chap-num">'+pad2(idx+1)+'</span><h3>'+esc(L(ch[0]))+'</h3></div>'+
-        (wait?'<p class="gd-skel"></p><p class="gd-skel"></p><p class="gd-skel short"></p>':paras.map(function(x){return '<p>'+tx(x.trim())+'</p>';}).join(""))+'</article>';
+      return '<section class="gd-chap" id="gd-ch-'+(idx+1)+'"><div class="gd-chap-head"><span class="gd-chap-num">'+pad2(idx+1)+'</span><h2>'+esc(L(ch[0]))+'</h2></div>'+
+        (wait?'<p class="gd-skel"></p><p class="gd-skel"></p><p class="gd-skel short"></p>':paras.map(function(x){return '<p>'+tx(x.trim())+'</p>';}).join(""))+'</section>';
     }).join("")+'</div>';
-    /* a long article opens with its contents, each heading a link to its chapter */
-    var tocHtml=art&&chaps.length>=5?'<nav class="gd-toc" aria-label="'+esc(U("目录"))+'"><span class="eyebrow">'+esc(U("目录"))+'</span><ol>'+chaps.map(function(ch,idx){
-      return '<li><a href="#" data-gd-ch="'+(idx+1)+'">'+esc(L(ch[0]))+'</a></li>';}).join("")+'</ol></nav>':"";
+    /* the contents sit in the side column (chips above the text on a phone), each heading a link to its chapter;
+       the one being read is highlighted as the page scrolls (gdSpy) */
+    var tocHtml=chaps.length>=3?'<nav class="gd-toc" aria-label="'+esc(U("目录"))+'"><span class="gd-side-label">'+esc(U("目录"))+'</span><ol>'+chaps.map(function(ch,idx){
+      return '<li><a href="#" data-gd-ch="'+(idx+1)+'"><span class="n">'+pad2(idx+1)+'</span><span class="t">'+esc(L(ch[0]))+'</span></a></li>';}).join("")+'</ol></nav>':"";
     var srcs=(art&&art.guideSrc)||[];
     var srcHtml=srcs.length?'<details class="gd-src"><summary>'+esc(U("资料来源 · {n}",{n:srcs.length}))+'</summary><ol>'+srcs.map(function(x){
       return '<li><a href="'+esc(x[1])+'" target="_blank" rel="noopener">'+esc(x[0])+'</a></li>';
@@ -2464,22 +2466,28 @@ function renderGuide(){
       ?'<button type="button" class="btn-secondary" data-gd-back-day="'+esc(state.gdFrom.date)+'" data-place="'+esc(state.gdFrom.place||id)+'">'+esc(U("← 返回 {d} 行程",{d:md(state.gdFrom.date)}))+'</button>'
       :"";
 
-    box.innerHTML='<div class="gd-article">'+
-      '<div class="gd-backbar"><button type="button" class="btn-secondary" data-gd-index="1">'+esc(U("← 返回风物志"))+'</button>'+backBtn+'</div>'+
-      '<header class="gd-art-head">'+
-        '<div class="gd-art-kicker"><span class="dot" style="--c:'+esc(col)+'"></span><span>'+esc(pn(m.c,true))+'</span>'+(dateBadge?'<span>· '+esc(dateBadge)+'</span>':'')+(mins>1?'<span>· '+esc(U("约 {n} 分钟读完",{n:mins}))+'</span>':'')+'</div>'+
-        '<h1 class="gd-art-title">'+esc(titleMain)+(titleSub?' <span class="gd-art-local">'+esc(titleSub)+'</span>':'')+'</h1>'+
-      '</header>'+
-      heroHtml+itinHtml+tocHtml+chapsHtml+srcHtml+
-      '<div class="item-actions actions">'+
+    var actsHtml='<div class="gd-side-acts">'+
         '<a class="btn-secondary btn-ic" target="_blank" rel="noopener" href="'+esc(gPlace(id))+'" title="'+esc(U("在 Google 地图打开"))+'" aria-label="'+esc(U("在 Google 地图打开"))+'">'+ICON.map+'</a>'+
         '<button type="button" class="btn-secondary btn-ic" data-gd-ask="'+esc(id)+'" title="'+esc(U("询问助手"))+'" aria-label="'+esc(U("询问助手"))+'">'+ICON.ask+'</button>'+
+      '</div>';
+
+    box.innerHTML='<div class="gd-article" style="--c:'+esc(col)+'">'+
+      '<div class="gd-backbar"><button type="button" class="btn-secondary" data-gd-index="1">'+esc(U("← 返回风物志"))+'</button>'+backBtn+'</div>'+
+      '<header class="gd-art-head">'+
+        '<div class="gd-art-kicker"><span class="gd-art-country">'+esc(pn(m.c,true))+'</span>'+(dateBadge?'<span>'+esc(dateBadge)+'</span>':'')+(mins>1?'<span>'+esc(U("约 {n} 分钟读完",{n:mins}))+'</span>':'')+'</div>'+
+        '<h1 class="gd-art-title">'+esc(titleMain)+(titleSub?' <span class="gd-art-local">'+esc(titleSub)+'</span>':'')+'</h1>'+
+      '</header>'+
+      heroHtml+
+      '<div class="gd-body">'+
+        '<aside class="gd-side">'+itinHtml+tocHtml+actsHtml+'</aside>'+
+        '<div class="gd-main">'+chapsHtml+srcHtml+'</div>'+
       '</div>'+
       relHtml+
       '<nav class="daynav">'+
         (prevIt?'<button type="button" class="dn prev" style="--c:'+esc((T.countries[prevIt.c]||{}).color||"#1f5678")+'" data-gd-open="'+esc(prevIt.id)+'"><small>← '+esc(U("上一篇"))+'</small><b>'+pn(prevIt.id)+'</b></button>':'<span></span>')+
         (nextIt?'<button type="button" class="dn next" style="--c:'+esc((T.countries[nextIt.c]||{}).color||"#1f5678")+'" data-gd-open="'+esc(nextIt.id)+'"><small>'+esc(U("下一篇"))+' →</small><b>'+pn(nextIt.id)+'</b></button>':'<span></span>')+
       '</nav></div>';
+    gdSpy();
     return;
   }
 
@@ -2578,6 +2586,30 @@ function readMins(chaps){
   var t=chaps.map(function(c){return L(c[0])+" "+L(c[1]);}).join(" ");
   return Math.round(en()?t.split(/\s+/).length/220:t.replace(/\s/g,"").length/400);
 }
+
+/* highlights the contents entry of the chapter being read: the last chapter whose top has passed the top fifth of the window */
+var gdSpyRaf=0;
+function gdSpy(){
+  if(gdSpyRaf)return;
+  gdSpyRaf=requestAnimationFrame(function(){
+    gdSpyRaf=0;
+    var box=$("guideView");if(!box||box.hidden||!state.guideId)return;
+    var links=box.querySelectorAll(".gd-toc a[data-gd-ch]");if(!links.length)return;
+    var line=window.innerHeight*0.22,cur=1;
+    box.querySelectorAll(".gd-chap").forEach(function(c,k){if(c.getBoundingClientRect().top<=line)cur=k+1;});
+    links.forEach(function(a){
+      var on=+a.dataset.gdCh===cur;
+      if(on===a.classList.contains("on"))return;
+      a.classList.toggle("on",on);
+      if(on){a.setAttribute("aria-current","true");
+        /* the phone's chip row scrolls sideways to keep the current chip in view, without moving the page */
+        var ol=a.closest("ol");if(ol&&ol.scrollWidth>ol.clientWidth+4)ol.scrollLeft=a.parentNode.offsetLeft-ol.clientWidth/2+a.parentNode.offsetWidth/2;
+      }else a.removeAttribute("aria-current");
+    });
+  });
+}
+window.addEventListener("scroll",gdSpy,{passive:true});
+window.addEventListener("resize",gdSpy,{passive:true});
 
 function guidePlaceCard(x){
   var pl=T.places[x.id]||{};
