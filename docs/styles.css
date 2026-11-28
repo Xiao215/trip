@@ -796,6 +796,30 @@ code {
   font-size: 10px;
 }
 
+/* Icons instead of words in the top bar, the view tabs and item actions (labels stay as tooltips) */
+.ui-ic, .nav-tab .ni {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.util-btn .ui-ic { width: 16px; height: 16px; stroke: currentColor; }
+.cur.open .util-btn .ui-ic { transform: none; }
+#curLabel:empty { display: none; }
+.util-btn.icon-only { width: 32px; padding: 0; justify-content: center; }
+.th-sun { display: none; }
+:root[data-theme="dark"] .th-sun { display: block; }
+:root[data-theme="dark"] .th-moon { display: none; }
+.ask-trigger { justify-content: center; min-width: 34px; }
+.ask-trigger .ui-ic { width: 16px; height: 16px; }
+.nav-tab { align-items: center; }
+.nav-tab .ni { width: 15px; height: 15px; opacity: 0.85; }
+.nav-tab[aria-selected="true"] .ni { opacity: 1; }
+.btn-secondary.icon-btn { width: 34px; padding: 0; }
+.btn-secondary.icon-btn svg { width: 16px; height: 16px; }
+
 /* ---------- Country-Colored Day Strip (#stripWrap) ---------- */
 .strip-wrap {
   display: grid;
@@ -3316,6 +3340,12 @@ html.vt-lang::view-transition-new(root) { animation-name: vt-lang-in; }
 .content.lang-fade { animation: lang-fade 0.24s ease-out; }
 @keyframes lang-fade { from { opacity: 0.35; } }
 
+@media (max-width: 560px) {
+  /* phones: tabs are icons, only the open one keeps its name */
+  .nav-tab:not([aria-selected="true"]) .lbl { display: none; }
+  .nav-tab .ni { width: 17px; height: 17px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto !important;
@@ -3379,6 +3409,7 @@ html.chat-held body { position: fixed; left: 0; right: 0; width: 100%; }
   .nav-tabs::-webkit-scrollbar { display: none; }
   .nav-tab { padding: 5px 6px; font-size: 12px; flex: 1; justify-content: center; }
   .nav-tab small { display: none; }
+  .ask-trigger { padding: 0 8px; }
 
   .tab-row {
     flex-wrap: wrap;

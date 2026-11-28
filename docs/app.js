@@ -82,8 +82,6 @@ var THEME=store("nt-theme")==="dark"?"dark":"light";
 function applyTheme(){
   document.documentElement.dataset.theme=THEME;
   var m=$("themeMeta");if(m)m.content=THEME==="dark"?"#0b1015":"#eef2f5";
-  var lbl=$("themeLabel");
-  if(lbl)lbl.textContent=THEME==="dark"?(en()?"Light":"浅色"):(en()?"Dark":"深色");
 }
 $("themeBtn").addEventListener("click",function(){
   THEME=THEME==="dark"?"light":"dark";
@@ -108,7 +106,7 @@ var UIEN={
   "{n} 篇专题":"{n} chapters","资料来源 · {n}":"Sources · {n}","约 {n} 分钟读完":"{n} min read","← 返回风物志":"← All guides","← 返回 {d} 行程":"← Back to {d}",
   "在本趟行程中":"IN YOUR ITINERARY","本城及周边深度专页":"Deep-Dive Stops in This Region",
   "上一篇":"Previous","下一篇":"Next","9 城 · {n} 处深度考据与人文故事":"9 cities · {n} deep-dive place stories",
-  "主导航":"Main navigation","视图":"Views","价格换算":"Currency","货币":"Currency","语言":"Language",
+  "主导航":"Main navigation","问行程助手":"Ask trip assistant","视图":"Views","价格换算":"Currency","货币":"Currency","语言":"Language",
   "切换深浅主题":"Switch theme","问助手":"Ask","问行程助手（⌘K）":"Ask trip assistant (⌘K)",
   "前一天":"Previous day","后一天":"Next day","选择日期":"Choose a day","前后日期导航":"Previous and next day",
   "离线模式：已缓存行程与照片可读；地图、助手与同步需联网":"Offline: cached itinerary and photos available; map, assistant, and sync require signal",
@@ -248,7 +246,7 @@ var ICON={
   chev:'<svg class="chev" viewBox="0 0 20 20"><path d="M5 8l5 5 5-5"/></svg>',
   map:'<svg viewBox="0 0 20 20"><path d="M10 17.5s5.5-5 5.5-9.2a5.5 5.5 0 1 0-11 0c0 4.2 5.5 9.2 5.5 9.2z"/><circle cx="10" cy="8.3" r="1.9"/></svg>',
   dir:'<svg viewBox="0 0 20 20"><path d="M4 15.5V9.5a2.5 2.5 0 0 1 2.5-2.5H15"/><path d="M12 4l3.5 3-3.5 3"/></svg>',
-  ask:'<svg viewBox="0 0 20 20"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5v6A1.5 1.5 0 0 1 14.5 13H9l-3.5 3v-3H5.5A1.5 1.5 0 0 1 4 11.5z"/></svg>',
+  ask:'<svg viewBox="0 0 24 24"><path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.13-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.13a.5.5 0 0 1 .96 0L14.06 8.5A2 2 0 0 0 15.5 9.94l6.13 1.58a.5.5 0 0 1 0 .96L15.5 14.06a2 2 0 0 0-1.44 1.44l-1.58 6.13a.5.5 0 0 1-.96 0z"/><path d="M20 3v4M22 5h-4M4 17v2M5 18H3"/></svg>',
   globe:'<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.2"/><path d="M2.8 10h14.4M10 2.8c2.1 2 3.2 4.5 3.2 7.2s-1.1 5.2-3.2 7.2c-2.1-2-3.2-4.5-3.2-7.2S7.9 4.8 10 2.8z"/></svg>',
   peak:'<svg viewBox="0 0 20 20"><path d="M2.5 15.5l5.2-9 3.2 5.2 2.2-3.5 4.4 7.3z"/></svg>',
   north:'<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.2"/><path d="M10 5l2.2 5-2.2 5-2.2-5z"/></svg>',
@@ -1244,7 +1242,7 @@ function grpRow(run,cur){
   var pts=[];run.forEach(function(x){(x.t==="stop"?[x.place]:x.path).forEach(function(p){if(typeof p==="string"&&pts[pts.length-1]!==p)pts.push(p);});});
   var acts=document.createElement("div");acts.className="grp-acts";
   acts.innerHTML=(pts.length>1?'<a class="btn-secondary" target="_blank" rel="noopener" href="'+esc(gRoute(pts.slice(0,10),"walking"))+'">'+ICON.dir+esc(U("整条步行导航"))+' ↗</a>':'')+
-    '<button type="button" class="btn-secondary grp-ask">'+ICON.ask+esc(U("询问助手"))+'</button>';
+    '<button type="button" class="btn-secondary icon-btn grp-ask" title="'+esc(U("询问助手"))+'" aria-label="'+esc(U("询问助手"))+'">'+ICON.ask+'</button>';
   acts.querySelector(".grp-ask").addEventListener("click",function(){
     if(!window.tripChat)return;
     var dt=state.date;
@@ -1307,8 +1305,8 @@ function optCard(o,k){
   if(o.why)h+='<p style="color:var(--text-dim);font-size:13px">'+tx(o.why)+'</p>';
   if(o.body)h+='<p class="body">'+tx(o.body)+'</p>';
   if(o.facts&&o.facts.length)h+='<dl class="facts">'+o.facts.map(function(f){return '<div><dt>'+esc(L(f[0]))+'</dt><dd>'+tx(f[1])+'</dd></div>';}).join("")+'</dl>';
-  h+='<div class="item-actions">'+(o.place&&N[o.place]?'<a class="btn-secondary" target="_blank" rel="noopener" href="'+esc(gPlace(o.place))+'">'+ICON.map+esc(U("在 Google 地图打开"))+' ↗</a>':'')+
-     '<button type="button" class="btn-secondary" data-opt-ask="'+esc(k)+'">'+ICON.ask+esc(U("询问助手"))+'</button></div></div>';
+  h+='<div class="item-actions">'+(o.place&&N[o.place]?'<a class="btn-secondary icon-btn" target="_blank" rel="noopener" href="'+esc(gPlace(o.place))+'" title="'+esc(U("在 Google 地图打开"))+'" aria-label="'+esc(U("在 Google 地图打开"))+'">'+ICON.map+'</a>':'')+
+     '<button type="button" class="btn-secondary icon-btn" data-opt-ask="'+esc(k)+'" title="'+esc(U("询问助手"))+'" aria-label="'+esc(U("询问助手"))+'">'+ICON.ask+'</button></div></div>';
   return optMove(o["in"])+h+optMove(o.out);
 }
 function optByKey(k){var p=k.split("#");return (optGroups(day())[p[0]]||[])[+p[1]];}
@@ -1679,12 +1677,12 @@ function detail(s){
 
   var acts=[];
   if(sto&&sto.length)acts.push('<button type="button" class="btn-primary go-guide" data-guide-id="'+esc(s.place)+'">📖 '+esc(U("深度专页"))+' →</button>');
-  if(s.t==="stop")acts.push('<a class="btn-secondary" target="_blank" rel="noopener" href="'+esc(gPlace(s.place))+'">'+ICON.map+esc(U("在 Google 地图打开"))+' ↗</a>');
+  if(s.t==="stop")acts.push('<a class="btn-secondary icon-btn" target="_blank" rel="noopener" href="'+esc(gPlace(s.place))+'" title="'+esc(U("在 Google 地图打开"))+'" aria-label="'+esc(U("在 Google 地图打开"))+'">'+ICON.map+'</a>');
   if(s.t==="move"&&(s.mode==="drive"||s.mode==="walk"||s.mode==="bike"||s.mode==="train"||s.mode==="bus")){
     var ends=[s.path[0],s.path[s.path.length-1]].filter(function(x){return typeof x==="string";});
-    if(ends.length===2)acts.push('<a class="btn-secondary" target="_blank" rel="noopener" href="'+esc(gRoute(s.path.filter(function(x){return typeof x==="string";}),s.mode==="drive"?"driving":s.mode==="walk"?"walking":s.mode==="bike"?"bicycling":"transit"))+'">'+ICON.dir+esc(U("导航"))+' ↗</a>');
+    if(ends.length===2)acts.push('<a class="btn-secondary icon-btn" target="_blank" rel="noopener" href="'+esc(gRoute(s.path.filter(function(x){return typeof x==="string";}),s.mode==="drive"?"driving":s.mode==="walk"?"walking":s.mode==="bike"?"bicycling":"transit"))+'" title="'+esc(U("导航"))+'" aria-label="'+esc(U("导航"))+'">'+ICON.dir+'</a>');
   }
-  acts.push('<button type="button" class="btn-secondary ask">'+ICON.ask+esc(U("询问助手"))+'</button>');
+  acts.push('<button type="button" class="btn-secondary icon-btn ask" title="'+esc(U("询问助手"))+'" aria-label="'+esc(U("询问助手"))+'">'+ICON.ask+'</button>');
   h+='<div class="item-actions actions">'+acts.join("")+'</div>';
   d.innerHTML=h;
 
@@ -2064,8 +2062,8 @@ function renderGuide(){
       '</header>'+
       heroHtml+itinHtml+chapsHtml+srcHtml+
       '<div class="item-actions actions">'+
-        '<a class="btn-secondary" target="_blank" rel="noopener" href="'+esc(gPlace(id))+'">'+ICON.map+esc(U("在 Google 地图打开"))+' ↗</a>'+
-        '<button type="button" class="btn-secondary" data-gd-ask="'+esc(id)+'">'+ICON.ask+esc(U("询问助手"))+'</button>'+
+        '<a class="btn-secondary icon-btn" target="_blank" rel="noopener" href="'+esc(gPlace(id))+'" title="'+esc(U("在 Google 地图打开"))+'" aria-label="'+esc(U("在 Google 地图打开"))+'">'+ICON.map+'</a>'+
+        '<button type="button" class="btn-secondary icon-btn" data-gd-ask="'+esc(id)+'" title="'+esc(U("询问助手"))+'" aria-label="'+esc(U("询问助手"))+'">'+ICON.ask+'</button>'+
       '</div>'+
       relHtml+
       '<nav class="daynav">'+
@@ -2632,7 +2630,7 @@ function renderPrep(){
       ?'<span class="tag-chip ok">'+esc(U("全员已订"))+'</span>'
       :'<button type="button" class="btn-secondary" data-done="'+esc(b.id)+'">'+esc(U(isDone?"取消已订":"标记已订"))+'</button>';
     extraLinks.forEach(function(l){acts+='<a class="btn-secondary" target="_blank" rel="noopener" href="'+esc(l[1])+'">'+esc(L(l[0]))+' ↗</a>';});
-    acts+='<button type="button" class="btn-secondary" data-ask="'+esc(b.id)+'">'+ICON.ask+esc(U("询问助手"))+'</button>';
+    acts+='<button type="button" class="btn-secondary icon-btn" data-ask="'+esc(b.id)+'" title="'+esc(U("询问助手"))+'" aria-label="'+esc(U("询问助手"))+'">'+ICON.ask+'</button>';
     acts+='</div>';
     h+=acts;
     if(b.steps&&b.steps.length)h+='<details class="allsteps"><summary>'+esc(U("展开步骤"))+' ('+b.steps.length+') ▾</summary><ol class="steps-ol">'+b.steps.map(function(s){return '<li>'+tx(s)+'</li>';}).join("")+'</ol></details>';
@@ -3090,7 +3088,8 @@ function rerender(lang){
 
 var CURS=[["local","KR","当地货币","Local currency"],["CAD","C$","加元","Canadian dollar"],["CNY","¥","人民币","Chinese yuan"],["USD","US$","美元","US dollar"]];
 function renderCur(){
-  $("curLabel").textContent=CUR==="local"?U("当地"):CUR;
+  $("curLabel").textContent=CUR==="local"?"":CUR;
+  $("curBtn").title=U("价格换算")+" · "+(CUR==="local"?U("当地货币"):CUR);
   var h=CURS.map(function(c){
     var on=c[0]===CUR,sub=c[0]==="local"?U("按原价显示，不换算"):(FX&&FX[c[0]]?"1 "+c[1]+" ≈ "+(FX.ISK/FX[c[0]]).toFixed(c[0]==="CNY"?1:0)+" ISK":"");
     return '<button type="button" class="cur-opt" role="option" data-cur="'+c[0]+'" aria-selected="'+on+'">'+
