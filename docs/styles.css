@@ -2642,6 +2642,45 @@ li.open > .row .chev,
   padding-top: 2px;
 }
 
+/* Meta bar under a stop's photos: time + short facts on the left, actions on the right, same width as the gallery. */
+.d-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  max-width: 680px;
+}
+.d-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+}
+.d-meta .kind-line {
+  font-size: 12px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+  margin-right: 2px;
+}
+.d-bar .item-actions { padding-top: 0; margin-left: auto; }
+.d-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--hairline);
+  background: var(--surface-2);
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text);
+}
+.d-chip .fact-ic { width: 12px; height: 12px; }
+.d-chip-k { color: var(--text-faint); }
+.d-chip-v { font-weight: 500; }
+
 /* Walking Groups & Optionals (Smooth grid-template-rows Folds) */
 .grp-row .num {
   background: var(--emerald);
