@@ -2231,7 +2231,7 @@ function photoGrid(phs,optK){
   var oa=optK!=null?' data-opt-k="'+esc(optK)+'"':"";
   var show=phs.slice(0,4),extra=phs.length-show.length;
   var tag=phs.length>1?'<span class="img-tag">'+phs.length+(en()?" PHOTOS":" 张")+'</span>':"";
-  return '<div class="d-photos-block" style="display:grid;gap:6px"><div class="d-photos n'+show.length+'">'+show.map(function(ph,k){
+  return '<div class="d-photos-block"><div class="d-photos n'+show.length+'">'+show.map(function(ph,k){
     var more=(extra>0&&k===show.length-1)?'<span class="d-photo-more">+'+extra+'</span>':"";
     return '<div class="d-photo-wrap"><figure class="img-frame d-photo"'+oa+' data-k="'+k+'">'+(k===0?tag:"")+img(ph,k?600:1200)+more+'</figure></div>';
   }).join("")+'</div></div>';
