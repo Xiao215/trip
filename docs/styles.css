@@ -2215,23 +2215,11 @@ button.kv-row:hover {
   color: var(--amber);
 }
 
-/* Connected Color-Coded Timeline (#rows) */
+/* Day timeline (#rows): each stop is its own card; moves are small connectors between cards. */
 .timeline {
   list-style: none;
   padding: 0;
-  position: relative;
   display: grid;
-  gap: 3px;
-}
-
-.timeline::before {
-  content: "";
-  position: absolute;
-  left: 80px;
-  top: 18px;
-  bottom: 18px;
-  border-left: 2px dotted var(--hairline-strong);
-  pointer-events: none;
 }
 
 .timeline > li[data-i],
@@ -2239,24 +2227,50 @@ button.kv-row:hover {
 .grp-list > li[data-i] {
   position: relative;
   scroll-margin-top: 114px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-lg);
-  transition: background-color 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+}
+
+.timeline > li[data-i]:not(.mv-li),
+.timeline > li.grp {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  box-shadow: var(--card-shadow);
+  transition: border-color 200ms ease, box-shadow 200ms ease;
+}
+
+.timeline > li[data-i]:not(.mv-li):hover,
+.timeline > li.grp:hover,
+.timeline > li.open {
+  border-color: var(--hairline-strong);
+}
+
+.timeline > li.now:not(.mv-li) {
+  border-color: color-mix(in srgb, var(--emerald) 50%, var(--hairline));
+}
+
+/* Two cards in a row with no connector between them still need air. */
+.timeline > li:not(.mv-li):not(.opts) + li:not(.mv-li) {
+  margin-top: 10px;
 }
 
 .row {
   display: grid;
-  grid-template-columns: 54px 30px minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 1px 12px;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 12px;
   width: 100%;
-  padding: 8px 10px 8px 6px;
-  border-radius: var(--radius);
+  padding: 12px 14px 12px 10px;
+  border-radius: 12px;
   text-align: left;
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
-  transition: background-color 150ms ease, box-shadow 150ms ease;
+  transition: background-color 150ms ease;
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--fjord);
+  outline-offset: -2px;
 }
 
 /* Titles and their meta line stay selectable for copying; app.js ignores the click that ends a selection. */
@@ -2266,157 +2280,206 @@ button.kv-row:hover {
   -webkit-user-select: text;
 }
 
-.timeline > li:not(.open):not(.closing) > .row:hover {
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--hairline), 0 1px 3px rgba(15, 30, 44, 0.04);
-}
-
-li.open > .row:hover,
-.grp.open > .grp-row:hover {
-  background: color-mix(in srgb, var(--fjord) 5%, transparent);
-}
-
-.grp-list > li:not(.open):not(.closing) > .row:hover {
-  background: var(--surface-2);
-}
-
 .row .t {
+  display: grid;
+  justify-items: end;
+  align-self: start;
+  gap: 1px;
+  padding-top: 1px;
   font-family: var(--mono);
-  font-size: 11.5px;
-  color: var(--text-faint);
-  padding-top: 5px;
-  text-align: right;
   font-variant-numeric: tabular-nums;
   user-select: none;
 }
+.row .t b { font-size: 14px; font-weight: 600; color: var(--text); }
+.row .t small { font-size: 11px; color: var(--text-faint); }
+
+.r-main { display: grid; gap: 7px; min-width: 0; }
+.r-top { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.r-side { display: flex; align-items: center; gap: 8px; }
 
 .row .num {
-  position: relative;
-  z-index: 1;
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  display: grid;
+  flex: none;
+  min-width: 24px;
+  height: 21px;
+  padding: 0 5px;
+  margin-top: 1px;
+  border-radius: 5px;
+  display: inline-grid;
   place-items: center;
-  font-family: var(--mono);
-  font-size: 11.5px;
-  font-weight: 600;
+  font: 600 11px/1 var(--mono);
   color: #ffffff;
   background: var(--k, var(--fjord));
-  box-shadow: 0 0 0 3px var(--bg);
   user-select: none;
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease;
-}
-
-.timeline > li:not(.open) > .row:not(.move):hover .num {
-  transform: scale(1.05);
 }
 
 .row .n {
-  font-size: 14.5px;
+  min-width: 0;
+  font-size: 15px;
   font-weight: 600;
+  line-height: 1.4;
   color: var(--text);
-  padding-top: 3px;
 }
 
-.row .s {
-  grid-column: 3;
-  font-family: var(--mono);
-  font-size: 10.5px;
-  font-weight: 500;
-  color: var(--k, var(--text-faint));
+.row .s { display: flex; flex-wrap: wrap; gap: 5px; }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-dim);
+  font-size: 11.5px;
+  white-space: nowrap;
 }
+.pill.num-p { font-family: var(--mono); font-size: 11px; font-variant-numeric: tabular-nums; }
+.pill.kd {
+  background: color-mix(in srgb, var(--k, var(--fjord)) 13%, var(--surface));
+  color: var(--k, var(--fjord));
+  font-weight: 500;
+}
+:root[data-theme="dark"] .pill.kd {
+  background: color-mix(in srgb, var(--k, var(--fjord)) 24%, var(--surface));
+  color: color-mix(in srgb, var(--k, var(--fjord)) 50%, #ffffff);
+}
+.pill.now { background: var(--emerald-soft); color: var(--emerald); font-weight: 600; }
 
 .row .chev {
-  grid-row: 1;
-  grid-column: 4;
   width: 15px;
   height: 15px;
-  margin-top: 6px;
   fill: none;
   stroke: var(--text-faint);
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), stroke 150ms ease;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), stroke 150ms ease, opacity 150ms ease;
 }
-
-.row:hover .chev {
-  stroke: var(--fjord);
-}
-
-li:not(.open) > .row:hover .chev {
-  transform: translateY(1.5px);
-}
-
-.row.move {
-  padding-block: 4px;
-}
-
-.row.move .num {
-  height: 22px;
-  background: var(--bg);
-  color: var(--text-faint);
-  box-shadow: none;
-}
-
-.row.move .num svg {
-  width: 15px;
-  height: 15px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
-}
-
-.row.move .n {
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--text-dim);
-  padding-top: 2px;
-}
-
-.mv-meta {
-  font-family: var(--mono);
-  font-size: 11px;
-  color: var(--text-faint);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Smooth Single Open Stop Card (zero margin/border jump, 60fps WAAPI height glide) */
-.timeline > li[data-i].open {
-  background: var(--surface);
-  border-color: var(--hairline-strong);
-  box-shadow: var(--card-shadow);
-}
-
-.grp-list > li[data-i].open {
-  background: var(--surface-2);
-  border-color: var(--hairline);
-  border-radius: var(--radius);
-  box-shadow: none;
-}
-
-li.open > .row .num,
-li.closing > .row .num {
-  box-shadow: none;
-}
-
+.row:hover .chev { stroke: var(--fjord); }
 li.open > .row .chev,
 .grp.open > .grp-row .chev {
   transform: rotate(180deg);
   stroke: var(--fjord);
 }
 
+/* Move connectors: a dashed line with the mode icon on it, then "火车 · 1h · 12 km". The from → to
+   route shows for flights and ferries, and on hover (or when opened) for short hops. */
+.timeline > li.mv-li,
+.grp-list > li.mv-li {
+  border-radius: 12px;
+}
+.timeline > li.mv-li::before,
+.grp-list > li.mv-li::before {
+  content: "";
+  position: absolute;
+  left: 41.25px;
+  top: 0;
+  bottom: 0;
+  border-left: 1.5px dashed var(--hairline-strong);
+  pointer-events: none;
+}
+.timeline > li.mv-li.open {
+  margin: 8px 0;
+  background: var(--surface);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: var(--card-shadow);
+}
+.grp-list > li.mv-li.open { background: var(--surface-2); }
+li.mv-li.open::before { display: none; }
+
+.row.move {
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 0 10px;
+  min-height: 40px;
+  padding: 5px 14px 5px 31px;
+}
+.mv-ic {
+  position: relative;
+  z-index: 1;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  border: 1px solid var(--hairline-strong);
+  color: var(--text-dim);
+  transition: border-color 150ms ease, color 150ms ease;
+}
+.grp-list .mv-ic { background: var(--surface); }
+.grp-list > li.mv-li.open .mv-ic { background: var(--surface-2); }
+.mv-ic svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.row.move:hover .mv-ic,
+li.open > .row.move .mv-ic { border-color: var(--fjord); color: var(--fjord); }
+
+.row.move .n {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+li.open > .row.move .n { white-space: normal; }
+.mv-meta { color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.mv-rt { display: none; }
+.mv-rt::before { content: " · "; }
+.mv-rt.far,
+li.open > .row.move .mv-rt { display: inline; }
+@media (hover: hover) {
+  .row.move:hover .mv-rt { display: inline; }
+}
+/* Place names in row titles and routes skip the dotted underline; it stays in the reading text. */
+.row .pl { text-decoration: none; }
+.row.move .chev { opacity: 0; }
+.row.move:hover .chev,
+li.open > .row.move .chev,
+.row.move:focus-visible .chev { opacity: 1; }
+
 .detail-fold {
   display: block;
 }
 
+/* Opened card: photos and reading on the left, an info panel (quick facts + labelled buttons) on
+   the right. Below ~620px of card width it stacks: photos, panel, map slot, text, background. */
 .detail {
-  padding: 4px 16px 16px 96px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  min-width: 0;
-  gap: 12px;
+  container: detail / inline-size;
+  padding: 14px;
+  border-top: 1px solid var(--hairline);
+}
+.grp-list .detail { border-top: 0; padding-top: 2px; }
+
+.dx { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.d-main { display: contents; }
+.dx .d-photos-block { order: 1; max-width: none; }
+.d-side { order: 2; }
+.dx .detail-map { order: 3; }
+.d-text { order: 4; display: grid; gap: 12px; min-width: 0; }
+.dx .story { order: 5; }
+
+@container detail (min-width: 620px) {
+  .dx {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(230px, 1fr);
+    gap: 16px 20px;
+    align-items: start;
+  }
+  .d-main { display: grid; gap: 14px; min-width: 0; grid-column: 1; grid-row: 1; }
+  .d-side { grid-column: 2; grid-row: 1; }
+  .dx .detail-map,
+  .dx .story { grid-column: 1 / -1; }
+  .dx.solo { grid-template-columns: minmax(0, 1fr); }
+  .dx.solo .d-side { grid-column: 1; max-width: 460px; }
 }
 
 /* Stop photo gallery: every tile fills its grid cell, so rows and columns
@@ -2629,11 +2692,33 @@ li.open > .row .chev,
 .tips { padding-left: 18px; display: grid; gap: 4px; font-size: 13px; color: var(--text-dim); }
 .tips li::marker { color: var(--amber); }
 
-.story { border-top: 1px solid var(--hairline); padding-top: 10px; max-width: 66ch; }
-.story h5 { font-family: var(--mono); font-size: 10.5px; text-transform: uppercase; color: var(--text-faint); margin-bottom: 6px; }
-.story dl { display: grid; gap: 6px; }
-.story dt { font-size: 11px; font-weight: 600; color: var(--amber); }
-.story dd { font-size: 13.5px; color: var(--text-dim); }
+.story { display: grid; gap: 8px; }
+.story h5 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.story h5 svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: var(--text-faint);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.story dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 10px;
+  margin: 0;
+}
+.story dl > div { padding: 10px 12px; border: 1px solid var(--hairline); border-radius: 10px; }
+.story dt { font-size: 13px; font-weight: 600; color: var(--text); }
+.story dd { margin: 3px 0 0; font-size: 13px; line-height: 1.6; color: var(--text-dim); }
 
 .item-actions {
   display: flex;
@@ -2642,75 +2727,106 @@ li.open > .row .chev,
   padding-top: 2px;
 }
 
-/* Meta bar under a stop's photos: time + short facts on the left, actions on the right, same width as the gallery. */
-.d-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  max-width: 680px;
-}
-.d-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
+/* Info panel beside (or under) a stop's photos. */
+.d-side {
+  display: grid;
+  gap: 12px;
+  align-content: start;
   min-width: 0;
+  padding: 12px 14px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
 }
-.d-meta .kind-line {
-  font-size: 12px;
-  color: var(--text-dim);
-  font-variant-numeric: tabular-nums;
-  margin-right: 2px;
+.d-when { font-size: 12px; color: var(--text-dim); }
+
+.d-kv { display: grid; margin: 0; }
+.d-kv:empty { display: none; }
+.d-kv > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 13px;
 }
-.d-bar .item-actions { padding-top: 0; margin-left: auto; }
-.d-chip {
-  display: inline-flex;
+.d-kv > div:first-child { padding-top: 0; }
+.d-kv > div:last-child { border-bottom: 0; padding-bottom: 0; }
+.d-kv dt {
+  flex: none;
+  display: flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 9px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--hairline);
-  background: var(--surface-2);
-  font-size: 12px;
-  line-height: 1.35;
+  padding-top: 1px;
+  font-size: 12.5px;
+  color: var(--text-faint);
+}
+.d-kv dd { margin: 0; min-width: 0; line-height: 1.5; color: var(--text); }
+.d-kv .fact-ic { width: 15px; height: 15px; stroke: var(--text-faint); }
+.d-kv .tag-chip { margin: -2px 0; }
+.d-kv.long { max-width: 66ch; }
+
+.d-acts { display: grid; gap: 8px; }
+.d-acts .btn-primary { width: 100%; }
+.d-acts-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.d-acts-row > * { flex: 1 1 0; min-width: max-content; padding: 0 10px; }
+
+.d-text .body {
+  font-size: 14.5px;
+  line-height: 1.7;
+  max-width: 66ch;
   color: var(--text);
 }
-.d-chip .fact-ic { width: 12px; height: 12px; }
-.d-chip-k { color: var(--text-faint); }
-.d-chip-v { font-weight: 500; }
 
-/* Walking Groups & Optionals (Smooth grid-template-rows Folds) */
+.d-tips {
+  display: grid;
+  gap: 6px;
+  max-width: 66ch;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: var(--amber-soft);
+}
+.d-tips h5 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--amber);
+}
+.d-tips .fact-ic { width: 14px; height: 14px; stroke: var(--amber); }
+.d-tips .tips { color: var(--text); font-size: 13.5px; }
+
+/* Walking groups: one card holding its stops as flat rows, with the ask button in its header. */
 .grp-row .num {
+  width: 24px;
+  padding: 0;
   background: var(--emerald);
-  color: #ffffff;
 }
 .grp-row .num svg {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   fill: none;
   stroke: #ffffff;
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.grp-row .grp-ask { width: 32px; height: 32px; }
 .grp-chips {
-  grid-column: 3;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
-  padding-top: 4px;
   font-size: 12px;
   color: var(--text-dim);
 }
 .grp-chip {
-  padding: 1px 7px;
+  padding: 1px 8px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--hairline);
-  background: var(--surface-2);
-  color: var(--text);
+  background: var(--surface);
+  color: var(--text-dim);
   font-size: 11.5px;
 }
 .grp-chip.back {
@@ -2722,54 +2838,27 @@ li.open > .row .chev,
   color: var(--text-faint);
   font-size: 11px;
 }
-
-.grp.open {
-  background: var(--surface);
-  border-color: var(--hairline-strong);
-  box-shadow: var(--card-shadow);
-}
+.grp.open .grp-chips { display: none; }
 .grp-fold,
 .opt-fold {
   display: block;
 }
 .grp-box {
-  padding: 6px 10px 14px 10px;
+  padding: 4px 0;
   border-top: 1px solid var(--hairline);
 }
 .grp-list {
   list-style: none;
   padding: 0;
-  position: relative;
   display: grid;
-  gap: 2px;
 }
-.grp-list::before {
-  content: "";
-  position: absolute;
-  left: 70px;
-  top: 14px;
-  bottom: 14px;
-  border-left: 2px dotted var(--hairline-strong);
-  pointer-events: none;
-}
-.grp-list .row .num {
-  box-shadow: 0 0 0 3px var(--surface);
-}
-.grp-list .row.move .num {
-  background: var(--surface);
-  box-shadow: none;
-}
-.grp-list .detail {
-  padding-left: 86px;
-}
-.grp-acts {
-  padding: 10px 0 0 86px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
+.grp-list > li:not(.mv-li) > .row { border-radius: 0; }
+.grp-list > li:not(.mv-li):not(.open) > .row:hover { background: var(--surface-2); }
+.grp-list > li.open:not(.mv-li) { background: var(--surface-2); }
+.grp-list > li.mv-li { border-radius: 0; }
+.grp-list .d-side { background: var(--surface); }
 
-.opts { padding: 4px 0 4px 96px; }
+.opts { padding: 8px 0 2px 12px; }
 .opt-toggle,
 summary {
   user-select: none;
@@ -3778,13 +3867,11 @@ html.chat-held body { position: fixed; left: 0; right: 0; width: 100%; }
   .leg-main { grid-column: 1 / -1; grid-row: 2; }
   .leg-imgs { grid-template-columns: repeat(2, 1fr); }
 
-  .timeline::before { left: 61px; }
-  .grp-list::before { left: 53px; }
-  .row { grid-template-columns: 42px 26px minmax(0, 1fr) auto; gap: 1px 8px; }
-  .row .num { width: 26px; height: 26px; font-size: 11px; }
-  .detail, .grp-list .detail { padding: 4px 12px 14px; }
-  .grp-acts { padding-left: 4px; }
-  .opts { padding-left: 0; }
+  .row { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 0 10px; padding: 11px 12px 11px 8px; }
+  .row.move { grid-template-columns: 22px minmax(0, 1fr) auto; padding-left: 20px; }
+  .timeline > li.mv-li::before, .grp-list > li.mv-li::before { left: 30.25px; }
+  .detail { padding: 12px; }
+  .opts { padding-left: 4px; }
 
   .contact-sheet { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 

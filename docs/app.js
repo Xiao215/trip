@@ -164,7 +164,7 @@ var UIEN={
   "约 {n} 天有雨":"~{n} rainy days","风速 {n} m/s":"Wind {n} m/s","降水 {n}%":"{n}% rain","极昼":"Midnight sun","极夜":"Polar night",
   "注意":"HEADS-UP","带上":"BRING","当日预订":"BOOKINGS","已订":"Booked","待订":"Open",
   "{n} 个节点":"{n} STOPS","现在":"NOW","直飞":"Nonstop","官网":"Official site","导航":"Directions","询问助手":"Ask assistant",
-  "背景与考据":"Background","可选":"Optional","回到起点":"loop to start","{n} 站":"{n} stops","步行 {t}":"{t} walk",
+  "背景与考据":"Background","小贴士":"Tips","营业时间":"Hours","问助手":"Ask","可选":"Optional","回到起点":"loop to start","{n} 站":"{n} stops","步行 {t}":"{t} walk",
   "正在载入第 {d} 天照片 · {a} / {b}":"Loading Day {d} · {a} / {b} photos",
   "正在载入影像 · {a} / {b}":"Loading archive · {a} / {b} photos",
   "{p} 张照片 · 覆盖 {s} 处地点 · {a} – {b}":"{p} photographs across {s} places · {a} – {b}",
@@ -1390,26 +1390,31 @@ function renderRows(){
 function segLi(s,cur,inGrp){
   var li=document.createElement("li");li.dataset.i=s.i;
   if(cur&&cur.i===s.i)li.classList.add("now");
-  if(s.t!=="move")li.style.setProperty("--k",KCOL[s.kind]||"#1f5678");
+  if(s.t==="move")li.classList.add("mv-li");
+  else li.style.setProperty("--k",KCOL[s.kind]||"#1f5678");
   var b=document.createElement("div");b.className="row"+(s.t==="move"?" move":"");
   b.setAttribute("role","button");b.tabIndex=0;b.setAttribute("aria-expanded","false");
 
   if(s.t==="move"){
+    /* A move is a small connector between stop cards: mode, time and distance, then the from → to
+       route (always shown for flights and ferries, on hover only for short hops). */
     var dm=dur(s),wkm=inGrp&&s.mode==="walk"?walkKm(s):0,alCodes=s.mode==="flight"?detectAirlines(s.note||""):[];
     var alTag=alCodes.length?'<span class="mv-al">'+alCodes.map(function(c){return airlineBadge(c,"","mv-logo");}).join("")+esc(alCodes.map(function(c){return AIRLINES[c].name;}).join("/"))+"</span> · ":"";
-    var distPart=s.km?s.km+"\u00a0km":(wkm?wkm+"\u00a0km":"");
-    b.innerHTML='<span class="t">'+(s.mode==="flight"&&s.start?esc(s.start):"")+'</span>'+
-      '<span class="num" title="'+esc(mode(s.mode))+'">'+(ICON[s.mode]||ICON.drive)+'</span>'+
-      '<span class="n">'+alTag+moveLabel(s)+(dm||distPart?' <span class="mv-meta">· '+esc([dm?hmS(dm):"",distPart].filter(Boolean).join(" · "))+'</span>':'')+'</span>'+
+    var distPart=s.km?s.km+" km":(wkm?wkm+" km":"");
+    var far=s.mode==="flight"||s.mode==="ferry";
+    var mvBits=[mode(s.mode),s.mode==="flight"&&s.start?s.start:"",dm?hmS(dm):"",distPart].filter(Boolean).join(" · ");
+    b.innerHTML='<span class="mv-ic" title="'+esc(mode(s.mode))+'">'+(ICON[s.mode]||ICON.drive)+'</span>'+
+      '<span class="n"><span class="mv-meta">'+esc(mvBits)+'</span><span class="mv-rt'+(far?" far":"")+'">'+alTag+moveLabel(s)+'</span></span>'+
       ICON.chev;
   }else{
-    var bits=[s.start&&s.end&&s.start!==s.end?hmS(dur(s)):s.mins?hmS(s.mins):"",kindLabel(s.kind)].filter(Boolean).join(" · ");
-    var nowBadge=cur&&cur.i===s.i?' <span class="fl-badge" style="margin-left:6px;vertical-align:1px">'+esc(U("现在"))+'</span>':"";
-    b.innerHTML='<span class="t">'+(s.start?esc(s.start):"")+'</span>'+
-      '<span class="num">'+pad2(s.num)+'</span>'+
-      '<span class="n">'+tx(s.name||"[["+s.place+"]]")+nowBadge+'</span>'+
-      ICON.chev+
-      (bits?'<span class="s">'+esc(bits)+'</span>':'');
+    var len=s.start&&s.end&&s.start!==s.end?hmS(dur(s)):s.mins?hmS(s.mins):"",kl=kindLabel(s.kind);
+    var pills=(cur&&cur.i===s.i?'<span class="pill now">'+esc(U("现在"))+'</span>':'')+
+      (len?'<span class="pill num-p">'+esc(len)+'</span>':'')+(kl?'<span class="pill kd">'+esc(kl)+'</span>':'');
+    b.innerHTML='<span class="t">'+(s.start?'<b>'+esc(s.start)+'</b>':'')+(s.end&&s.end!==s.start?'<small>'+esc(s.end)+'</small>':'')+'</span>'+
+      '<span class="r-main"><span class="r-top"><span class="num">'+pad2(s.num)+'</span>'+
+      '<span class="n">'+tx(s.name||"[["+s.place+"]]")+'</span></span>'+
+      (pills?'<span class="s">'+pills+'</span>':'')+'</span>'+
+      ICON.chev;
   }
   b.addEventListener("click",function(){
     if(state.sel===s.i){state.sel=null;paintOpen();markSel();fitView();}else select(s.i,true);
@@ -1459,12 +1464,8 @@ function factIcon(f){
   for(var i=0;i<FACT_RULES.length;i++)if(FACT_RULES[i][0].test(f[0]))return '<svg class="fact-ic" viewBox="0 0 24 24" aria-hidden="true">'+FACT_SVG[FACT_RULES[i][1]]+'</svg>';
   return "";
 }
-/* A short fact (price, ticket, hours…) fits on the meta bar as one chip; longer ones keep their own row below. */
+/* A short fact (price, ticket, hours…) fits in the info panel; longer ones go in the reading column. */
 function isShortFact(f){return (plain(f[0])+plain(f[1])).length<=30;}
-function factChip(f){
-  var lab=L(f[0]),ic=factIcon(f),bare=ic&&FACT_BARE[f[0]];
-  return '<span class="d-chip" title="'+esc(plain(f[0]))+'">'+ic+(bare?'<span class="sr">'+esc(lab)+'</span>':'<span class="d-chip-k">'+esc(lab)+'</span>')+'<span class="d-chip-v">'+tx(f[1])+'</span></span>';
-}
 function factRow(f){
   var k=null,lab=L(f[0]);
   for(var i=0;i<FACT_RULES.length&&!k;i++)if(FACT_RULES[i][0].test(f[0]))k=FACT_RULES[i][1];
@@ -1548,23 +1549,25 @@ function grpRow(run,cur){
   var st=run.filter(function(x){return x.t==="stop";}),walks=run.filter(function(x){return x.t==="move"&&x.mode==="walk";}),wm=0,wkm=0;
   walks.forEach(function(w){wm+=dur(w);wkm+=walkKm(w);});
   var t0=first.start||"",t1=last.end||last.start||"",span=t0&&t1?(mins(t1)-mins(t0)+1440)%1440:0;
-  var bits=[span?hmS(span):"",U("{n} 站",{n:st.length}),wm?U("步行 {t}",{t:hmS(wm)}):"",wkm?Math.round(wkm*10)/10+" km":""].filter(Boolean).join(" · ");
+  var bits=[span?hmS(span):"",U("{n} 站",{n:st.length}),wm?U("步行 {t}",{t:hmS(wm)}):"",wkm?Math.round(wkm*10)/10+" km":""].filter(Boolean);
+  var pills=bits.map(function(x,k){return '<span class="pill'+(k?"":" kd")+(k===1?"":" num-p")+'">'+esc(x)+'</span>';}).join("");
   var ends=[];run.forEach(function(x){var p=x.t==="stop"?x.place:null;if(p&&ends[ends.length-1]!==p)ends.push(p);});
   var loop=false;if(last.t==="move"){var e=last.path[last.path.length-1],b0=first.t==="move"?first.path[0]:first.place;if(e===b0)loop=true;else if(typeof e==="string"&&ends[ends.length-1]!==e)ends.push(e);}
   var chips=ends.map(function(p){return '<span class="grp-chip">'+tx("[["+p+"]]")+'</span>';}).concat(loop?['<span class="grp-chip back">'+esc(U("回到起点"))+'</span>']:[]).join('<span class="grp-ar">→</span>');
 
   var b=document.createElement("div");b.className="row grp-row";b.setAttribute("role","button");b.tabIndex=0;b.setAttribute("aria-expanded",open);
-  b.innerHTML='<span class="t">'+esc(t0)+'</span><span class="num">'+ICON.walk+'</span><span class="n">'+tx(first.group)+'</span>'+ICON.chev+
-    '<span class="s">'+esc(bits)+'</span><span class="grp-chips">'+chips+'</span>';
+  b.innerHTML='<span class="t">'+(t0?'<b>'+esc(t0)+'</b>':'')+(t1&&t1!==t0?'<small>'+esc(t1)+'</small>':'')+'</span>'+
+    '<span class="r-main"><span class="r-top"><span class="num">'+ICON.walk+'</span><span class="n">'+tx(first.group)+'</span></span>'+
+    '<span class="s">'+pills+'</span><span class="grp-chips">'+chips+'</span></span>'+
+    '<span class="r-side"><button type="button" class="btn-secondary btn-ic grp-ask" title="'+esc(U("询问助手"))+'" aria-label="'+esc(U("询问助手"))+'">'+ICON.ask+'</button>'+ICON.chev+'</span>';
   li.appendChild(b);
 
   var fold=document.createElement("div");fold.className="grp-fold";fold.hidden=!open;fold.inert=!open;
   var box=document.createElement("div");box.className="grp-box";
   var ul=document.createElement("ol");ul.className="grp-list";
   run.forEach(function(x){ul.appendChild(segLi(x,cur,true));});
-  var acts=document.createElement("div");acts.className="grp-acts";
-  acts.innerHTML='<button type="button" class="btn-secondary btn-ic grp-ask" title="'+esc(U("询问助手"))+'" aria-label="'+esc(U("询问助手"))+'">'+ICON.ask+'</button>';
-  acts.querySelector(".grp-ask").addEventListener("click",function(){
+  b.querySelector(".grp-ask").addEventListener("click",function(e){
+    e.stopPropagation();
     if(!window.tripChat)return;
     var dt=state.date;
     window.tripChat.quote(quoteEvent(dt+" · WALK [group="+first.group+"]",function(){
@@ -1572,7 +1575,7 @@ function grpRow(run,cur){
       return {meta:md(dt)+" · "+U("{n} 站",{n:st.length}),title:plain(first.group),sub:rt,full:rt};
     }));
   });
-  box.appendChild(ul);box.appendChild(acts);fold.appendChild(box);li.appendChild(fold);
+  box.appendChild(ul);fold.appendChild(box);li.appendChild(fold);
 
   b.addEventListener("click",function(){
     var on=!li.classList.contains("open");
@@ -1583,7 +1586,7 @@ function grpRow(run,cur){
     var gp=on&&!embed?focusPts(mapFocus()):[];
     if(on){if(gp.length>1&&(map||lMap)){hideHikeMap();caption();fitPts(gp,16);}else frameGroup(pts);}else if(state.sel==null)fitView();
   });
-  b.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();b.click();}});
+  b.addEventListener("keydown",function(e){if(e.target===b&&(e.key==="Enter"||e.key===" ")){e.preventDefault();b.click();}});
   return li;
 }
 function closeGroups(keep){
@@ -2043,35 +2046,40 @@ function detail(s){
   var phs=s.t==="stop"?photosOf(s.place):[],h="";
 
   var sto=s.t==="stop"&&T.places[s.place]&&T.places[s.place].story;
+  /* Info-panel layout: photos and reading on the left, a panel with the quick facts and labelled
+     buttons on the right. Below ~620px of card width it stacks: photos, panel, map slot, text, story. */
+  var pri=sto&&sto.length?'<button type="button" class="btn-primary go-guide" data-guide-id="'+esc(s.place)+'">'+ICON.book+'<span>'+esc(U("阅读深度专页"))+'</span></button>':"";
   var acts=[];
-  if(sto&&sto.length)acts.push('<button type="button" class="btn-primary btn-ic go-guide" data-guide-id="'+esc(s.place)+'" title="'+esc(U("阅读深度专页"))+'" aria-label="'+esc(U("阅读深度专页"))+'">'+ICON.book+'</button>');
-  if(s.t==="stop")acts.push('<a class="btn-secondary btn-ic" target="_blank" rel="noopener" href="'+esc(gPlace(s.place))+'" title="'+esc(U("在 Google 地图打开"))+'" aria-label="'+esc(U("在 Google 地图打开"))+'">'+ICON.map+'</a>');
+  if(s.t==="stop")acts.push('<a class="btn-secondary" target="_blank" rel="noopener" href="'+esc(gPlace(s.place))+'" title="'+esc(U("在 Google 地图打开"))+'">'+ICON.map+'<span>'+esc(U("地图"))+'</span></a>');
   if(s.t==="move"&&(s.mode==="drive"||s.mode==="walk"||s.mode==="bike"||s.mode==="train"||s.mode==="bus")){
     var ends=[s.path[0],s.path[s.path.length-1]].filter(function(x){return typeof x==="string";});
-    if(ends.length===2)acts.push('<a class="btn-secondary btn-ic" target="_blank" rel="noopener" href="'+esc(gRoute(s.path.filter(function(x){return typeof x==="string";}),s.mode==="drive"?"driving":s.mode==="walk"?"walking":s.mode==="bike"?"bicycling":"transit"))+'" title="'+esc(U("导航"))+'" aria-label="'+esc(U("导航"))+'">'+ICON.dir+'</a>');
+    if(ends.length===2)acts.push('<a class="btn-secondary" target="_blank" rel="noopener" href="'+esc(gRoute(s.path.filter(function(x){return typeof x==="string";}),s.mode==="drive"?"driving":s.mode==="walk"?"walking":s.mode==="bike"?"bicycling":"transit"))+'">'+ICON.dir+'<span>'+esc(U("导航"))+'</span></a>');
   }
-  acts.push('<button type="button" class="btn-secondary btn-ic ask" title="'+esc(U("询问助手"))+'" aria-label="'+esc(U("询问助手"))+'">'+ICON.ask+'</button>');
-  if(phs.length)h+=photoGrid(phs);
-  /* Meta bar under the photos: time, short facts and the actions on one line. The row header above already
-     shows the stop's duration and kind (and a move's distance), so they are not repeated here. */
-  var metaBits=[s.t==="move"?mode(s.mode):"",when].filter(Boolean);
+  acts.push('<button type="button" class="btn-secondary ask" title="'+esc(U("询问助手"))+'">'+ICON.ask+'<span>'+esc(U("问助手"))+'</span></button>');
+
+  /* The row header already shows a stop's times, length and kind; a move's header shows its length,
+     so only a move's clock times are added here. */
   var fl=extractFlights(s),shortFacts=fl.facts.filter(isShortFact),longFacts=fl.facts.filter(function(f){return !isShortFact(f);});
-  h+='<div class="d-bar"><div class="d-meta">'+(metaBits.length?'<span class="mono kind-line">'+esc(metaBits.join(" · "))+'</span>':'')+
-    shortFacts.map(factChip).join("")+'</div><div class="item-actions actions">'+acts.join("")+'</div></div>';
-  h+='<div class="detail-map"></div>';
+  var side='<aside class="d-side">'+(s.t==="move"&&when?'<div class="d-when mono">'+esc(mode(s.mode)+" · "+when)+'</div>':'')+
+    '<dl class="d-kv">'+shortFacts.map(factRow).join("")+'</dl>'+
+    '<div class="d-acts">'+pri+'<div class="d-acts-row actions">'+acts.join("")+'</div></div></aside>';
 
-  if(fl.flights.length)h+=flightCards(fl.flights);
-  if(longFacts.length)h+='<dl class="facts">'+longFacts.map(factRow).join("")+'</dl>';
-  var body=s.body||s.note;if(body)h+='<p class="body">'+tx(body)+'</p>';
-  if(s.tips&&s.tips.length)h+='<ul class="tips">'+s.tips.map(function(t){return '<li>'+tx(t)+'</li>';}).join("")+'</ul>';
+  var txt="";
+  if(fl.flights.length)txt+=flightCards(fl.flights);
+  if(longFacts.length)txt+='<dl class="d-kv long">'+longFacts.map(factRow).join("")+'</dl>';
+  var body=s.body||s.note;if(body)txt+='<p class="body">'+tx(body)+'</p>';
+  if(s.tips&&s.tips.length)txt+='<div class="d-tips"><h5><svg class="fact-ic" viewBox="0 0 24 24" aria-hidden="true">'+FACT_SVG.bulb+'</svg>'+esc(U("小贴士"))+'</h5><ul class="tips">'+s.tips.map(function(t){return '<li>'+tx(t)+'</li>';}).join("")+'</ul></div>';
 
+  var story="";
   if(sto&&sto.length){
-    var previewSto=sto.slice(0,2);
-    h+='<section class="story"><div class="story-head-row"><h5>'+esc(U("背景与考据"))+'</h5></div>'+
-      '<dl>'+previewSto.map(function(x){
+    story='<section class="story"><h5>'+ICON.book+esc(U("背景与考据"))+'</h5>'+
+      '<dl>'+sto.slice(0,2).map(function(x){
         return '<div><dt>'+esc(L(x[0]))+'</dt><dd>'+tx(x[1])+'</dd></div>';
       }).join("")+'</dl></section>';
   }
+
+  h='<div class="dx'+(!phs.length&&!txt?" solo":"")+'"><div class="d-main">'+(phs.length?photoGrid(phs):"")+
+    (txt?'<div class="d-text">'+txt+'</div>':'')+'</div>'+side+'<div class="detail-map"></div>'+story+'</div>';
 
   d.innerHTML=h;
 
@@ -2095,7 +2103,7 @@ function detail(s){
       var old=d.querySelector(".d-photos-block")||d.querySelector(".d-photos");
       var wrap=document.createElement("div");wrap.innerHTML=photoGrid(cur);
       var fresh=wrap.firstChild;
-      if(old)old.replaceWith(fresh);else d.insertBefore(fresh,d.firstChild);
+      if(old)old.replaceWith(fresh);else{var dmn=d.querySelector(".d-main");dmn.insertBefore(fresh,dmn.firstChild);d.querySelector(".dx").classList.remove("solo");}
       bindPhotos();
       if(day())renderHero();
     });
@@ -2105,12 +2113,12 @@ function detail(s){
     loadPlaceInfo(s.place,function(info){
       if(!info||!d.isConnected)return;
       var badge=renderPlaceHours(info,s,stopDate);
-      if(badge){var dm=d.querySelector(".d-meta");if(dm&&!d.querySelector(".g-hours"))dm.insertAdjacentHTML("beforeend",badge.replace(/^<div|<\/div>$/g,function(t){return t==="<div"?"<span":"</span>";}));}
+      if(badge){var kv=d.querySelector(".d-side .d-kv");if(kv&&!d.querySelector(".g-hours"))kv.insertAdjacentHTML("afterbegin",'<div class="fi bare g-hours-row"><dt title="'+esc(U("营业时间"))+'"><svg class="fact-ic" viewBox="0 0 24 24" aria-hidden="true">'+FACT_SVG.clock+'</svg><span class="sr">'+esc(U("营业时间"))+'</span></dt><dd>'+badge.replace(/^<div|<\/div>$/g,function(t){return t==="<div"?"<span":"</span>";})+'</dd></div>');}
       if(info.website){
         var actsEl=d.querySelector(".actions");
         if(actsEl&&!actsEl.querySelector(".g-web")){
           var a=document.createElement("a");a.className="btn-secondary g-web";a.target="_blank";a.rel="noopener";a.href=info.website;
-          a.textContent=U("官网")+" ↗";
+          a.innerHTML=ICON.globe+"<span>"+esc(U("官网"))+"</span>";
           actsEl.insertBefore(a,actsEl.lastChild);
         }
       }
