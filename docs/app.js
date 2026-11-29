@@ -165,6 +165,13 @@ var UIEN={
   "注意":"HEADS-UP","带上":"BRING","当日预订":"BOOKINGS","已订":"Booked","待订":"Open",
   "{n} 个节点":"{n} STOPS","现在":"NOW","直飞":"Nonstop","官网":"Official site","导航":"Directions","询问助手":"Ask assistant",
   "背景与考据":"Background","小贴士":"Tips","营业时间":"Hours","问助手":"Ask","可选":"Optional","回到起点":"loop to start","{n} 站":"{n} stops","步行 {t}":"{t} walk",
+  "第 {i} 天 / {n}":"Day {i} / {n}",
+  "{d} 天 {n} 晚":"{d} days, {n} nights","天后出发":"days to go","天后出发 ":"day to go","旅途中 · 第几天":"on the road",
+  "{d}起开放（{n} 天后）":"opens {d} (in {n} days)","下一件事":"Next up","另有 {n} 项预订还没完成。":"{n} more bookings still open.",
+  "全部 {n} 项预订已完成":"All {n} bookings done","打开准备清单":"Open prep list","{n} 张":"{n} photos","沿途风物影像志":"Photo archive","住":"Stay in","连住第 {i} 晚":"night {i} here","连住 {n} 晚":"{n} nights here",
+  "{d} 开放":"Opens {d}","何时订":"When to book","全程":"Whole trip","还有 {n} 天":"in {n} days","明天":"tomorrow","今天":"today",
+  "现在就办":"Do now","越早订越便宜，或者名额少":"Cheaper, or fewer spots, the later you wait","开放后马上订":"Book the moment it opens","一开放就抢":"Sells out fast",
+  "出发前 {a} 个月":"{a} months out","出发前 {a}–{b} 个月":"{a}–{b} months out","临近再订":"Closer to the trip","出发前 1 个月内":"Within a month of leaving",
   "正在载入第 {d} 天照片 · {a} / {b}":"Loading Day {d} · {a} / {b} photos",
   "正在载入影像 · {a} / {b}":"Loading archive · {a} / {b} photos",
   "{p} 张照片 · 覆盖 {s} 处地点 · {a} – {b}":"{p} photographs across {s} places · {a} – {b}",
@@ -317,6 +324,7 @@ var ICON={
   bus:'<svg viewBox="0 0 20 20"><rect x="4" y="3" width="12" height="12" rx="2"/><path d="M4 10h12M6 15v2M14 15v2"/></svg>',
   bike:'<svg viewBox="0 0 20 20"><circle cx="5" cy="13.5" r="3"/><circle cx="15" cy="13.5" r="3"/><path d="M5 13.5l3-6h5l2 6"/></svg>',
   walk:'<svg viewBox="0 0 20 20"><circle cx="11" cy="3.8" r="1.6"/><path d="M8 18l2-5 2 2v3M10 13l1-5-3 2-1 3M11 8l2 3h2.5"/></svg>',
+  bed:'<svg viewBox="0 0 20 20"><path d="M2.5 15.5v-9M2.5 12h15v3.5M17.5 12v-1.5a2.5 2.5 0 0 0-2.5-2.5H9V12"/><circle cx="5.8" cy="9.6" r="1.6"/></svg>',
   passport:'<svg viewBox="0 0 20 20"><rect x="4" y="2.2" width="12" height="15.6" rx="2"/><circle cx="10" cy="8.6" r="2.9"/><path d="M7.1 8.6h5.8M10 5.7c1 1 1 4.8 0 5.8M10 5.7c-1 1-1 4.8 0 5.8M7.5 14.3h5"/></svg>'
 };
 
@@ -388,7 +396,7 @@ document.addEventListener("scroll",function(){tip.hidden=true;},true);
 
 /* ---------- State ---------- */
 var T,DATES=[],BYDATE={},N={},GPID={},PACE={},TRIP_STATS=null;
-var state={view:"all",date:null,sel:null,itin:"cal",phFilter:"all",phUnique:true,bkFilter:"all",bgtFocus:null,mobileMap:false,guideId:null,gdFilter:"all",gdFrom:null};
+var state={view:"all",date:null,sel:null,itin:"cal",phFilter:"all",phUnique:true,bgtFocus:null,mobileMap:false,guideId:null,gdFilter:"all",gdFrom:null};
 var weather={};
 var VIEWS={all:1,guide:1,photos:1,prep:1,money:1};
 
@@ -662,41 +670,52 @@ function renderHeader(){
   if($("photosTab"))$("photosTab").hidden=!archiveList.length;
   if($("prepTab"))$("prepTab").hidden=!hasPrepData;
 
-  var cHtml=S.countries.map(function(c){
-    var co=T.countries[c]||{};
-    var col=co.color||"#1f5678";
-    var nm=en()?(co.en||c).toUpperCase():(co.zh||c);
-    return '<span class="c-tag"><span class="dot" style="--c:'+esc(col)+'"></span>'+esc(nm)+'</span>';
-  }).join('<span aria-hidden="true">→</span>');
+  var cNames=S.countries.map(function(c){var co=T.countries[c]||{};return en()?(co.en||c):(co.zh||co.en||c);});
+  var ttl=en()&&T.titleEn?T.titleEn:(T.title||T.titleEn||"");
+  var multi=cNames.length>1;
+  $("eyebrow").textContent=multi?ttl:"";
+  $("eyebrow").hidden=!multi||!ttl;
+  $("title").textContent=multi?cNames.join(" · "):(ttl||cNames[0]||"");
   var d0=T.dates.start,d1=T.dates.end;
-  var span=en()?(MON[+d0.slice(5,7)-1].toUpperCase()+" "+(+d0.slice(8,10))+" – "+MON[+d1.slice(5,7)-1].toUpperCase()+" "+(+d1.slice(8,10))+", "+d1.slice(0,4)+" · "+S.days+" DAYS")
-               :(d0.replace(/-/g,".")+" – "+mdPad(d1).replace("/",".")+" · "+S.days+" 天");
-  $("eyebrow").innerHTML=(cHtml?'<span class="eyebrow-chain">'+cHtml+'</span>':'')+'<span class="eyebrow-span">'+esc(span)+'</span>';
-
-  $("title").innerHTML=en()&&T.titleEn?esc(T.titleEn):esc(T.title)+(T.titleEn?'<span class="en">'+esc(T.titleEn)+"</span>":"");
+  $("ovDates").textContent=cnDate(d0)+" – "+cnDate(d1)+(en()?", "+d1.slice(0,4):"")+" · "+U("{d} 天 {n} 晚",{d:S.days,n:S.nights});
   $("lede").innerHTML=tx(T.lede);
+  $("lede").hidden=!T.lede;
 
   var live=liveDate(),today=homeToday(),dGo=daysBetween(today,T.dates.start);
   var P=prepStats();
   var ctaDate=live||T.dates.start;
   var ctaLabel=live?U("查看今日行程"):U("浏览每日行程");
-  var statusTxt=dGo>1?U("距离出发 {n} 天",{n:dGo}):dGo===1?U("明天出发"):today<=T.dates.end?U("旅途第 {n} 天",{n:1-dGo}):"";
 
-  var nextBk=P.later[0]||P.now[0]||null;
-  var bkChip="";
-  if(nextBk){
-    var shortBk=plain(nextBk.what).split(/[:：]/)[0].trim();
-    var bkSub=nextBk.opens&&nextBk.opens.slice(0,10)>today?(en()?"Opens "+md(nextBk.opens.slice(0,10)):md(nextBk.opens.slice(0,10))+" 开放"):U("开放预订");
-    bkChip='<button type="button" class="status-chip amber" data-booking="'+esc(nextBk.id)+'"><span class="dot amber"></span>'+esc(shortBk)+' · '+esc(bkSub)+'</button>';
+  var cnt="";
+  if(dGo>0)cnt='<b>'+dGo+'</b><span>'+esc(U(dGo===1?"天后出发 ":"天后出发"))+'</span>';
+  else if(today<=T.dates.end)cnt='<b>'+(1-dGo)+'<small>/'+S.days+'</small></b><span>'+esc(U("旅途中 · 第几天"))+'</span>';
+  $("ovCount").innerHTML=cnt;$("ovCount").hidden=!cnt;
+
+  var runs=[];
+  DATES.forEach(function(d){var c=cOf(d),r=runs[runs.length-1];if(r&&r.c===c)r.n++;else runs.push({c:c,from:d,n:1});});
+  $("ovRoute").innerHTML=runs.length>1?runs.map(function(r){
+    var co=T.countries[r.c]||{},nm=en()?(co.en||r.c):(co.zh||co.en||r.c);
+    return '<button type="button" data-date="'+esc(r.from)+'" style="flex:'+r.n+';--c:'+esc(co.color||"#1f5678")+'" title="'+esc(nm+" · "+md(r.from)+" · "+U("{d} 天",{d:r.n}))+'">'+
+      '<span>'+esc(nm)+'</span><small>'+esc(md(r.from)+" · "+U("{d} 天",{d:r.n}))+'</small></button>';
+  }).join(""):"";
+  $("ovRoute").hidden=runs.length<2;
+
+  var nextBk=P.later[0]||P.now[0]||null,open=P.shown.length-P.booked.length;
+  var nx="";
+  if(live){
+    nx='<span class="ov-lbl">'+esc(U("今天"))+'</span><b class="ov-next-t">'+tx(BYDATE[live].title)+'</b>';
+  }else if(nextBk){
+    var shortBk=plain(nextBk.what).split(/[:：]/)[0].trim(),od=nextBk.opens&&nextBk.opens.slice(0,10);
+    var when=od&&od>today?U("{d}起开放（{n} 天后）",{d:cnDate(od),n:daysBetween(today,od)}):U("现在可订");
+    nx='<span class="ov-lbl">'+esc(U("下一件事"))+'</span>'+
+      '<button type="button" class="ov-next-t" data-booking="'+esc(nextBk.id)+'">'+esc(shortBk)+' · '+esc(when)+'</button>'+
+      '<p>'+(nextBk.when?tx(nextBk.when)+' ':'')+(open>1?esc(U("另有 {n} 项预订还没完成。",{n:open-1})):'')+'</p>';
   }else if(P.shown.length){
-    bkChip='<button type="button" class="status-chip" data-go-view="prep"><span class="dot emerald"></span>'+esc(U("全部预订"))+' · '+P.booked.length+'/'+P.shown.length+'</button>';
+    nx='<span class="ov-lbl ok">'+esc(U("准备"))+'</span><b class="ov-next-t">'+esc(U("全部 {n} 项预订已完成",{n:P.shown.length}))+'</b>';
   }
-
-  $("heroActions").innerHTML=
-    '<button type="button" class="btn-primary" data-date="'+esc(ctaDate)+'">'+esc(ctaLabel)+' →</button>'+
-    (statusTxt?'<span class="status-chip"><span class="dot sky"></span>'+esc(statusTxt)+'</span>':'')+
-    (archiveList.length?'<button type="button" class="status-chip" data-go-view="photos"><span class="dot emerald"></span>'+esc(U("影像 · {n}",{n:archiveList.length}))+'</button>':'')+
-    bkChip;
+  $("heroActions").innerHTML=nx+
+    '<div class="ov-acts"><button type="button" class="btn-primary" data-date="'+esc(ctaDate)+'">'+esc(ctaLabel)+' →</button>'+
+    (P.shown.length?'<button type="button" class="btn-secondary" data-go-view="prep">'+esc(U("打开准备清单"))+'</button>':'')+'</div>';
 
   var pts=allPts();
   $("mapDirBtn").href=pts.length>1?gRoute([pts[0],pts[pts.length-1]],S.driveCnt?"driving":"transit"):"https://www.google.com/maps";
@@ -737,7 +756,9 @@ function renderFunNums(){
     ?{cls:"moss",ic:ICON.peak,act:'data-scroll="jewelsSec"',lbl:U("徒步与冰川"),val:U("{h} 段徒步",{h:S.hikes}),sub:natureSub}
     :{cls:"moss",ic:ICON.peak,act:'data-scroll="jewelsSec"',lbl:U("户外与奇观"),val:U("{n} 处自然风物",{n:S.outdoorStops}),sub:""};
 
+  var nPh=archivePhotos(false).length;
   var tiles=[
+    nPh?{cls:"",ic:ICON.globe,act:'data-go-view="photos"',lbl:U("影像"),val:U("{n} 张",{n:nPh}),sub:U("沿途风物影像志")}:
     {cls:"",ic:ICON.globe,act:'data-scroll="itinSec"',lbl:U("行程跨度"),val:S.countries.length>1?U("{d} 天 · {c} 国",{d:S.days,c:S.countries.length}):U("{d} 天",{d:S.days}),sub:U("{n} 晚 · {u} 种货币",{n:S.nights,u:S.currencies})},
     roadTile,
     {cls:"",ic:ICON.ferry,act:'data-go-view="prep"',lbl:U("航海与铁道"),val:seaVal,sub:seaSub},
@@ -747,7 +768,7 @@ function renderFunNums(){
   ];
   box.innerHTML=tiles.map(function(t){
     return '<button type="button" class="fn-cell'+(t.cls?" "+t.cls:"")+'" '+t.act+'>'+
-      '<span class="fn-top"><span class="fn-ic">'+t.ic+'</span><span class="fn-lbl">'+esc(t.lbl)+'</span></span>'+
+      '<span class="fn-lbl">'+esc(t.lbl)+'</span>'+
       '<span class="fn-val">'+esc(t.val)+'</span>'+
       '<span class="fn-sub">'+esc(t.sub)+'</span></button>';
   }).join("");
@@ -1314,24 +1335,16 @@ $("mobileMapToggle").addEventListener("click",function(){
 });
 
 function renderDay(){
-  var D=day(),d=state.date,lg=legOf(d),idx=dayNum(d),col=colorOf(d);
-  var dk=D?dayDriveKm(D):0,dm=D?driveOf(D):0;
-  var legShort=lg?plain(lg.short||lg.title):"";
-  var eyeBits=[
-    U("第 {i} / {n} 天",{i:pad2(idx),n:DATES.length}),
-    (en()?WKEN[wkday(d)].toUpperCase()+" "+MON[+d.slice(5,7)-1].toUpperCase()+" "+(+d.slice(8,10)):cnDate(d)+" "+wk(d)),
-    legShort,
-    dk?dk+" KM":"",
-    dm?hmS(dm)+" "+(en()?"DRIVE":"车程"):""
-  ].filter(Boolean);
-  var pill=$("dayEyebrow");
-  pill.style.setProperty("--c",col);
-  pill.innerHTML='<span class="dot" style="--c:'+esc(col)+'"></span><span>'+esc(eyeBits.join(" · "))+'</span>';
+  var D=day(),d=state.date,idx=dayNum(d),col=colorOf(d),co=T.countries[cOf(d)]||{};
+  var cName=en()?(co.en||""):(co.zh||co.en||"");
+  var p=D&&PACE[d],why=p?paceWhy(d):[];
+  $("dayEyebrow").innerHTML=
+    '<span class="de-n">'+esc(U("第 {i} 天 / {n}",{i:idx,n:DATES.length}))+'</span>'+
+    '<span>'+esc(en()?WKEN[wkday(d)]+", "+MON[+d.slice(5,7)-1]+" "+(+d.slice(8,10)):cnDate(d)+" "+wk(d))+'</span>'+
+    (cName?'<span class="de-c"><span class="dot" style="--c:'+esc(col)+'"></span>'+esc(cName)+'</span>':'')+
+    (p?'<span class="de-pace p'+p.lv+'"'+(why.length?' title="'+esc(why.join(" · "))+'"':'')+'>'+paceMeter(p.lv)+esc(U(PACEN[p.lv]))+'</span>':'');
   $("dayTitle").innerHTML=D?tx(D.title):esc(U("规划中"));
-
-  var rt=D?(D.route||embedDayRoute(D)):null;
-  var fallbackQ=((T.countries[cOf(d)]||{}).en)||(T.titleEn||T.title||"");
-  $("dayRoute").href=rt&&rt.length>1?gRoute(rt,D.routeMode):"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(fallbackQ);
+  var desc=$("dayDesc");desc.hidden=!(D&&D.sub);desc.innerHTML=D&&D.sub?tx(D.sub):"";
 
   updateMobileMapBtn();
   renderHero();
@@ -2290,12 +2303,11 @@ function renderHero(){
   box.hidden=false;
   var col=KCOL[h.s.kind]||colorOf(D.date);
   var tag=(en()?"STOP ":"站 ")+pad2(h.s.num)+" · "+plain(h.s.name||"[["+h.s.place+"]]");
-  var switchers=st.length>1?'<div class="hero-thumbs">'+st.map(function(x){
+  var switchers=st.length>1?'<div class="hero-thumbs">'+st.slice(0,6).map(function(x){
     return '<button type="button" class="ht'+(x.s.place===h.s.place?" on":"")+'" data-i="'+x.s.i+'" title="'+esc(plain(x.s.name||"[["+x.s.place+"]]"))+'">'+
       img(x.ph,240)+'<span>'+pad2(x.s.num)+'</span></button>';
   }).join("")+'</div>':"";
-  box.innerHTML='<figure class="img-frame hero-fig" data-lb="1"><span class="img-tag"><span class="dot" style="--c:'+esc(col)+'"></span>'+esc(tag)+'</span>'+img(h.ph,1600,"hero-img",true)+'</figure>'+
-    '<div class="hero-bar"><div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-size:12.5px"><b>'+tx(h.s.name||"[["+h.s.place+"]]")+'</b></div>'+switchers+'</div>';
+  box.innerHTML='<figure class="img-frame hero-fig" data-lb="1"><span class="img-tag"><span class="dot" style="--c:'+esc(col)+'"></span>'+esc(tag)+'</span>'+img(h.ph,1600,"hero-img",true)+'</figure>'+switchers;
 }
 $("hero").addEventListener("click",function(e){
   var t=e.target.closest(".ht");if(t){select(+t.dataset.i,false);return;}
@@ -3006,17 +3018,12 @@ function renderGlance(){
     else{stopCnt++;if(OUTDOORS[s.kind])out+=m;}
   });
   var dk=D?dayDriveKm(D):0;
-  var sortedModes=Object.keys(byMode).sort(function(a,b){return byMode[b]-byMode[a];});
-  var modeSub=sortedModes.map(function(k){return mode(k)+" "+hmS(byMode[k]);}).join(" · ");
-  if(dk&&sortedModes.length===1&&byMode.drive)modeSub=dk+" km";
+  var sortedModes=Object.keys(byMode).filter(function(k){return byMode[k]>0;}).sort(function(a,b){return byMode[b]-byMode[a];});
   var sun=id&&N[id]?sunTimes(d,N[id][0],N[id][1],tzOf(d)):null;
-  var stayId=stayOf(D);
-  var stayVal=stayId?pn(stayId):(d===T.dates.end?esc(U("当日返程")):"—");
-  var staySub=D&&D.stayNote&&stayId?plain(D.stayNote):"";
   var sunMain=sun?(sun.polar==="day"?esc(U("极昼")):sun.polar==="night"?esc(U("极夜")):esc(hmS(sun.len))):"—";
-  var sunSub=sun&&sun.rise?sun.rise+" – "+sun.set:"";
+  var sunSub=sun&&sun.rise?sun.rise+"–"+sun.set:"";
 
-  var h='<div class="glance-top">'+
+  var h='<div class="gl-top">'+
     '<div class="wx-box">'+
       '<div class="wx-icon">'+wxIconFor(wxCode,clim)+'</div>'+
       '<div style="min-width:0"><div class="wx-temp">'+wxTemp+'</div>'+
@@ -3024,22 +3031,39 @@ function renderGlance(){
         (wxMeta?'<div class="wx-meta">'+esc(wxMeta)+'</div>':'')+
       '</div>'+
     '</div>'+
-    '<dl class="stats-grid">'+
-      '<div class="stat-cell"><dt>'+esc(U("交通"))+'</dt><dd>'+(D?(move?esc(hmS(move)):esc(U("不挪地方"))):"—")+'</dd>'+(modeSub?'<div class="sub">'+esc(modeSub)+'</div>':'')+'</div>'+
-      '<div class="stat-cell"><dt>'+esc(U("户外"))+'</dt><dd>'+(D?esc(hmS(out)):"—")+'</dd>'+(stopCnt?'<div class="sub">'+esc(U("{n} 处站点",{n:stopCnt}))+'</div>':'')+'</div>'+
-      '<div class="stat-cell"><dt>'+esc(U("日照"))+'</dt><dd>'+sunMain+'</dd>'+(sunSub?'<div class="sub tabular">'+esc(sunSub)+'</div>':'')+'</div>'+
-      '<div class="stat-cell"><dt>'+esc(U("住宿"))+'</dt><dd class="txt">'+stayVal+'</dd>'+(staySub?'<div class="sub">'+esc(staySub)+'</div>':'')+'</div>'+
+    '<dl class="gl-nums">'+
+      '<div><dt>'+esc(U("交通"))+'</dt><dd>'+(D?(move?esc(hmS(move)):'<span class="txt">'+esc(U("不挪地方"))+'</span>'):"—")+'</dd></div>'+
+      '<div><dt>'+esc(U("户外"))+'</dt><dd>'+(D?esc(hmS(out)):"—")+(stopCnt?'<small>'+esc(U("{n} 站",{n:stopCnt}))+'</small>':'')+'</dd></div>'+
+      '<div><dt>'+esc(U("日照"))+'</dt><dd>'+sunMain+(sunSub?'<small>'+esc(sunSub)+'</small>':'')+'</dd></div>'+
     '</dl>'+
   '</div>';
 
+  if(sortedModes.length){
+    h+='<div class="gl-modes"><div class="modebar" role="img" aria-label="'+esc(sortedModes.map(function(k){return mode(k)+" "+hmS(byMode[k]);}).join(", "))+'">'+
+      sortedModes.map(function(k){return '<i class="mc-'+esc(k)+'" style="flex:'+byMode[k]+'"></i>';}).join("")+'</div>'+
+      '<div class="mode-legend">'+sortedModes.map(function(k){
+        return '<span class="mc-'+esc(k)+'"><i></i>'+esc(mode(k)+" "+hmS(byMode[k])+(k==="drive"&&dk?" · "+dk+" km":""))+'</span>';
+      }).join("")+'</div></div>';
+  }
+
+  var stayId=stayOf(D),stayHtml,stayNote="";
+  if(stayId){
+    var i0=DATES.indexOf(d),a=i0,b=i0;
+    while(a>0&&stayOf(BYDATE[DATES[a-1]])===stayId)a--;
+    while(b<DATES.length-1&&stayOf(BYDATE[DATES[b+1]])===stayId)b++;
+    var nN=b-a+1,nI=i0-a+1;
+    stayNote=nN>1?(nI>1?U("连住第 {i} 晚",{i:nI}):U("连住 {n} 晚",{n:nN})):(D.stayNote?plain(D.stayNote):"");
+    stayHtml=esc(U("住"))+' <b>'+pn(stayId)+'</b>'+(stayNote?' <em>· '+esc(stayNote)+'</em>':'');
+  }else stayHtml=d===T.dates.end?esc(U("当日返程")):"";
+  var rt=D?(D.route||embedDayRoute(D)):null;
+  var fallbackQ=((T.countries[cOf(d)]||{}).en)||(T.titleEn||T.title||"");
+  var rUrl=rt&&rt.length>1?gRoute(rt,D.routeMode):"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(fallbackQ);
+  h+='<div class="gl-stay"><span class="gl-stay-t">'+(stayHtml?ICON.bed+'<span>'+stayHtml+'</span>':'')+'</span>'+
+    '<a class="btn-secondary" id="dayRoute" href="'+esc(rUrl)+'" target="_blank" rel="noopener">'+ICON.map+'<span>'+esc(U("在地图打开路线"))+'</span></a></div>';
+
   if(D&&PACE[d]){
-    var p=PACE[d],why=paceWhy(d),run=fullRun(d);
-    h+='<div class="glance-bar'+(p.lv===3?" p3":"")+'">'+
-      '<span class="glance-lbl">'+esc(U("节奏"))+'</span>'+
-      paceMeter(d)+' <b>'+esc(U(PACEN[p.lv]))+'</b>'+
-      (why.length?'<span style="color:var(--text-dim)">'+esc(why.join(" · "))+'</span>':'')+
-      (run&&run.n>=3?'<span class="mono" style="margin-left:auto">'+esc(U("连续 {n} 天高强度（{a}–{b}）",{n:run.n,a:md(run.from),b:md(run.to)}))+'</span>':'')+
-    '</div>';
+    var run=fullRun(d);
+    if(run&&run.n>=3)h+='<div class="glance-bar p3"><span class="glance-lbl">'+esc(U("节奏"))+'</span>'+paceMeter(d)+' <span>'+esc(U("连续 {n} 天高强度（{a}–{b}）",{n:run.n,a:md(run.from),b:md(run.to)}))+'</span></div>';
   }
 
   if(D&&D.tips&&D.tips.length){
@@ -3176,6 +3200,44 @@ function dayBookings(d){
   return (T.bookings||[]).filter(function(b){return forMe(b)&&b.days&&b.days.indexOf(d)>=0;}).map(function(b){return {b:b,done:!!done[b.id]};});
 }
 
+/* Booking groups: when to act, from each booking's opens date and badge */
+function bkGroupOf(b,today){
+  var bd=String(b.badge||"");
+  if(b.opens&&b.opens.slice(0,10)>today)return "open";
+  if(/开放|开售|on sale|opens/i.test(bd))return "open";
+  if(b.hot||/^(现在|最先|尽早|签证前|now|asap)/i.test(bd))return "now";
+  var m=bd.match(/提前\s*(\d+)\s*(个)?月/);
+  if(m&&+m[1]>=2)return "months";
+  return "close";
+}
+function bkMonths(b){var m=String(b.badge||"").match(/提前\s*(\d+)\s*(个)?月/);return m?+m[1]:0;}
+function bkWhen(b){
+  var f=plain(b.for||"");if(!f)return "";
+  if(/^全程/.test(f))return U("全程");
+  var m=f.match(/\d{1,2}\/\d{1,2}(?:\s*[–-]\s*\d{1,2}(?:\/\d{1,2})?)?/g);
+  if(!m)return f.length>12?"":f;
+  return m.map(function(x){return x.replace(/\s+/g,"").replace(/^(\d+)\/(\d+)[–-]\1\/(\d+)$/,"$1/$2–$3").replace("-","–");}).join(" · ");
+}
+function bkGroups(shown,today){
+  var by={now:[],open:[],months:[],close:[]},done=bookedIds(),next=null;
+  shown.forEach(function(b){by[bkGroupOf(b,today)].push(b);});
+  by.open.sort(function(a,b){return (a.opens||"9")<(b.opens||"9")?-1:1;});
+  by.open.forEach(function(b){if(!next&&!done[b.id]&&b.opens&&b.opens.slice(0,10)>today)next=b;});
+  var ms=by.months.map(bkMonths),lo=Math.min.apply(null,ms),hi=Math.max.apply(null,ms),mHint="";
+  if(by.months.length){
+    var s0=T.dates.start,y=+s0.slice(0,4),mo=+s0.slice(5,7);
+    var mA=(mo-hi+11)%12+1,mB=(mo-lo+11)%12+1,yA=mo-hi<1?y-1:y;
+    mHint=en()?MON[mA-1]+(mA!==mB?"–"+MON[mB-1]:"")+" "+yA:yA+" 年 "+mA+(mA!==mB?"–"+mB:"")+" 月";
+  }
+  var list=[
+    {k:"now",t:U("现在就办"),h:U("越早订越便宜，或者名额少")},
+    {k:"open",t:U("开放后马上订"),h:U("一开放就抢")},
+    {k:"months",t:lo===hi?U("出发前 {a} 个月",{a:lo}):U("出发前 {a}–{b} 个月",{a:lo,b:hi}),h:mHint},
+    {k:"close",t:U("临近再订"),h:U("出发前 1 个月内")}
+  ].filter(function(g){g.items=by[g.k];return g.items.length;});
+  return {list:list,next:next};
+}
+
 var OPEN_BK_ID="";
 function renderPrep(){
   var today=homeToday(),done=bookedIds(),shown=shownBookings();
@@ -3185,45 +3247,26 @@ function renderPrep(){
   if($("bookingsSec"))$("bookingsSec").hidden=!(T.bookings&&T.bookings.length);
   if($("listsSec"))$("listsSec").hidden=!(T.prep&&T.prep.length);
 
-  var now=[],later=[],booked=[];
-  shown.forEach(function(b){(done[b.id]?booked:b.opens&&b.opens.slice(0,10)>today?later:now).push(b);});
-  later.sort(function(a,b){return a.opens<b.opens?-1:1;});
-
-  var nDone=booked.length,pct=shown.length?Math.round(nDone/shown.length*100):0;
+  var nDone=shown.filter(function(b){return done[b.id];}).length,pct=shown.length?Math.round(nDone/shown.length*100):0;
   $("bookedCount").textContent=U("已订 {a} / {b}",{a:nDone,b:shown.length});
   $("prepCount").textContent=nDone+"/"+shown.length;
 
-  var groups={all:now.concat(later).concat(booked),now:now,later:later,done:booked};
-  var curList=groups[state.bkFilter]||groups.all;
-
-  var tabsHtml=[
-    ["all",U("全部"),shown.length],
-    ["now",U("现在可订"),now.length],
-    ["later",U("稍后开放"),later.length],
-    ["done",U("已完成"),booked.length]
-  ].map(function(tb){
-    return '<button type="button" role="tab" class="tab-btn" data-bk-f="'+tb[0]+'" aria-selected="'+(state.bkFilter===tb[0])+'">'+esc(tb[1])+' <small>'+tb[2]+'</small></button>';
-  }).join("");
+  var G=bkGroups(shown,today);
 
   function rowHtml(b){
-    var isDone=!!done[b.id],statusLbl="",dotCls="";
-    if(isDone){statusLbl=U("已订");dotCls="emerald";}
-    else if(b.opens){
-      var dt=b.opens.slice(0,10),n=daysBetween(today,dt);
-      statusLbl=n>0?mdPad(dt):U("今天开放");
-      dotCls=n>0?"sky":"amber";
-    }else{
-      statusLbl=b.badge?L(b.badge):U("尽早");
-      dotCls=b.hot?"amber":"sky";
-    }
-    var subBits=[b.for,b.cost].filter(Boolean).map(function(x){return tx(x);}).join(" · ");
-    var isOpen=OPEN_BK_ID===b.id;
-
-    var h='<details class="booking'+(b.hot?" hot":"")+(isDone?" done":"")+'" id="bk-'+esc(b.id)+'"'+(isOpen?" open":"")+'>';
-    h+='<summary><span class="b-badge"><span class="dot '+dotCls+'"></span>'+esc(statusLbl)+'</span>';
-    h+='<span class="b-main"><span class="b-title">'+tx(b.what)+'</span>'+(subBits?'<span class="b-line">'+subBits+'</span>':'')+'</span>';
-    h+='<svg class="b-chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></summary>';
+    var isDone=!!done[b.id],isOpen=OPEN_BK_ID===b.id,g=bkGroupOf(b,today);
+    var tag="";
+    if(g==="open"&&!isDone)tag=b.opens&&b.opens.slice(0,10)>today?U("{d} 开放",{d:md(b.opens.slice(0,10))}):(b.badge?L(b.badge):"");
+    var when=bkWhen(b);
+    var h='<li class="bk-row'+(isDone?" done":"")+'">';
+    h+=b.booked
+      ?'<span class="bk-ck on" title="'+esc(U("全员已订"))+'">'+ICON.check+'</span>'
+      :'<button type="button" class="bk-ck'+(isDone?" on":"")+'" data-tick="'+esc(b.id)+'" aria-pressed="'+isDone+'" aria-label="'+esc(U(isDone?"取消已订":"标记已订")+"："+plain(b.what))+'">'+ICON.check+'</button>';
+    h+='<details class="booking" id="bk-'+esc(b.id)+'"'+(isOpen?" open":"")+'>';
+    h+='<summary><span class="b-main"><span class="b-title">'+tx(b.what)+(tag?'<span class="b-opens">'+esc(tag)+'</span>':'')+'</span>'+(b.cost?'<span class="b-line">'+tx(b.cost)+'</span>':'')+'</span>';
+    h+=(when?'<span class="b-when">'+esc(when)+'</span>':'')+'<svg class="b-chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></summary>';
     h+='<div class="b-body">';
+    if(b.when)h+='<p class="b-howsoon"><b>'+esc(U("何时订"))+'</b>'+tx(b.when)+'</p>';
     if(b.summary)h+='<p>'+tx(b.summary)+'</p>';
     if(b.select&&b.select.length)h+='<ol class="select">'+b.select.map(function(x){return '<li><small>'+esc(L(x[0]))+'</small><b>'+tx(x[1])+'</b></li>';}).join("")+'</ol>';
     var bFl=[],bRest=[];(b.key||[]).forEach(function(f){var fl=parseFlightFact(f);if(fl)bFl.push(fl);else bRest.push(f);});
@@ -3234,25 +3277,33 @@ function renderPrep(){
     var link=(b.links||[])[0],extraLinks=(b.links||[]).slice(1);
     var acts='<div class="b-acts">';
     if(link)acts+='<a class="btn-primary" target="_blank" rel="noopener" href="'+esc(link[1])+'">'+esc(U("打开 {w}",{w:L(link[0])}))+' ↗</a>';
-    acts+=b.booked
-      ?'<span class="tag-chip ok">'+esc(U("全员已订"))+'</span>'
-      :'<button type="button" class="btn-secondary" data-done="'+esc(b.id)+'">'+esc(U(isDone?"取消已订":"标记已订"))+'</button>';
+    if(b.booked)acts+='<span class="tag-chip ok">'+esc(U("全员已订"))+'</span>';
     extraLinks.forEach(function(l){acts+='<a class="btn-secondary" target="_blank" rel="noopener" href="'+esc(l[1])+'">'+esc(L(l[0]))+' ↗</a>';});
     acts+='<button type="button" class="btn-secondary btn-ic" data-ask="'+esc(b.id)+'" title="'+esc(U("询问助手"))+'" aria-label="'+esc(U("询问助手"))+'">'+ICON.ask+'</button>';
     acts+='</div>';
     h+=acts;
     if(b.steps&&b.steps.length)h+='<details class="allsteps"><summary>'+esc(U("展开步骤"))+' ('+b.steps.length+') ▾</summary><ol class="steps-ol">'+b.steps.map(function(s){return '<li>'+tx(s)+'</li>';}).join("")+'</ol></details>';
-    h+='</div></details>';
+    h+='</div></details></li>';
     return h;
   }
 
-  var listHtml=curList.length?curList.map(rowHtml).join("")
-    :'<div class="card" style="padding:18px;font-size:13.5px;color:var(--text-dim)">'+esc(U("暂无该分类下的预订项目。"))+' <button type="button" class="text-link" data-bk-f="all">'+esc(U("显示全部预订 →"))+'</button></div>';
+  var nx=G.next,nxHtml="";
+  if(nx){
+    var od=nx.opens.slice(0,10),left=daysBetween(today,od);
+    nxHtml='<button type="button" class="bk-next" data-open-booking="'+esc(nx.id)+'">'+
+      '<span class="bk-cal"><small>'+esc(en()?MON[+od.slice(5,7)-1]:(+od.slice(5,7))+" 月")+'</small><b>'+(+od.slice(8,10))+'</b></span>'+
+      '<span class="bk-next-t"><b>'+esc(plain(nx.what).split(/[:：]/)[0].trim())+' · '+esc(U("{d} 开放",{d:cnDate(od)}))+'</b>'+(nx.when?'<small>'+tx(nx.when)+'</small>':'')+'</span>'+
+      '<span class="bk-left">'+esc(left>1?U("还有 {n} 天",{n:left}):left===1?U("明天"):U("今天"))+'</span></button>';
+  }
 
   $("bookings").innerHTML=
-    '<div class="bk-bar-wrap"><div class="progress-line" role="progressbar" aria-valuemin="0" aria-valuemax="'+shown.length+'" aria-valuenow="'+nDone+'"><span style="width:'+pct+'%"></span></div>'+
-    '<div class="tab-row" role="tablist">'+tabsHtml+'</div></div>'+
-    '<div class="bk-list" id="bkList">'+listHtml+'</div>';
+    '<div class="progress-line" role="progressbar" aria-valuemin="0" aria-valuemax="'+shown.length+'" aria-valuenow="'+nDone+'"><span style="width:'+pct+'%"></span></div>'+
+    nxHtml+
+    '<div class="bk-list" id="bkList">'+G.list.map(function(g){
+      var n=g.items.filter(function(b){return done[b.id];}).length;
+      return '<section class="bk-grp"><header><h3>'+esc(g.t)+'</h3>'+(g.h?'<span>'+esc(g.h)+'</span>':'')+'<span class="bk-gc">'+n+'/'+g.items.length+'</span></header>'+
+        '<ul>'+g.items.map(rowHtml).join("")+'</ul></section>';
+    }).join("")+'</div>';
 
   /* Packing & Prep Checklists */
   var checked=store("nt-check")||{};
@@ -3294,20 +3345,19 @@ $("prepView").addEventListener("change",function(e){
 });
 $("prepView").addEventListener("click",function(e){
   var pt=e.target.closest("[data-prof-tab]");if(pt){setProfileKey(pt.dataset.profTab);return;}
-  var bf=e.target.closest("[data-bk-f]");if(bf){state.bkFilter=bf.dataset.bkF;OPEN_BK_ID="";renderPrep();return;}
+  var tk=e.target.closest("[data-tick]");
+  if(tk){
+    var bd=store("nt-booked")||{},tid=tk.dataset.tick;bd[tid]=!bd[tid];store("nt-booked",bd);
+    renderPrep();renderHeader();renderAll();
+    var again=document.querySelector('[data-tick="'+tid+'"]');if(again)again.focus();
+    return;
+  }
   var ob=e.target.closest("[data-open-booking]");if(ob){openBooking(ob.dataset.openBooking);return;}
   var mb=e.target.closest(".more-btn");
   if(mb){
     var ci=mb.closest(".citem"),p=ci.querySelector(".more")||ci.querySelector(".more-txt"),eb=ci.querySelector(".ebody");
     var on=mb.getAttribute("aria-expanded")!=="true";mb.setAttribute("aria-expanded",on);
     if(p)p.hidden=!on;if(eb&&!ci.querySelector("[data-open-booking]"))eb.hidden=!on;
-    return;
-  }
-  var dn=e.target.closest("[data-done]");
-  if(dn){
-    var d=store("nt-booked")||{},id=dn.dataset.done;d[id]=!d[id];store("nt-booked",d);
-    OPEN_BK_ID=d[id]?"":id;
-    renderPrep();renderHeader();renderAll();
     return;
   }
   var ak=e.target.closest("[data-ask]");
@@ -3318,7 +3368,7 @@ $("prepView").addEventListener("click",function(e){
 });
 
 function openBooking(id){
-  state.bkFilter="all";OPEN_BK_ID=id;
+  OPEN_BK_ID=id;
   setView("prep");
   renderPrep();
   var el=$("bk-"+id);

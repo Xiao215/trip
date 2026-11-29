@@ -99,14 +99,21 @@
 
     <!-- 1. Overview -->
     <section id="allView" class="view" hidden>
-      <header class="top" id="top">
-        <div class="route-eyebrow" id="eyebrow"></div>
-        <h1 id="title"></h1>
+      <header class="ov-hero" id="top">
+        <div class="ov-main">
+          <div class="ov-kick" id="eyebrow"></div>
+          <h1 id="title"></h1>
+          <p class="ov-dates" id="ovDates"></p>
+        </div>
+        <div class="ov-count" id="ovCount" hidden></div>
         <p class="lede" id="lede"></p>
-        <div class="hero-actions" id="heroActions"></div>
+        <div class="ov-route" id="ovRoute" hidden></div>
       </header>
 
-      <div class="fun-nums" id="funNums" aria-label="Trip by the numbers" data-i18n-aria-label="行程数字总览"></div>
+      <div class="ov-row">
+        <div class="ov-next" id="heroActions"></div>
+        <div class="fun-nums" id="funNums" aria-label="Trip by the numbers" data-i18n-aria-label="行程数字总览"></div>
+      </div>
 
       <section id="itinSec">
         <div class="sec-head-row">
@@ -163,15 +170,13 @@
     <!-- 2. Daily Itinerary & Stop Detail -->
     <section id="dayView" class="view" hidden>
       <header class="day-head">
-        <div class="day-pill" id="dayEyebrow"></div>
+        <div class="day-eyebrow" id="dayEyebrow"></div>
         <div class="day-head-top">
           <h1 id="dayTitle"></h1>
-          <div class="day-head-acts">
-            <button type="button" class="btn-secondary" id="mobileMapToggle"></button>
-            <a class="btn-primary" id="dayRoute" href="https://www.google.com/maps" target="_blank" rel="noopener">
-              <span data-i18n="在地图打开路线">在地图打开路线</span> ↗
-            </a>
-          </div>
+        </div>
+        <p class="day-desc" id="dayDesc" hidden></p>
+        <div class="day-head-acts">
+          <button type="button" class="btn-secondary" id="mobileMapToggle"></button>
         </div>
       </header>
 
