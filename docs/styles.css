@@ -2278,51 +2278,48 @@ button.kv-row:hover {
   color: var(--amber);
 }
 
-/* Day timeline (#rows): each stop is its own card; moves are small connectors between cards. */
+/* Day timeline (#rows): a quiet rail. One line runs through round stop badges; moves are small
+   notes on the line; an opened stop, move or walking group lifts into a white card on the rail.
+   Columns: time · badge · title · chevron. --rail is the badge column's centre. */
 .timeline {
+  --rail: 77px;
   list-style: none;
   padding: 0;
   display: grid;
-}
-
-.timeline > li[data-i],
-.timeline > li.grp,
-.grp-list > li[data-i] {
   position: relative;
-  scroll-margin-top: 114px;
+}
+.timeline::before,
+.grp-list::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--rail) - 0.75px);
+  top: 18px;
+  bottom: 18px;
+  border-left: 1.5px solid var(--hairline-strong);
+  pointer-events: none;
 }
 
-.timeline > li[data-i]:not(.mv-li),
-.timeline > li.grp {
-  background: var(--surface);
-  border: 1px solid var(--hairline);
+.timeline > li,
+.grp-list > li {
+  position: relative;
   border-radius: 12px;
-  box-shadow: var(--card-shadow);
-  transition: border-color 200ms ease, box-shadow 200ms ease;
+  scroll-margin-top: 114px;
+  transition: background-color 200ms ease, box-shadow 200ms ease;
 }
 
-.timeline > li[data-i]:not(.mv-li):hover,
-.timeline > li.grp:hover,
 .timeline > li.open {
-  border-color: var(--hairline-strong);
-}
-
-.timeline > li.now:not(.mv-li) {
-  border-color: color-mix(in srgb, var(--emerald) 50%, var(--hairline));
-}
-
-/* Two cards in a row with no connector between them still need air. */
-.timeline > li:not(.mv-li):not(.opts) + li:not(.mv-li) {
-  margin-top: 10px;
+  margin: 4px 0;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--hairline-strong), var(--card-shadow);
 }
 
 .row {
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr) auto;
-  align-items: center;
+  grid-template-columns: 44px 26px minmax(0, 1fr) auto;
+  align-items: start;
   gap: 0 12px;
   width: 100%;
-  padding: 12px 14px 12px 10px;
+  padding: 9px 10px 9px 8px;
   border-radius: 12px;
   text-align: left;
   cursor: pointer;
@@ -2330,6 +2327,7 @@ button.kv-row:hover {
   -webkit-user-select: none;
   transition: background-color 150ms ease;
 }
+.timeline > li:not(.open):not(.mv-li) > .row:hover { background: var(--surface); }
 
 .row:focus-visible {
   outline: 2px solid var(--fjord);
@@ -2344,73 +2342,54 @@ button.kv-row:hover {
 }
 
 .row .t {
-  display: grid;
-  justify-items: end;
-  align-self: start;
-  gap: 1px;
-  padding-top: 1px;
-  font-family: var(--mono);
+  padding-top: 7px;
+  text-align: right;
+  font: 500 12px/1 var(--mono);
   font-variant-numeric: tabular-nums;
+  color: var(--text-faint);
   user-select: none;
 }
-.row .t b { font-size: 14px; font-weight: 600; color: var(--text); }
-.row .t small { font-size: 11px; color: var(--text-faint); }
 
-.r-main { display: grid; gap: 7px; min-width: 0; }
-.r-top { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
-.r-side { display: flex; align-items: center; gap: 8px; }
+.r-main { display: grid; gap: 1px; min-width: 0; padding-top: 2px; }
+.r-side { display: flex; align-items: center; gap: 6px; }
 
 .row .num {
-  flex: none;
-  min-width: 24px;
-  height: 21px;
-  padding: 0 5px;
-  margin-top: 1px;
-  border-radius: 5px;
-  display: inline-grid;
+  position: relative;
+  z-index: 1;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
   place-items: center;
   font: 600 11px/1 var(--mono);
   color: #ffffff;
   background: var(--k, var(--fjord));
+  box-shadow: 0 0 0 3px var(--bg);
   user-select: none;
 }
+.timeline > li.open > .row .num,
+.grp-list .row .num { box-shadow: 0 0 0 3px var(--surface); }
+.grp-list > li.open > .row .num { box-shadow: 0 0 0 3px var(--surface-2); }
+li.now > .row .num { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--emerald); }
 
 .row .n {
   min-width: 0;
   font-size: 15px;
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.35;
   color: var(--text);
 }
 
-.row .s { display: flex; flex-wrap: wrap; gap: 5px; }
-
-.pill {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 9px;
-  border-radius: 999px;
-  background: var(--surface-2);
-  color: var(--text-dim);
-  font-size: 11.5px;
-  white-space: nowrap;
-}
-.pill.num-p { font-family: var(--mono); font-size: 11px; font-variant-numeric: tabular-nums; }
-.pill.kd {
-  background: color-mix(in srgb, var(--k, var(--fjord)) 13%, var(--surface));
-  color: var(--k, var(--fjord));
-  font-weight: 500;
-}
-:root[data-theme="dark"] .pill.kd {
-  background: color-mix(in srgb, var(--k, var(--fjord)) 24%, var(--surface));
-  color: color-mix(in srgb, var(--k, var(--fjord)) 50%, #ffffff);
-}
-.pill.now { background: var(--emerald-soft); color: var(--emerald); font-weight: 600; }
+.row .s { font-size: 12.5px; line-height: 1.45; color: var(--text-faint); }
+.row .s .kd { color: var(--k, var(--fjord)); }
+:root[data-theme="dark"] .row .s .kd { color: color-mix(in srgb, var(--k, var(--fjord)) 55%, #ffffff); }
+.m-num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.m-now { color: var(--emerald); font-weight: 600; }
 
 .row .chev {
   width: 15px;
   height: 15px;
+  margin-top: 5px;
   fill: none;
   stroke: var(--text-faint);
   stroke-width: 1.8;
@@ -2424,56 +2403,40 @@ li.open > .row .chev,
   transform: rotate(180deg);
   stroke: var(--fjord);
 }
+@media (hover: hover) {
+  li:not(.open) > .row .chev { opacity: 0; }
+  .row:hover .chev,
+  .row:focus-visible .chev { opacity: 1; }
+}
 
-/* Move connectors: a dashed line with the mode icon on it, then "火车 · 1h · 12 km". The from → to
-   route shows for flights and ferries, and on hover (or when opened) for short hops. */
-.timeline > li.mv-li,
-.grp-list > li.mv-li {
-  border-radius: 12px;
-}
-.timeline > li.mv-li::before,
-.grp-list > li.mv-li::before {
-  content: "";
-  position: absolute;
-  left: 41.25px;
-  top: 0;
-  bottom: 0;
-  border-left: 1.5px dashed var(--hairline-strong);
-  pointer-events: none;
-}
-.timeline > li.mv-li.open {
-  margin: 8px 0;
-  background: var(--surface);
-  border: 1px solid var(--hairline-strong);
-  box-shadow: var(--card-shadow);
-}
-.grp-list > li.mv-li.open { background: var(--surface-2); }
-li.mv-li.open::before { display: none; }
-
+/* Moves: the mode icon sits on the rail, then "火车 · 1h · 12 km". The from → to route shows for
+   flights and ferries, and on hover (or when opened) for short hops. */
 .row.move {
-  grid-template-columns: 22px minmax(0, 1fr) auto;
-  gap: 0 10px;
-  min-height: 40px;
-  padding: 5px 14px 5px 31px;
+  align-items: center;
+  min-height: 30px;
+  padding-top: 2px;
+  padding-bottom: 2px;
 }
+.row.move .t { padding-top: 0; }
 .mv-ic {
   position: relative;
   z-index: 1;
+  justify-self: center;
   width: 22px;
   height: 22px;
   border-radius: 50%;
   display: grid;
   place-items: center;
   background: var(--bg);
-  border: 1px solid var(--hairline-strong);
-  color: var(--text-dim);
-  transition: border-color 150ms ease, color 150ms ease;
+  color: var(--text-faint);
+  transition: color 150ms ease;
 }
+.timeline > li.open .mv-ic,
 .grp-list .mv-ic { background: var(--surface); }
-.grp-list > li.mv-li.open .mv-ic { background: var(--surface-2); }
+.grp-list > li.open .mv-ic { background: var(--surface-2); }
 .mv-ic svg {
-  width: 13px;
-  height: 13px;
+  width: 14px;
+  height: 14px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
@@ -2481,7 +2444,7 @@ li.mv-li.open::before { display: none; }
   stroke-linejoin: round;
 }
 .row.move:hover .mv-ic,
-li.open > .row.move .mv-ic { border-color: var(--fjord); color: var(--fjord); }
+li.open > .row.move .mv-ic { color: var(--fjord); }
 
 .row.move .n {
   display: block;
@@ -2502,12 +2465,9 @@ li.open > .row.move .mv-rt { display: inline; }
 @media (hover: hover) {
   .row.move:hover .mv-rt { display: inline; }
 }
+.row.move .chev { margin-top: 0; }
 /* Place names in row titles and routes skip the dotted underline; it stays in the reading text. */
 .row .pl { text-decoration: none; }
-.row.move .chev { opacity: 0; }
-.row.move:hover .chev,
-li.open > .row.move .chev,
-.row.move:focus-visible .chev { opacity: 1; }
 
 .detail-fold {
   display: block;
@@ -2517,10 +2477,8 @@ li.open > .row.move .chev,
    the right. Below ~620px of card width it stacks: photos, panel, map slot, text, background. */
 .detail {
   container: detail / inline-size;
-  padding: 14px;
-  border-top: 1px solid var(--hairline);
+  padding: 4px 14px 14px;
 }
-.grp-list .detail { border-top: 0; padding-top: 2px; }
 
 .dx { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .d-main { display: contents; }
@@ -2860,10 +2818,10 @@ li.open > .row.move .chev,
 .d-tips .fact-ic { width: 14px; height: 14px; stroke: var(--amber); }
 .d-tips .tips { color: var(--text); font-size: 13.5px; }
 
-/* Walking groups: one card holding its stops as flat rows, with the ask button in its header. */
+/* Walking groups: a rounded-square badge on the rail; opened, the group becomes one white card
+   whose stops keep the exact same columns, so the rail runs straight through. */
 .grp-row .num {
-  width: 24px;
-  padding: 0;
+  border-radius: 8px;
   background: var(--emerald);
 }
 .grp-row .num svg {
@@ -2875,12 +2833,15 @@ li.open > .row.move .chev,
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.grp-row .grp-ask { width: 32px; height: 32px; }
+.grp-row .s .kd { color: var(--emerald); }
+.grp-row .grp-ask { width: 30px; height: 30px; }
+.grp-row .r-side { margin-top: -2px; }
 .grp-chips {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
+  margin-top: 6px;
   font-size: 12px;
   color: var(--text-dim);
 }
@@ -2906,22 +2867,20 @@ li.open > .row.move .chev,
 .opt-fold {
   display: block;
 }
-.grp-box {
-  padding: 4px 0;
-  border-top: 1px solid var(--hairline);
-}
+.grp-box { padding: 0 0 8px; }
 .grp-list {
+  --rail: 77px;
   list-style: none;
   padding: 0;
   display: grid;
+  position: relative;
 }
-.grp-list > li:not(.mv-li) > .row { border-radius: 0; }
-.grp-list > li:not(.mv-li):not(.open) > .row:hover { background: var(--surface-2); }
-.grp-list > li.open:not(.mv-li) { background: var(--surface-2); }
-.grp-list > li.mv-li { border-radius: 0; }
+.grp-list::before { top: 0; }
+.grp-list > li:not(.open):not(.mv-li) > .row:hover { background: var(--surface-2); }
+.grp-list > li.open { background: var(--surface-2); }
 .grp-list .d-side { background: var(--surface); }
 
-.opts { padding: 8px 0 2px 12px; }
+.opts { padding: 4px 10px 4px 110px; }
 .opt-toggle,
 summary {
   user-select: none;
@@ -3971,11 +3930,10 @@ html.chat-held body { position: fixed; left: 0; right: 0; width: 100%; }
   .leg-main { grid-column: 1 / -1; grid-row: 2; }
   .leg-imgs { grid-template-columns: repeat(2, 1fr); }
 
-  .row { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 0 10px; padding: 11px 12px 11px 8px; }
-  .row.move { grid-template-columns: 22px minmax(0, 1fr) auto; padding-left: 20px; }
-  .timeline > li.mv-li::before, .grp-list > li.mv-li::before { left: 30.25px; }
-  .detail { padding: 12px; }
-  .opts { padding-left: 4px; }
+  .row { grid-template-columns: 40px 26px minmax(0, 1fr) auto; gap: 0 10px; padding: 9px 8px 9px 4px; }
+  .timeline, .grp-list { --rail: 67px; }
+  .detail { padding: 4px 12px 12px; }
+  .opts { padding-left: 90px; }
 
   .contact-sheet { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 

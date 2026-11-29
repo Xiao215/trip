@@ -1409,24 +1409,22 @@ function segLi(s,cur,inGrp){
   b.setAttribute("role","button");b.tabIndex=0;b.setAttribute("aria-expanded","false");
 
   if(s.t==="move"){
-    /* A move is a small connector between stop cards: mode, time and distance, then the from → to
+    /* A move is a small note on the rail: mode, time and distance, then the from → to
        route (always shown for flights and ferries, on hover only for short hops). */
     var dm=dur(s),wkm=inGrp&&s.mode==="walk"?walkKm(s):0,alCodes=s.mode==="flight"?detectAirlines(s.note||""):[];
     var alTag=alCodes.length?'<span class="mv-al">'+alCodes.map(function(c){return airlineBadge(c,"","mv-logo");}).join("")+esc(alCodes.map(function(c){return AIRLINES[c].name;}).join("/"))+"</span> · ":"";
     var distPart=s.km?s.km+" km":(wkm?wkm+" km":"");
     var far=s.mode==="flight"||s.mode==="ferry";
     var mvBits=[mode(s.mode),s.mode==="flight"&&s.start?s.start:"",dm?hmS(dm):"",distPart].filter(Boolean).join(" · ");
-    b.innerHTML='<span class="mv-ic" title="'+esc(mode(s.mode))+'">'+(ICON[s.mode]||ICON.drive)+'</span>'+
+    b.innerHTML='<span class="t"></span><span class="mv-ic" title="'+esc(mode(s.mode))+'">'+(ICON[s.mode]||ICON.drive)+'</span>'+
       '<span class="n"><span class="mv-meta">'+esc(mvBits)+'</span><span class="mv-rt'+(far?" far":"")+'">'+alTag+moveLabel(s)+'</span></span>'+
       ICON.chev;
   }else{
     var len=s.start&&s.end&&s.start!==s.end?hmS(dur(s)):s.mins?hmS(s.mins):"",kl=kindLabel(s.kind);
-    var pills=(cur&&cur.i===s.i?'<span class="pill now">'+esc(U("现在"))+'</span>':'')+
-      (len?'<span class="pill num-p">'+esc(len)+'</span>':'')+(kl?'<span class="pill kd">'+esc(kl)+'</span>':'');
-    b.innerHTML='<span class="t">'+(s.start?'<b>'+esc(s.start)+'</b>':'')+(s.end&&s.end!==s.start?'<small>'+esc(s.end)+'</small>':'')+'</span>'+
-      '<span class="r-main"><span class="r-top"><span class="num">'+pad2(s.num)+'</span>'+
-      '<span class="n">'+tx(s.name||"[["+s.place+"]]")+'</span></span>'+
-      (pills?'<span class="s">'+pills+'</span>':'')+'</span>'+
+    var meta=[cur&&cur.i===s.i?'<span class="m-now">'+esc(U("现在"))+'</span>':'',len?'<span class="m-num">'+esc(len)+'</span>':'',kl?'<span class="kd">'+esc(kl)+'</span>':''].filter(Boolean).join(" · ");
+    b.innerHTML='<span class="t">'+(s.start?esc(s.start):'')+'</span><span class="num">'+pad2(s.num)+'</span>'+
+      '<span class="r-main"><span class="n">'+tx(s.name||"[["+s.place+"]]")+'</span>'+
+      (meta?'<span class="s">'+meta+'</span>':'')+'</span>'+
       ICON.chev;
   }
   b.addEventListener("click",function(){
@@ -1563,15 +1561,15 @@ function grpRow(run,cur){
   walks.forEach(function(w){wm+=dur(w);wkm+=walkKm(w);});
   var t0=first.start||"",t1=last.end||last.start||"",span=t0&&t1?(mins(t1)-mins(t0)+1440)%1440:0;
   var bits=[span?hmS(span):"",U("{n} 站",{n:st.length}),wm?U("步行 {t}",{t:hmS(wm)}):"",wkm?Math.round(wkm*10)/10+" km":""].filter(Boolean);
-  var pills=bits.map(function(x,k){return '<span class="pill'+(k?"":" kd")+(k===1?"":" num-p")+'">'+esc(x)+'</span>';}).join("");
+  var meta='<span class="kd m-num">'+esc(bits.join(" · "))+'</span>';
   var ends=[];run.forEach(function(x){var p=x.t==="stop"?x.place:null;if(p&&ends[ends.length-1]!==p)ends.push(p);});
   var loop=false;if(last.t==="move"){var e=last.path[last.path.length-1],b0=first.t==="move"?first.path[0]:first.place;if(e===b0)loop=true;else if(typeof e==="string"&&ends[ends.length-1]!==e)ends.push(e);}
   var chips=ends.map(function(p){return '<span class="grp-chip">'+tx("[["+p+"]]")+'</span>';}).concat(loop?['<span class="grp-chip back">'+esc(U("回到起点"))+'</span>']:[]).join('<span class="grp-ar">→</span>');
 
   var b=document.createElement("div");b.className="row grp-row";b.setAttribute("role","button");b.tabIndex=0;b.setAttribute("aria-expanded",open);
-  b.innerHTML='<span class="t">'+(t0?'<b>'+esc(t0)+'</b>':'')+(t1&&t1!==t0?'<small>'+esc(t1)+'</small>':'')+'</span>'+
-    '<span class="r-main"><span class="r-top"><span class="num">'+ICON.walk+'</span><span class="n">'+tx(first.group)+'</span></span>'+
-    '<span class="s">'+pills+'</span><span class="grp-chips">'+chips+'</span></span>'+
+  b.innerHTML='<span class="t">'+(t0?esc(t0):'')+'</span><span class="num">'+ICON.walk+'</span>'+
+    '<span class="r-main"><span class="n">'+tx(first.group)+'</span>'+
+    '<span class="s">'+meta+'</span><span class="grp-chips">'+chips+'</span></span>'+
     '<span class="r-side"><button type="button" class="btn-secondary btn-ic grp-ask" title="'+esc(U("询问助手"))+'" aria-label="'+esc(U("询问助手"))+'">'+ICON.ask+'</button>'+ICON.chev+'</span>';
   li.appendChild(b);
 
@@ -2101,8 +2099,11 @@ function detail(s){
     d.querySelectorAll(".d-photo[data-k]").forEach(function(fig){
       fig.addEventListener("click",function(e){
         var ph=cur[+fig.dataset.k];if(!ph)return;
-        var g=cur.length>3?cur.map(function(p){return {s:s,ph:p,date:state.date};}):dayGallery(day());
-        if(!g.length)g=cur.map(function(p){return {s:s,ph:p,date:state.date};});
+        var own=cur.map(function(p){return {s:s,ph:p,date:state.date};});
+        var g=cur.length>3?own:dayGallery(day());
+        /* The day gallery only holds scenic stops; a food or stay stop's photo isn't in it, so fall
+           back to this stop's own photos rather than opening some other stop's picture. */
+        if(galleryIndex(g,ph)<0)g=own;
         openLb(g,galleryIndex(g,ph));
       });
     });
@@ -2283,7 +2284,7 @@ function dayGallery(D){
   });
   return out;
 }
-function galleryIndex(list,ph){for(var i=0;i<list.length;i++)if(list[i].ph===ph)return i;return 0;}
+function galleryIndex(list,ph){for(var i=0;i<list.length;i++)if(list[i].ph===ph||(ph&&list[i].ph&&list[i].ph.src===ph.src))return i;return -1;}
 function heroOf(D){
   var ps=dayStops(D);if(!ps.length)return null;
   if(D.hero){var h=ps.filter(function(x){return x.s.place===D.hero;})[0];if(h)return h;}
@@ -2311,7 +2312,7 @@ function renderHero(){
 }
 $("hero").addEventListener("click",function(e){
   var t=e.target.closest(".ht");if(t){select(+t.dataset.i,false);return;}
-  if(e.target.closest("[data-lb]")){var D=day(),g=dayGallery(D);if(g.length)openLb(g,galleryIndex(g,heroOf(D).ph));}
+  if(e.target.closest("[data-lb]")){var D=day(),g=dayGallery(D);if(g.length)openLb(g,Math.max(0,galleryIndex(g,heroOf(D).ph)));}
 });
 
 /* ---------- View 2.5: City & Landmark Deep-Dive Guide (#guideView) ---------- */
