@@ -2071,7 +2071,10 @@ function detail(s){
   /* The row header already shows a stop's times, length and kind; a move's header shows its length,
      so only a move's clock times are added here. */
   var fl=extractFlights(s),shortFacts=fl.facts.filter(isShortFact),longFacts=fl.facts.filter(function(f){return !isShortFact(f);});
-  var side='<aside class="d-side">'+(s.t==="move"&&when?'<div class="d-when mono">'+esc(mode(s.mode)+" · "+when)+'</div>':'')+
+  /* A plain leg (drive, walk, bus… with no ticket card) reads as a note under its row: the text lines
+     up with the row title, then one quiet line with the clock times and small buttons. */
+  var lite=s.t==="move"&&!fl.flights.length;
+  var side='<aside class="d-side">'+(s.t==="move"&&when?'<div class="d-when mono">'+esc((lite?"":mode(s.mode)+" · ")+when.replace("–"," – "))+'</div>':'')+
     '<dl class="d-kv">'+shortFacts.map(factRow).join("")+'</dl>'+
     '<div class="d-acts">'+pri+'<div class="d-acts-row actions">'+acts.join("")+'</div></div></aside>';
 
@@ -2089,7 +2092,7 @@ function detail(s){
       }).join("")+'</dl></section>';
   }
 
-  h='<div class="dx'+(!phs.length&&!txt?" solo":"")+'"><div class="d-main">'+(phs.length?photoGrid(phs):"")+
+  h='<div class="dx'+(lite?" lite":(!phs.length&&!txt?" solo":""))+'"><div class="d-main">'+(phs.length?photoGrid(phs):"")+
     (txt?'<div class="d-text">'+txt+'</div>':'')+'</div>'+side+'<div class="detail-map"></div>'+story+'</div>';
 
   d.innerHTML=h;
