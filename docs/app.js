@@ -67,6 +67,7 @@ function addDays(d,n){return new Date(Date.parse(d+"T12:00:00Z")+n*864e5).toISOS
 function wkday(d){return new Date(d+"T12:00:00Z").getUTCDay();}
 function md(d){return (+d.slice(5,7))+"/"+(+d.slice(8,10));}
 function mdPad(d){return d.slice(5,7)+"/"+d.slice(8,10);}
+function dShort(n){return en()?n+"d":n+" 天";}
 function cnDate(d){return en()?MON[+d.slice(5,7)-1]+" "+(+d.slice(8,10)):(+d.slice(5,7))+"月"+(+d.slice(8,10))+"日";}
 
 function sunTimes(date,lat,lon,tz){
@@ -675,7 +676,7 @@ function renderHeader(){
   var multi=cNames.length>1;
   $("eyebrow").textContent=multi?ttl:"";
   $("eyebrow").hidden=!multi||!ttl;
-  $("title").textContent=multi?cNames.join(" · "):(ttl||cNames[0]||"");
+  $("title").textContent=multi?cNames.join("\u00a0· "):(ttl||cNames[0]||"");
   var d0=T.dates.start,d1=T.dates.end;
   $("ovDates").textContent=cnDate(d0)+" – "+cnDate(d1)+(en()?", "+d1.slice(0,4):"")+" · "+U("{d} 天 {n} 晚",{d:S.days,n:S.nights});
   $("lede").innerHTML=tx(T.lede);
@@ -695,21 +696,26 @@ function renderHeader(){
   DATES.forEach(function(d){var c=cOf(d),r=runs[runs.length-1];if(r&&r.c===c)r.n++;else runs.push({c:c,from:d,n:1});});
   $("ovRoute").innerHTML=runs.length>1?runs.map(function(r){
     var co=T.countries[r.c]||{},nm=en()?(co.en||r.c):(co.zh||co.en||r.c);
-    return '<button type="button" data-date="'+esc(r.from)+'" style="flex:'+r.n+';--c:'+esc(co.color||"#1f5678")+'" title="'+esc(nm+" · "+md(r.from)+" · "+U("{d} 天",{d:r.n}))+'">'+
-      '<span>'+esc(nm)+'</span><small>'+esc(md(r.from)+" · "+U("{d} 天",{d:r.n}))+'</small></button>';
+    /* A short leg gets a narrow chip: it swaps to a one-character (中文) or country-code (EN) label
+       there instead of an ellipsis, so every country stays readable. */
+    var ab=en()?String(r.c||nm).slice(0,2).toUpperCase():Array.from(nm)[0];
+    var full=nm+" · "+md(r.from)+" · "+U("{d} 天",{d:r.n});
+    return '<button type="button" data-date="'+esc(r.from)+'" style="flex:'+r.n+';--c:'+esc(co.color||"#1f5678")+'" title="'+esc(full)+'" aria-label="'+esc(full)+'">'+
+      '<span class="rt-full">'+esc(nm)+'</span><span class="rt-ab" aria-hidden="true">'+esc(ab)+'</span><small>'+esc(md(r.from)+" · "+U("{d} 天",{d:r.n}))+'</small></button>';
   }).join(""):"";
   $("ovRoute").hidden=runs.length<2;
+  fitRoute();
 
   var nextBk=P.later[0]||P.now[0]||null,open=P.shown.length-P.booked.length;
   var nx="";
   if(live){
     nx='<span class="ov-lbl">'+esc(U("今天"))+'</span><b class="ov-next-t">'+tx(BYDATE[live].title)+'</b>';
   }else if(nextBk){
-    var shortBk=plain(nextBk.what).split(/[:：]/)[0].trim(),od=nextBk.opens&&nextBk.opens.slice(0,10);
+    var shortBk=bkShort(nextBk.what),od=nextBk.opens&&nextBk.opens.slice(0,10);
     var when=od&&od>today?U("{d}起开放（{n} 天后）",{d:cnDate(od),n:daysBetween(today,od)}):U("现在可订");
     nx='<span class="ov-lbl">'+esc(U("下一件事"))+'</span>'+
-      '<button type="button" class="ov-next-t" data-booking="'+esc(nextBk.id)+'">'+esc(shortBk)+' · '+esc(when)+'</button>'+
-      '<p>'+(nextBk.when?tx(nextBk.when)+' ':'')+(open>1?esc(U("另有 {n} 项预订还没完成。",{n:open-1})):'')+'</p>';
+      '<button type="button" class="ov-next-t" data-booking="'+esc(nextBk.id)+'">'+esc(shortBk)+' · <span class="nw">'+esc(when)+'</span></button>'+
+      '<p>'+(nextBk.when?tx(nextBk.when)+(open>1&&!/[。.!！?？]\s*$/.test(plain(nextBk.when))?(en()?". ":"。"):" "):'')+(open>1?esc(U("另有 {n} 项预订还没完成。",{n:open-1})):'')+'</p>';
   }else if(P.shown.length){
     nx='<span class="ov-lbl ok">'+esc(U("准备"))+'</span><b class="ov-next-t">'+esc(U("全部 {n} 项预订已完成",{n:P.shown.length}))+'</b>';
   }
@@ -720,6 +726,18 @@ function renderHeader(){
   var pts=allPts();
   $("mapDirBtn").href=pts.length>1?gRoute([pts[0],pts[pts.length-1]],S.driveCnt?"driving":"transit"):"https://www.google.com/maps";
 }
+
+/* A ribbon chip too narrow for its country's whole name shows the short label instead. */
+function fitRoute(){
+  var box=$("ovRoute");if(!box||box.hidden)return;
+  box.querySelectorAll("button").forEach(function(b){b.classList.remove("short","nosub");});
+  box.querySelectorAll("button").forEach(function(b){
+    var f=b.querySelector(".rt-full"),sm=b.querySelector("small");
+    if(f&&f.scrollWidth>f.clientWidth+1)b.classList.add("short");
+    else if(sm&&sm.offsetWidth&&sm.scrollWidth>sm.clientWidth+1)b.classList.add("nosub");
+  });
+}
+if(window.ResizeObserver)new ResizeObserver(function(){fitRoute();}).observe($("ovRoute"));
 
 /* ---------- 6-Tile Telemetry Card (#funNums) ---------- */
 function fmtLat(v){return Math.abs(v).toFixed(1)+"°"+(v>=0?"N":"S");}
@@ -766,11 +784,14 @@ function renderFunNums(){
     {cls:"ice",ic:ICON.north,act:latAct,lbl:latLbl,val:latVal,sub:latSub},
     {cls:"sun",ic:ICON.sun,act:'data-date="'+esc(S.maxSunDate)+'"',lbl:U(isSummer?"盛夏日照":"沿途日照"),val:"~"+S.sunHrs+" h",sub:U("最长白昼 {t}（{d}）",{t:hmS(S.maxSunLen),d:md(S.maxSunDate)})}
   ];
+  /* A number stays on the same line as its unit ("8 渡轮", "83 km"). */
+  function nb(v){return String(v==null?"":v).replace(/(\d) /g,"$1\u00a0");}
+  tiles.forEach(function(t){t.val=nb(t.val);t.sub=nb(t.sub);});
   box.innerHTML=tiles.map(function(t){
     return '<button type="button" class="fn-cell'+(t.cls?" "+t.cls:"")+'" '+t.act+'>'+
       '<span class="fn-lbl">'+esc(t.lbl)+'</span>'+
       '<span class="fn-val">'+esc(t.val)+'</span>'+
-      '<span class="fn-sub">'+esc(t.sub)+'</span></button>';
+      '<span class="fn-sub"'+(t.sub?' title="'+esc(t.sub)+'"':'')+'>'+esc(t.sub)+'</span></button>';
   }).join("");
 }
 
@@ -898,7 +919,7 @@ function renderAll(){
   $("legs").innerHTML=T.legs.map(function(l,li){
     var n=daysBetween(l.from,l.to)+1,lp=legPhotos(l).slice(0,4);
     var col=(T.countries[l.c]||{}).color||"#1f5678";
-    var spanMono="0"+(li+1)+" · "+mdPad(l.from)+"–"+mdPad(l.to)+" · "+n+"D";
+    var spanMono="0"+(li+1)+" · "+mdPad(l.from)+"–"+mdPad(l.to)+" · "+dShort(n);
     return '<details class="leg-row" style="--c:'+esc(col)+'" data-leg-idx="'+li+'">'+
       '<summary class="leg-sum">'+
         '<span class="leg-meta mono">'+esc(spanMono)+'</span>'+
@@ -907,7 +928,7 @@ function renderAll(){
       '</summary>'+
       '<div class="leg-body">'+
         (lp.length?'<div class="leg-imgs">'+lp.map(function(x,k){
-          return '<figure class="img-frame leg-img" data-leg="'+li+'" data-k="'+k+'"><span class="img-tag">'+esc(mdPad(x.date||l.from))+'</span>'+img(x.ph,600)+'</figure>';
+          return '<figure class="img-frame leg-img" tabindex="0" role="button" data-leg="'+li+'" data-k="'+k+'"><span class="img-tag">'+esc(mdPad(x.date||l.from))+'</span>'+img(x.ph,600)+'</figure>';
         }).join("")+'</div>':'')+
         (l.items&&l.items.length?'<ul class="leg-days-ul">'+l.items.map(function(x){return '<li>'+tx(x)+'</li>';}).join("")+'</ul>':'')+
         '<div><button type="button" class="text-link" data-date="'+esc(l.from)+'">'+esc(U("进入该段 →"))+' ('+cnDate(l.from)+')</button></div>'+
@@ -1070,7 +1091,7 @@ function renderReady(){
     var dt=b.opens.slice(0,10),n=daysBetween(P.today,dt);
     rows.push('<button type="button" class="kv-row" data-booking="'+esc(b.id)+'">'+
       '<span class="kv-label"><span class="dot sky"></span><span>'+esc(plain(b.what))+'</span></span>'+
-      '<span class="kv-right">'+mdPad(dt)+' · '+(n<=0?U("今天开放"):n+"D")+'</span></button>');
+      '<span class="kv-right">'+mdPad(dt)+' · '+(n<=0?U("今天开放"):dShort(n))+'</span></button>');
   });
   P.now.slice(0,4).forEach(function(b){
     rows.push('<button type="button" class="kv-row" data-booking="'+esc(b.id)+'">'+
@@ -1213,7 +1234,9 @@ $("strip").addEventListener("click",function(e){var b=e.target.closest("[data-da
 $("prevDay").addEventListener("click",function(){var i=DATES.indexOf(state.date);if(i>0)setView("day",DATES[i-1]);});
 $("nextDay").addEventListener("click",function(){var i=DATES.indexOf(state.date);if(i<DATES.length-1)setView("day",DATES[i+1]);});
 document.addEventListener("keydown",function(e){
-  if(state.view!=="day"||e.metaKey||e.ctrlKey||e.altKey||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||""))return;
+  if(state.view!=="day"||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||""))return;
+  /* Not while the assistant or the currency menu is open over the page: the arrows belong to them. */
+  var ch=$("chat");if((ch&&ch.dataset.open==="true")||!$("curMenu").hidden||(document.activeElement&&document.activeElement.isContentEditable))return;
   if(e.key==="ArrowLeft")$("prevDay").click();else if(e.key==="ArrowRight")$("nextDay").click();
 });
 function markStrip(){
@@ -2271,7 +2294,7 @@ function photoGrid(phs,optK){
   var tag=phs.length>1?'<span class="img-tag">'+phs.length+(en()?" PHOTOS":" 张")+'</span>':"";
   return '<div class="d-photos-block"><div class="d-photos n'+show.length+'">'+show.map(function(ph,k){
     var more=(extra>0&&k===show.length-1)?'<span class="d-photo-more">+'+extra+'</span>':"";
-    return '<div class="d-photo-wrap"><figure class="img-frame d-photo"'+oa+' data-k="'+k+'">'+(k===0?tag:"")+img(ph,k?600:1200)+more+'</figure></div>';
+    return '<div class="d-photo-wrap"><figure class="img-frame d-photo" tabindex="0" role="button"'+oa+' data-k="'+k+'">'+(k===0?tag:"")+img(ph,k?600:1200)+more+'</figure></div>';
   }).join("")+'</div></div>';
 }
 
@@ -2315,7 +2338,7 @@ function renderHero(){
     return '<button type="button" class="ht'+(x.s.place===h.s.place?" on":"")+'" data-i="'+x.s.i+'" title="'+esc(plain(x.s.name||"[["+x.s.place+"]]"))+'">'+
       img(x.ph,240)+'<span>'+pad2(x.s.num)+'</span></button>';
   }).join("")+'</div>':"";
-  box.innerHTML='<figure class="img-frame hero-fig" data-lb="1"><span class="img-tag"><span class="dot" style="--c:'+esc(col)+'"></span>'+esc(tag)+'</span>'+img(h.ph,1600,"hero-img",true)+'</figure>'+switchers;
+  box.innerHTML='<figure class="img-frame hero-fig" tabindex="0" role="button" data-lb="1"><span class="img-tag"><span class="dot" style="--c:'+esc(col)+'"></span>'+esc(tag)+'</span>'+img(h.ph,1600,"hero-img",true)+'</figure>'+switchers;
 }
 $("hero").addEventListener("click",function(e){
   var t=e.target.closest(".ht");if(t){select(+t.dataset.i,false);return;}
@@ -2824,7 +2847,7 @@ function renderPhotos(){
     var tag=x.dayIdx?(en()?"DAY "+pad2(x.dayIdx)+" · "+mdPad(x.date):"第 "+pad2(x.dayIdx)+" 天 · "+mdPad(x.date)):pn(x.c,true);
     var kindLbl=kindLabel(x.kind);
     return '<div class="plate" style="--c:'+esc(col)+'">'+
-      '<figure class="img-frame" data-arch-k="'+k+'"><span class="img-tag"><span class="dot" style="--c:'+esc(col)+'"></span>'+esc(tag)+'</span>'+img(x.ph,600)+'</figure>'+
+      '<figure class="img-frame" tabindex="0" role="button" data-arch-k="'+k+'"><span class="img-tag"><span class="dot" style="--c:'+esc(col)+'"></span>'+esc(tag)+'</span>'+img(x.ph,600)+'</figure>'+
       '<div class="plate-cap">'+
         '<div class="plate-top"><span class="plate-name">'+pn(x.place)+'</span>'+
           (x.date?'<button type="button" class="text-link" style="font-size:11.5px" data-arch-go="'+esc(x.place)+'" data-date="'+esc(x.date)+'">'+esc(U("第 {n} 天 →",{n:pad2(x.dayIdx)}))+'</button>':'')+
@@ -2870,10 +2893,19 @@ function preloadLb(j){
 }
 function openLb(list,i){
   if(!list||!list.length)return;
+  if($("lb").hidden)LB.back=document.activeElement;
   LB.list=list;LB.i=i||0;showLb();
   $("lb").hidden=false;document.body.classList.add("lb-open");$("lbClose").focus();
 }
-function closeLb(){$("lb").hidden=true;document.body.classList.remove("lb-open");}
+/* Photos that open the lightbox are role=button figures: Enter or Space opens them too. */
+document.addEventListener("keydown",function(e){
+  if((e.key==="Enter"||e.key===" ")&&e.target.matches&&e.target.matches('figure.img-frame[role="button"]')){e.preventDefault();e.target.click();}
+});
+/* Closing puts keyboard focus back on the photo or button that opened it. */
+function closeLb(){
+  $("lb").hidden=true;document.body.classList.remove("lb-open");
+  var b=LB.back;LB.back=null;if(b&&b.isConnected&&b.focus)b.focus({preventScroll:true});
+}
 function showLb(){
   var x=LB.list[LB.i];if(!x)return;
   var im=$("lbImg"),full=sized(x.ph.src,lbW()),seq=++LB.seq,have=shownCopy(full);
@@ -2990,7 +3022,7 @@ function renderPaceSum(){
   var c=[0,0,0,0],best=null;
   DATES.forEach(function(d){c[lvOf(d)]++;var r=fullRun(d);if(r&&(!best||r.n>best.n))best=r;});
   var h='<span class="mono">'+esc(U("节奏"))+'</span>'+[1,2,3].map(function(lv){
-    return '<span class="mono" style="display:inline-flex;align-items:center;gap:6px">'+paceMeter(lv)+' '+esc(U(PACEN[lv]))+' '+c[lv]+'D</span>';
+    return '<span class="mono" style="display:inline-flex;align-items:center;gap:6px">'+paceMeter(lv)+' '+esc(U(PACEN[lv]))+' '+esc(dShort(c[lv]))+'</span>';
   }).join("");
   if(best&&best.n>=3)h+='<button type="button" class="text-link" data-date="'+best.from+'">'+esc(U("连续 {n} 天高强度（{a}–{b}）",{n:best.n,a:md(best.from),b:md(best.to)}))+' →</button>';
   $("paceSum").innerHTML=h;
@@ -3131,7 +3163,7 @@ function renderGlance(){
   var bk=D?dayBookings(d):[];
   if(bk.length){
     h+='<div class="glance-bar"><span class="glance-lbl">'+esc(U("当日预订"))+'</span>'+bk.map(function(x){
-      var fullWhat=plain(x.b.what),shortWhat=fullWhat.split(/[:：]/)[0].trim();
+      var fullWhat=plain(x.b.what),shortWhat=bkShort(x.b.what);
       return '<button type="button" class="tag-chip '+(x.done?"ok":"warn")+'" data-booking="'+esc(x.b.id)+'" title="'+esc(fullWhat)+'">'+
         '<span class="dot '+(x.done?"emerald":"amber")+'"></span><span>'+esc(shortWhat)+' · '+esc(U(x.done?"已订":"待订"))+'</span></button>';
     }).join("")+'</div>';
@@ -3259,6 +3291,8 @@ function bkGroupOf(b,today){
   if(m&&+m[1]>=2)return "months";
   return "close";
 }
+/* A booking's short name: the part before its first "：" or ": ", never a time such as 20:05. */
+function bkShort(what){return plain(what).split(/：|:(?!\d)/)[0].trim();}
 function bkMonths(b){var m=String(b.badge||"").match(/提前\s*(\d+)\s*(个)?月/);return m?+m[1]:0;}
 function bkWhen(b){
   var f=plain(b.for||"");if(!f)return "";
@@ -3342,7 +3376,7 @@ function renderPrep(){
     var od=nx.opens.slice(0,10),left=daysBetween(today,od);
     nxHtml='<button type="button" class="bk-next" data-open-booking="'+esc(nx.id)+'">'+
       '<span class="bk-cal"><small>'+esc(en()?MON[+od.slice(5,7)-1]:(+od.slice(5,7))+" 月")+'</small><b>'+(+od.slice(8,10))+'</b></span>'+
-      '<span class="bk-next-t"><b>'+esc(plain(nx.what).split(/[:：]/)[0].trim())+' · '+esc(U("{d} 开放",{d:cnDate(od)}))+'</b>'+(nx.when?'<small>'+tx(nx.when)+'</small>':'')+'</span>'+
+      '<span class="bk-next-t"><b>'+esc(bkShort(nx.what))+' · '+esc(U("{d} 开放",{d:cnDate(od)}))+'</b>'+(nx.when?'<small>'+tx(nx.when)+'</small>':'')+'</span>'+
       '<span class="bk-left">'+esc(left>1?U("还有 {n} 天",{n:left}):left===1?U("明天"):U("今天"))+'</span></button>';
   }
 
@@ -3877,7 +3911,7 @@ function renderCur(){
       '<svg class="cur-check" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg></button>';
   }).join("");
   var when=FXAT?new Date(FXAT):null;
-  h+='<div class="cur-foot">'+esc(when?U("汇率约数 · {d}",{d:when.toISOString().slice(0,10)}):U("汇率为约数"))+'</div>';
+  h+='<div class="cur-foot">'+esc(when?U("汇率约数 · {d}",{d:when.getFullYear()+"-"+pad2(when.getMonth()+1)+"-"+pad2(when.getDate())}):U("汇率为约数"))+'</div>';
   $("curMenu").innerHTML=h;
 }
 function curOpen(on){
@@ -4004,7 +4038,7 @@ function renderMoney(){
     g='<form class="mny-gate" id="mnyCode">'+
       '<p style="color:var(--text-dim);font-size:13.5px">'+esc(U("共享账本需要行程访问码才能同步团队账目。"))+'</p>'+
       '<div class="mny-row">'+
-        '<input class="field" type="password" id="mnyCodeIn" autocomplete="off" placeholder="'+esc(U("输入访问码"))+'" aria-label="'+esc(U("访问码"))+'" style="width:220px">'+
+        '<input class="field" type="password" id="mnyCodeIn" autocomplete="off" placeholder="'+esc(U("输入访问码"))+'" aria-label="'+esc(U("访问码"))+'" style="flex:1 1 150px;min-width:0;max-width:240px">'+
         '<button class="btn-primary" type="submit">'+esc(U("解锁账本"))+'</button>'+
       '</div>'+
       '<span class="mny-err" id="mnyCodeErr" role="alert"></span></form>';
