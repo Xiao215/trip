@@ -2841,7 +2841,29 @@ $("photosView").addEventListener("click",function(e){
 });
 
 /* Lightbox */
-var LB={list:[],i:0};
+var LB={list:[],i:0,seq:0};
+/* The lightbox shows at once: it starts from the copy of the photo already decoded on the page (a
+   thumbnail or card image), at the right size, then swaps in the sharp one once that has loaded and
+   decoded. The sharp one fits the screen (1200 on phones, which the offline download also keeps),
+   and the photos either side are fetched while you look. */
+function lbW(){
+  var px=Math.min(window.innerWidth-128,(window.innerHeight-110)*1.6)*(window.devicePixelRatio||1);
+  return px<=1200?1200:px<=1600?1600:2000;
+}
+function photoKey(u){return String(u||"").split("?")[0].replace(/\/\d+px-/,"/px-");}
+function shownCopy(full){
+  var key=photoKey(full),best=null;
+  for(var i=0;i<document.images.length;i++){
+    var m=document.images[i];if(m.id==="lbImg"||!m.complete||!m.naturalWidth)continue;
+    var u=m.currentSrc||m.src;
+    if(photoKey(u)===key&&(!best||m.naturalWidth>best.naturalWidth))best=m;
+  }
+  return best;
+}
+function preloadLb(j){
+  var x=LB.list[(j+LB.list.length)%LB.list.length];if(!x)return;
+  var p=new Image();p.decoding="async";p.src=sized(x.ph.src,lbW());
+}
 function openLb(list,i){
   if(!list||!list.length)return;
   LB.list=list;LB.i=i||0;showLb();
@@ -2850,8 +2872,27 @@ function openLb(list,i){
 function closeLb(){$("lb").hidden=true;document.body.classList.remove("lb-open");}
 function showLb(){
   var x=LB.list[LB.i];if(!x)return;
-  var im=$("lbImg");im.classList.remove("ok");im.onload=function(){im.classList.add("ok");};
-  im.src=sized(x.ph.src,2000);im.alt=x.ph.alt||"";
+  var im=$("lbImg"),full=sized(x.ph.src,lbW()),seq=++LB.seq,have=shownCopy(full);
+  var r=x.ph.w&&x.ph.h?x.ph.w/x.ph.h:have?have.naturalWidth/have.naturalHeight:0;
+  im.style.width=r?"min(100%, calc((100dvh - 110px) * "+r.toFixed(4)+"))":"";
+  im.alt=x.ph.alt||"";im.onload=null;
+  function neighbours(){if(seq===LB.seq&&LB.list.length>1){preloadLb(LB.i+1);preloadLb(LB.i-1);}}
+  if(have&&(have.currentSrc||have.src)===full){im.src=full;im.classList.add("ok");neighbours();}
+  else{
+    if(have){im.src=have.currentSrc||have.src;im.classList.add("ok");}
+    else{im.classList.remove("ok");im.removeAttribute("src");}
+    var pre=new Image();pre.decoding="async";
+    pre.onload=function(){
+      /* Swap once decoded, so the sharp photo lands without a flash; decode() can stall in some
+         browsers, so swap after 200 ms regardless. */
+      var done=false;
+      function swap(){if(done||seq!==LB.seq)return;done=true;im.src=full;im.classList.add("ok");neighbours();}
+      if(pre.decode)pre.decode().then(swap,swap);else swap();
+      setTimeout(swap,200);
+    };
+    pre.onerror=function(){if(seq===LB.seq&&!have){im.src=full;im.onload=function(){im.classList.add("ok");};}};
+    pre.src=full;
+  }
   var pName=x.s?(x.s.name?tx(x.s.name):pn(x.s.place)):pn(x.place);
   var dt=x.date||null,dIdx=dt?dayNum(dt):null;
   $("lbCap").innerHTML='<b>'+pName+'</b>'+
