@@ -919,10 +919,10 @@ function renderAll(){
   $("legs").innerHTML=T.legs.map(function(l,li){
     var n=daysBetween(l.from,l.to)+1,lp=legPhotos(l).slice(0,4);
     var col=(T.countries[l.c]||{}).color||"#1f5678";
-    var spanMono="0"+(li+1)+" · "+mdPad(l.from)+"–"+mdPad(l.to)+" · "+dShort(n);
+    var spanMono=esc("0"+(li+1)+" · "+mdPad(l.from)+"–"+mdPad(l.to))+'<span class="leg-d">'+esc(dShort(n))+'</span>';
     return '<details class="leg-row" style="--c:'+esc(col)+'" data-leg-idx="'+li+'">'+
       '<summary class="leg-sum">'+
-        '<span class="leg-meta mono">'+esc(spanMono)+'</span>'+
+        '<span class="leg-meta mono">'+spanMono+'</span>'+
         '<span class="leg-main"><span class="leg-title">'+tx(l.title)+'</span>'+(l.body?'<span class="leg-brief">'+tx(l.body)+'</span>':'')+'</span>'+
         '<span class="leg-right"><span class="mono">'+esc(U("展开详情"))+'</span><svg class="b-chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></span>'+
       '</summary>'+
@@ -1392,6 +1392,20 @@ function renderDay(){
     if(window.tripChat)window.tripChat.ask(cnDate(d)+" ("+wk(d)+") "+U("这一天尚在规划中"));
   });
 }
+
+/* The rail runs from the first badge to the last one, not past it: its ends are measured from the
+   badges (stop number, move icon or walking-group badge) whenever the list changes size. */
+function fitRail(){
+  var lists=[$("rows")].concat([].slice.call(document.querySelectorAll("#rows .grp-list")));
+  lists.forEach(function(ol){
+    var rows=[].slice.call(ol.children).map(function(li){return li.querySelector(":scope > .row > :nth-child(2)");}).filter(Boolean);
+    if(!rows.length||!ol.offsetHeight)return;
+    var box=ol.getBoundingClientRect(),a=rows[0].getBoundingClientRect(),z=rows[rows.length-1].getBoundingClientRect();
+    ol.style.setProperty("--rail-t",Math.max(0,Math.round(a.top+a.height/2-box.top))+"px");
+    ol.style.setProperty("--rail-b",Math.max(0,Math.round(box.bottom-(z.top+z.height/2)))+"px");
+  });
+}
+if(window.ResizeObserver)new ResizeObserver(function(){fitRail();}).observe($("rows"));
 
 function renderRows(){
   var D=day(),ol=$("rows");
@@ -2938,6 +2952,17 @@ function showLb(){
 }
 function stepLb(d){LB.i=(LB.i+d+LB.list.length)%LB.list.length;showLb();}
 $("lbClose").addEventListener("click",closeLb);
+/* On a phone, swipe sideways for the next or previous photo, and down to close. */
+(function(){
+  var x0=null,y0=0,t0=0;
+  $("lb").addEventListener("touchstart",function(e){if(e.touches.length!==1){x0=null;return;}x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=Date.now();},{passive:true});
+  $("lb").addEventListener("touchend",function(e){
+    if(x0==null)return;var t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;
+    if(Date.now()-t0>800)return;
+    if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5&&LB.list.length>1){stepLb(dx<0?1:-1);}
+    else if(dy>90&&Math.abs(dy)>Math.abs(dx)*1.5){closeLb();}
+  },{passive:true});
+})();
 $("lbPrev").addEventListener("click",function(){stepLb(-1);});
 $("lbNext").addEventListener("click",function(){stepLb(1);});
 $("lbCap").addEventListener("click",function(e){
@@ -3852,6 +3877,7 @@ function applyStatic(){
   ["placeholder","title","aria-label"].forEach(function(at){
     document.querySelectorAll("[data-i18n-"+at+"]").forEach(function(el){el.setAttribute(at,U(el.getAttribute("data-i18n-"+at)));});
   });
+  document.querySelectorAll(".nav-tab").forEach(function(t){var l=t.querySelector(".lbl");if(l)t.title=l.textContent;});
 }
 function applyNames(){
   document.querySelectorAll(".names button").forEach(function(b){b.setAttribute("aria-checked",b.dataset.nm===NM);});

@@ -619,6 +619,13 @@ code {
 .cur {
   position: relative;
 }
+/* On a phone the currency button sits mid-bar, too far left for a menu hung from its own right
+   edge: hang the menu from the right end of the controls instead, so it stays on screen. */
+@media (max-width: 560px) {
+  .nav-utils { position: relative; }
+  .cur { position: static; }
+  .cur-menu { width: min(252px, calc(100vw - 24px)); }
+}
 
 .util-btn {
   display: inline-flex;
@@ -1940,6 +1947,8 @@ button.kv-row:hover {
 .leg-sum:hover { background: var(--surface-2); }
 
 .leg-meta { white-space: nowrap; color: var(--c, var(--fjord)); font-weight: 600; }
+/* The day count sits under the dates in the narrow date column, after them when the row stacks. */
+.leg-d { display: block; opacity: 0.8; }
 .leg-main { display: grid; gap: 3px; min-width: 0; }
 .leg-title { font-size: 15px; font-weight: 600; color: var(--text); }
 .leg-brief { font-size: 13px; color: var(--text-dim); }
@@ -2272,6 +2281,10 @@ button.kv-row:hover {
   transition: border-color var(--t-fast), background var(--t-fast);
 }
 
+/* A long booking name wraps inside its chip: keep it left-aligned, the dot beside the first line. */
+.tag-chip { text-align: left; }
+.tag-chip > .dot { align-self: flex-start; margin-top: 0.45em; flex-shrink: 0; }
+
 .tag-chip svg {
   width: 12px;
   height: 12px;
@@ -2310,8 +2323,8 @@ button.kv-row:hover {
   content: "";
   position: absolute;
   left: calc(var(--rail) - 0.75px);
-  top: 18px;
-  bottom: 18px;
+  top: var(--rail-t, 18px);
+  bottom: var(--rail-b, 18px);
   border-left: 1.5px solid var(--hairline-strong);
   pointer-events: none;
 }
@@ -2935,8 +2948,9 @@ summary {
 
 .opt-toggle {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: 6px;
+  text-align: left;
   padding: 3px 8px;
   margin-left: -8px;
   border-radius: var(--radius-sm);
@@ -3865,9 +3879,22 @@ html.vt-lang::view-transition-new(root) { animation-name: vt-lang-in; }
 .content.lang-fade { animation: lang-fade 0.24s ease-out; }
 @keyframes lang-fade { from { opacity: 0.35; } }
 
+/* A tab shown as an icon keeps its name for screen readers (and as its hover title, set in app.js). */
+.nav-tab { position: relative; }
+
+/* Narrow desktops and tablets: drop the counts first, then the names of the tabs that aren't open,
+   so all six tabs and the brand fit on the one bar. */
+@media (min-width: 821px) and (max-width: 1180px) {
+  .nav-tab small { display: none; }
+  .nav-tab { padding-inline: 10px; }
+}
+@media (min-width: 821px) and (max-width: 1040px) {
+  .nav-tab:not([aria-selected="true"]) .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+}
+
 @media (max-width: 560px) {
-  /* phones: tabs are icons, only the open one keeps its name */
-  .nav-tab:not([aria-selected="true"]) .lbl { display: none; }
+  /* phones: tabs are icons, only the open one keeps its name (read out, not shown) */
+  .nav-tab:not([aria-selected="true"]) .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
   .nav-tab .ni { width: 17px; height: 17px; }
 }
 
@@ -3981,6 +4008,8 @@ html.chat-held body { position: fixed; left: 0; right: 0; width: 100%; }
 
   .leg-sum { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 11px 13px; }
   .leg-meta { grid-column: 1; grid-row: 1; }
+  .leg-d { display: inline; }
+  .leg-d::before { content: " · "; }
   .leg-right { grid-column: 2; grid-row: 1; }
   .leg-main { grid-column: 1 / -1; grid-row: 2; }
   .leg-imgs { grid-template-columns: repeat(2, 1fr); }
