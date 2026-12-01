@@ -3396,6 +3396,8 @@ span.bk-ck.on { opacity: 0.7; }
 }
 
 .booking > summary::-webkit-details-marker { display: none; }
+/* Titles and costs stay selectable for copying (browsers make <summary> text unselectable). */
+.booking > summary .b-main { user-select: text; -webkit-user-select: text; }
 .booking > summary:hover .b-title { color: var(--fjord); }
 
 .b-main { min-width: 0; display: grid; gap: 2px; }
@@ -3424,6 +3426,9 @@ span.bk-ck.on { opacity: 0.7; }
 }
 .b-chev { margin-top: 4px; }
 .b-howsoon b { color: var(--text); font-weight: 600; margin-right: 8px; }
+.b-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.b-top .b-howsoon { min-width: 0; padding-top: 4px; }
+.b-ask { flex: none; height: 28px; padding: 0 10px; gap: 5px; }
 
 .b-chev {
   width: 15px;
