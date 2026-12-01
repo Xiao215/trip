@@ -176,7 +176,7 @@ var UIEN={
   "正在载入第 {d} 天照片 · {a} / {b}":"Loading Day {d} · {a} / {b} photos",
   "正在载入影像 · {a} / {b}":"Loading archive · {a} / {b} photos",
   "{p} 张照片 · 覆盖 {s} 处地点 · {a} – {b}":"{p} photographs across {s} places · {a} – {b}",
-  "全部":"All","全部照片":"All plates","每处一张":"One per place","第 {n} 天 →":"Day {n} →",
+  "全部":"All","全部照片":"All plates","每处一张":"One per place","第 {n} 天 →":"Day {n} →","第 {n} 天":"Day {n}","{n} 项待订":"{n} not booked yet",
   "全部同行人":"All travelers",
   "选择护照类型以筛选对应的签证、电子旅行授权与入境步骤（仅保存在本设备）。":"Select a passport profile to filter visa, travel authorization, and entry steps (saved on this device).",
   "选择护照以查看对应的签证与入境步骤":"Choose your passport for visa & entry steps",
@@ -1012,10 +1012,10 @@ function renderItinerarySection(){
       var stayTxt=esc(stayShort(d,D));
       return '<li><button type="button" class="itin-row'+(d===live?" today":"")+'" data-date="'+d+'">'+
         '<span class="itin-cbar" style="--c:'+esc(col)+'"></span>'+
-        '<span class="mono">D'+pad2(i+1)+' · '+mdPad(d)+'</span>'+
+        '<span class="itin-d"><b>'+esc(U("第 {n} 天",{n:i+1}))+'</b><small>'+esc(en()?wk(d)+", "+cnDate(d):md(d)+" "+wk(d))+'</small></span>'+
         thumb+
         '<span class="itin-main"><span class="itin-title">'+(D?tx(D.short||D.title):esc(U("规划中")))+'</span>'+(stayTxt?'<span class="itin-stay">'+stayTxt+'</span>':'')+'</span>'+
-        '<span class="itin-meta">'+(dk?'<span class="mono">'+dk+' KM</span>':'')+(D?paceMeter(d,true):'')+(openBk?'<span class="dot amber" title="'+openBk+' unbooked"></span>':'')+'</span>'+
+        '<span class="itin-meta">'+(dk?'<span class="mono">'+dk+' km</span>':'')+(D?paceMeter(d,true):'')+(openBk?'<span class="dot amber" title="'+esc(U("{n} 项待订",{n:openBk}))+'"></span>':'')+'</span>'+
       '</button></li>';
     }).join("")+'</ol>';
   }else{

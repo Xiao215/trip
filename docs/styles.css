@@ -1635,6 +1635,11 @@ button.ov-next-t:hover { color: var(--fjord); }
 .itin-title { font-size: 13.5px; font-weight: 500; }
 .itin-stay  { font-size: 12px; color: var(--text-faint); }
 .itin-meta  { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+/* The day's number over its date and weekday, written the page's way: 第 3 天 / 7/3 周六, Day 3 / Sat, Jul 3. */
+.itin-d { display: grid; gap: 1px; min-width: 0; line-height: 1.25; white-space: nowrap; }
+.itin-d b { font-size: 12.5px; font-weight: 600; color: var(--text); }
+.itin-d small { font-size: 11.5px; color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; }
+.itin-row.today .itin-d b { color: var(--fjord); }
 
 /* Pace 3-bar meter */
 .pm {
