@@ -2317,7 +2317,9 @@ function extractFlights(s){
   (s.facts||[]).forEach(function(f){var fl=parseFlightFact(f);if(fl)flights.push(fl);else rest.push(f);});
   if(!flights.length&&s.t==="move"&&s.mode==="flight"){var fm=flightFromMove(s,state.date);if(fm)flights.push(fm);}
   if(!flights.length&&s.t==="move"&&(s.mode==="train"||s.mode==="ferry")){var tm=transitFromMove(s,state.date);if(tm)flights.push(tm);}
-  if(!flights.length&&s.t==="stop"&&day()&&s.i!=null){
+  /* Only a departure or check-in stop (airport, terminal, the first stop after an overnight ferry) borrows the
+     ticket of the ride next to it; a meal, sight or stay beside a ferry is not about the ferry. */
+  if(!flights.length&&s.t==="stop"&&s.kind==="start"&&day()&&s.i!=null){
     var segs=day().segs,nx=segs[s.i+1],pv=segs[s.i-1];
     var adj=(nx&&nx.t==="move"&&(nx.mode==="flight"||nx.mode==="ferry"||(nx.mode==="train"&&dur(nx)>=120))&&nx.path&&nx.path[0]===s.place)?nx:
             (pv&&pv.t==="move"&&(pv.mode==="flight"||pv.mode==="ferry"||(pv.mode==="train"&&dur(pv)>=120))&&pv.path&&pv.path[pv.path.length-1]===s.place)?pv:null;
