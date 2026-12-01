@@ -3644,7 +3644,7 @@ span.bk-ck.on { opacity: 0.7; }
 
 body.lb-open { overflow: hidden; }
 .lb-fig { grid-column: 2; display: grid; justify-items: center; gap: 12px; max-height: 100dvh; padding: 24px 0; }
-.lb-fig img { max-width: 100%; max-height: calc(100dvh - 110px); object-fit: contain; border-radius: var(--radius); opacity: 0; transition: opacity 150ms ease; }
+.lb-fig img { height: auto; max-width: 100%; max-height: calc(100dvh - 110px); object-fit: contain; border-radius: var(--radius); opacity: 0; transition: opacity 150ms ease; }
 .lb-fig img.ok { opacity: 1; }
 .lb-fig figcaption { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 6px 14px; font-size: 13.5px; text-align: center; }
 .lb-n { color: #9ab0c1; }
