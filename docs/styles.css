@@ -2552,6 +2552,8 @@ li.open > .row.move .mv-rt { display: inline; }
 .tk-ty sup { font-size: 9px; color: var(--amber); margin-left: 1px; }
 :root[data-theme="dark"] .tk-ty .kd { color: color-mix(in srgb, var(--k, var(--fjord)) 55%, #ffffff); }
 .tk-ar { color: var(--text-faint); font-weight: 500; }
+/* A ride's from → to is its title: undo the short-move note style. */
+.row.move.tkr .n { display: block; font-size: 15px; font-weight: 600; line-height: 1.35; color: var(--text); white-space: normal; overflow: visible; }
 .tk-d {
   min-width: 0;
   font-size: 12.5px;
@@ -2570,13 +2572,21 @@ li.open > .row.move .mv-rt { display: inline; }
   justify-items: center;
   align-content: center;
   gap: 3px;
-  min-width: 80px;
-  max-width: 128px;
+  width: 112px;
   padding: 8px;
   text-align: center;
-  border-left: 2px dashed var(--hairline-strong);
+  position: relative;
   border-radius: 0 11px 11px 0;
   background: color-mix(in srgb, var(--k, var(--fjord)) 6%, var(--surface));
+}
+/* The tear line: a straight dashed rule that stops short of the ticket's edges. */
+.tk-stub::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 7px;
+  bottom: 7px;
+  border-left: 2px dashed var(--hairline-strong);
 }
 .tk-fig { font: 600 14px/1.2 var(--mono); font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--k, var(--fjord)) 85%, var(--text)); overflow-wrap: anywhere; }
 :root[data-theme="dark"] .tk-fig { color: color-mix(in srgb, var(--k, var(--fjord)) 55%, #ffffff); }
@@ -2603,7 +2613,7 @@ button.tk-st:hover { border-color: currentColor; }
 /* Opened: the row is the card now, so the ticket drops its own frame and the detail starts under
    a dashed tear line. */
 li.open > .row.tkr .tk { background: transparent; border-color: transparent; box-shadow: none; }
-li.open > .row.tkr .tk-stub { border-radius: 10px; }
+li.open > .row.tkr .tk-stub { border-radius: 0 10px 10px 0; }
 li.open > .row.tkr .tk-d { display: block; }
 .row.tkr ~ .detail-fold > .detail { border-top: 2px dashed var(--hairline-strong); padding-top: 14px; }
 
@@ -4177,7 +4187,7 @@ html.chat-held body { position: fixed; left: 0; right: 0; width: 100%; }
   .dx.lite { --lite-in: 78px; }
   .row.tkr { grid-template-columns: 40px 26px minmax(0, 1fr); }
   .tk-m { padding: 7px 10px 8px; }
-  .tk-stub { min-width: 68px; max-width: 96px; padding: 7px 6px; }
+  .tk-stub { width: 92px; padding: 7px 6px; }
   .tk-fig { font-size: 13px; }
   .ld-card.tr { grid-template-columns: minmax(0, 1fr); }
   .tr-big { width: 100%; height: 96px; }

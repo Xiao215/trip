@@ -1,6 +1,6 @@
 /* Offline copy of the trip planner (registered by app.js). */
 /* nt-guides: the deep-dive articles, which the page keeps itself (app.js fetchGuide) */
-var SHELL="nt-shell-v41",PHOTOS="nt-photos",FONTS="nt-fonts-v1",DATA="nt-data-v1",GUIDES="nt-guides",KEEP=[SHELL,PHOTOS,FONTS,DATA,GUIDES];
+var SHELL="nt-shell-v42",PHOTOS="nt-photos",FONTS="nt-fonts-v1",DATA="nt-data-v1",GUIDES="nt-guides",KEEP=[SHELL,PHOTOS,FONTS,DATA,GUIDES];
 var CORE=["./","index.html","tokens.css","styles.css","app.js","chat.js","config.js"];
 
 self.addEventListener("install",function(e){
