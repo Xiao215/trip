@@ -33,6 +33,12 @@ h1, h2, h3, h4, h5, h6 {
   color: var(--text);
   text-wrap: balance;
 }
+/* Chinese headings break only at their spaces (and around · or +), so a place name such as
+   瓦克斯霍尔姆 or 爱沙尼亚 never splits across two lines; a heading with no space still wraps. */
+:lang(zh) :is(h1, h2, .dn b) {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
 
 b, strong, th {
   font-weight: 600;
@@ -612,6 +618,13 @@ code {
 
 .cur {
   position: relative;
+}
+/* On a phone the currency button sits mid-bar, too far left for a menu hung from its own right
+   edge: hang the menu from the right end of the controls instead, so it stays on screen. */
+@media (max-width: 560px) {
+  .nav-utils { position: relative; }
+  .cur { position: static; }
+  .cur-menu { width: min(252px, calc(100vw - 24px)); }
 }
 
 .util-btn {
@@ -1253,6 +1266,12 @@ code {
 .ov-route button:hover { background: color-mix(in srgb, var(--c) 26%, var(--surface)); }
 .ov-route button > * { overflow: hidden; text-overflow: ellipsis; }
 .ov-route small { font: 500 10.5px var(--mono); color: var(--text-faint); }
+/* Every chip keeps room for at least one letter; a chip too narrow for its whole name
+   shows the short label (首字 / country code) instead of a clipped one. */
+.ov-route button { flex-basis: 0; min-width: 32px; padding-inline: 6px; }
+.ov-route .rt-ab { display: none; }
+.ov-route button.short .rt-full, .ov-route button.short small, .ov-route button.nosub small { display: none; }
+.ov-route button.short .rt-ab { display: block; justify-self: center; text-overflow: clip; }
 
 @container ovhero (max-width: 520px) {
   .ov-main, .ov-count { grid-column: 1 / -1; }
@@ -1302,6 +1321,7 @@ code {
   text-align: left;
 }
 button.ov-next-t:hover { color: var(--fjord); }
+.ov-next-t .nw { white-space: nowrap; }
 .ov-next p { font-size: 13px; color: var(--text-dim); }
 .ov-next p:empty { display: none; }
 .ov-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
@@ -1351,13 +1371,17 @@ button.ov-next-t:hover { color: var(--fjord); }
   transition: color var(--t-fast);
 }
 
+.fn-val, :lang(zh) .fn-sub { word-break: keep-all; overflow-wrap: break-word; }
+/* Up to two lines before it clips, so "26 趟火车 · 1 晚过夜邮轮" reads whole in a narrow tile. */
 .fn-sub {
   font-size: 11px;
   line-height: 1.3;
   color: var(--text-faint);
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .mobile-map-slot {
@@ -1611,6 +1635,11 @@ button.ov-next-t:hover { color: var(--fjord); }
 .itin-title { font-size: 13.5px; font-weight: 500; }
 .itin-stay  { font-size: 12px; color: var(--text-faint); }
 .itin-meta  { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+/* The day's number over its date and weekday, written the page's way: 第 3 天 / 7/3 周六, Day 3 / Sat, Jul 3. */
+.itin-d { display: grid; gap: 1px; min-width: 0; line-height: 1.25; white-space: nowrap; }
+.itin-d b { font-size: 12.5px; font-weight: 600; color: var(--text); }
+.itin-d small { font-size: 11.5px; color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; }
+.itin-row.today .itin-d b { color: var(--fjord); }
 
 /* Pace 3-bar meter */
 .pm {
@@ -1923,6 +1952,8 @@ button.kv-row:hover {
 .leg-sum:hover { background: var(--surface-2); }
 
 .leg-meta { white-space: nowrap; color: var(--c, var(--fjord)); font-weight: 600; }
+/* The day count sits under the dates in the narrow date column, after them when the row stacks. */
+.leg-d { display: block; opacity: 0.8; }
 .leg-main { display: grid; gap: 3px; min-width: 0; }
 .leg-title { font-size: 15px; font-weight: 600; color: var(--text); }
 .leg-brief { font-size: 13px; color: var(--text-dim); }
@@ -2255,6 +2286,10 @@ button.kv-row:hover {
   transition: border-color var(--t-fast), background var(--t-fast);
 }
 
+/* A long booking name wraps inside its chip: keep it left-aligned, the dot beside the first line. */
+.tag-chip { text-align: left; }
+.tag-chip > .dot { align-self: flex-start; margin-top: 0.45em; flex-shrink: 0; }
+
 .tag-chip svg {
   width: 12px;
   height: 12px;
@@ -2293,8 +2328,8 @@ button.kv-row:hover {
   content: "";
   position: absolute;
   left: calc(var(--rail) - 0.75px);
-  top: 18px;
-  bottom: 18px;
+  top: var(--rail-t, 18px);
+  bottom: var(--rail-b, 18px);
   border-left: 1.5px solid var(--hairline-strong);
   pointer-events: none;
 }
@@ -2918,8 +2953,9 @@ summary {
 
 .opt-toggle {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: 6px;
+  text-align: left;
   padding: 3px 8px;
   margin-left: -8px;
   border-radius: var(--radius-sm);
@@ -2992,6 +3028,7 @@ summary {
 
 .plate {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   background: var(--surface);
   border: 1px solid var(--hairline);
@@ -3020,6 +3057,7 @@ summary {
   padding: 9px 11px 10px;
   border-top: 2px solid var(--c, var(--fjord));
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
 }
 
@@ -3779,6 +3817,8 @@ body.lb-open { overflow: hidden; }
 .attach:hover { color: var(--fjord); }
 .attach svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; }
 .composer textarea { flex: 1; min-width: 0; align-self: center; resize: none; border: 0; background: transparent; color: var(--text); font-size: 13.5px; line-height: 20px; max-height: 140px; padding: 4px 0; outline: none; }
+/* The one-row box can't show a wrapped hint: keep it on one line instead of a sliver of a second. */
+.composer textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .send { width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--radius-sm); background: var(--fjord); color: #fff; }
 :root[data-theme="dark"] .send { color: #081018; }
 .send svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
@@ -3844,9 +3884,22 @@ html.vt-lang::view-transition-new(root) { animation-name: vt-lang-in; }
 .content.lang-fade { animation: lang-fade 0.24s ease-out; }
 @keyframes lang-fade { from { opacity: 0.35; } }
 
+/* A tab shown as an icon keeps its name for screen readers (and as its hover title, set in app.js). */
+.nav-tab { position: relative; }
+
+/* Narrow desktops and tablets: drop the counts first, then the names of the tabs that aren't open,
+   so all six tabs and the brand fit on the one bar. */
+@media (min-width: 821px) and (max-width: 1180px) {
+  .nav-tab small { display: none; }
+  .nav-tab { padding-inline: 10px; }
+}
+@media (min-width: 821px) and (max-width: 1040px) {
+  .nav-tab:not([aria-selected="true"]) .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+}
+
 @media (max-width: 560px) {
-  /* phones: tabs are icons, only the open one keeps its name */
-  .nav-tab:not([aria-selected="true"]) .lbl { display: none; }
+  /* phones: tabs are icons, only the open one keeps its name (read out, not shown) */
+  .nav-tab:not([aria-selected="true"]) .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
   .nav-tab .ni { width: 17px; height: 17px; }
 }
 
@@ -3960,6 +4013,8 @@ html.chat-held body { position: fixed; left: 0; right: 0; width: 100%; }
 
   .leg-sum { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 11px 13px; }
   .leg-meta { grid-column: 1; grid-row: 1; }
+  .leg-d { display: inline; }
+  .leg-d::before { content: " · "; }
   .leg-right { grid-column: 2; grid-row: 1; }
   .leg-main { grid-column: 1 / -1; grid-row: 2; }
   .leg-imgs { grid-template-columns: repeat(2, 1fr); }

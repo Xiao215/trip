@@ -44,7 +44,24 @@ function pad2(n){return (n<10?"0":"")+n;}
 function mins(s){var p=s.split(":");return +p[0]*60+ +p[1];}
 function fmt(m){m=Math.round(m);var h=Math.floor(m/60)%24,mm=m%60;return pad2(h)+":"+pad2(mm);}
 function hm(d){var h=Math.floor(d/60),m=d%60;if(en())return ((h?h+"h ":"")+(m?m+"m":"")).trim()||"0m";return ((h?h+" 小时 ":"")+(m?m+" 分":"")).trim()||"0 分";}
-function hmS(d){var h=Math.floor(d/60),m=d%60;return h?h+"h"+(m?"\u00a0"+pad2(m)+"m":""):m+"m";}
+/* A short duration, the page's way: 3h 05m in English, 3小时5分 in Chinese (20分钟 when under an hour). */
+function hmS(d){d=Math.round(d);var h=Math.floor(d/60),m=d%60;
+  if(!en())return h?h+"小时"+(m?m+"分":""):m+"分钟";
+  return h?h+"h"+(m?"\u00a0"+pad2(m)+"m":""):m+"m";}
+/* Minutes in a duration written like "7h 50m" or "1h25min" in the plan's own text. */
+function durMins(str){var m=String(str||"").match(/(\d+)\s*h(?:\s*(\d+)\s*m)?/i);return m?(+m[1])*60+(+(m[2]||0)):0;}
+/* Durations the plan's own text writes the English way ("1h 25m", "约 2 h", "20 min", "+6h"), said the Chinese way on the Chinese page. */
+function zhDur(s){
+  if(en()||!/\d\s*(?:h|min)/i.test(s))return s;
+  return s.split(/(https?:[^\s)）]+)/).map(function(x,i){return i%2?x:zhDurPart(x);}).join("");
+}
+function zhDurPart(s){
+  return s.replace(/(^|[\s（(·,，])([+\-−]\d+)\s*h(?![A-Za-z])/g,function(_,p,t){return p+"时差 "+t+" 小时";})
+    .replace(/(^|[^\w+\-−.])(\d+(?:\.\d+)?)\s*h(?:\s*(\d+)\s*m(?:in)?)?(?![A-Za-z])/g,function(_,p,h,m){return p+h+"小时"+(m&&+m?(+m)+"分":"");})
+    .replace(/(^|[^\w.])(\d+)\s*min(?![A-Za-z])/g,"$1$2分钟");
+}
+/* A time-zone shift like "+6h": as is in English, 时差 +6 小时 in Chinese. */
+function tzTxt(t){t=String(t||"").replace(/\s+/g,"");if(!t||en())return t;return "时差 "+t.replace(/h$/i,"")+" 小时";}
 function decode(s){var pts=[],i=0,lat=0,lng=0;while(i<s.length){for(var n=0;n<2;n++){var sh=0,r=0,b;do{b=s.charCodeAt(i++)-63;r|=(b&31)<<sh;sh+=5;}while(b>=32);var v=r&1?~(r>>1):r>>1;if(n)lng+=v;else lat+=v;}pts.push([lat/1e5,lng/1e5]);}return pts;}
 function km(a,b){var k=Math.cos((a[0]+b[0])/2*Math.PI/180);return Math.hypot((a[0]-b[0])*111.2,(a[1]-b[1])*111.32*k);}
 function along(pts,f){
@@ -67,6 +84,7 @@ function addDays(d,n){return new Date(Date.parse(d+"T12:00:00Z")+n*864e5).toISOS
 function wkday(d){return new Date(d+"T12:00:00Z").getUTCDay();}
 function md(d){return (+d.slice(5,7))+"/"+(+d.slice(8,10));}
 function mdPad(d){return d.slice(5,7)+"/"+d.slice(8,10);}
+function dShort(n){return en()?n+"d":n+" 天";}
 function cnDate(d){return en()?MON[+d.slice(5,7)-1]+" "+(+d.slice(8,10)):(+d.slice(5,7))+"月"+(+d.slice(8,10))+"日";}
 
 function sunTimes(date,lat,lon,tz){
@@ -139,7 +157,7 @@ var UIEN={
   "浏览每日行程":"Explore itinerary","查看今日行程":"Open today's schedule",
   "全部预订":"Bookings","影像 · {n}":"Photos · {n}","距离出发 {n} 天":"{n}d to go","明天出发":"Departs tomorrow","旅途第 {n} 天":"Day {n} on the road",
   "行程跨度":"Trip span","{d} 天 · {c} 国":"{d}d · {c} countries","{d} 天":"{d} days","{n} 晚 · {u} 种货币":"{n} nights · {u} currencies",
-  "公路自驾":"Road trip","城际交通":"Transit legs","约 {h}h 车程 · {s} 段":"~{h}h · {s} drives","{s} 段大交通":"{s} transit legs",
+  "公路自驾":"Road trip","城际交通":"Transit legs","约 {h} 小时车程 · {s} 段":"~{h}h · {s} drives","{s} 段大交通":"{s} transit legs",
   "航海与铁道":"Air, sea & rail","{f} 航班 · {b} 渡轮":"{f} flights · {b} ferries","{f} 趟航班":"{f} flights","{t} 趟火车 · 1 晚过夜邮轮":"{t} rail legs · 1n ship","{t} 趟火车":"{t} rail legs",
   "徒步与冰川":"Trails & ice","户外与奇观":"Trails & nature","{h} 段徒步":"{h} hikes","{n} 处自然风物":"{n} outdoor stops","{w} 座瀑布 · {g} 处冰川":"{w} waterfalls · {g} glaciers",
   "最北纬度":"Northernmost","最南纬度":"Southernmost","纬度跨度":"Latitude span",
@@ -175,7 +193,7 @@ var UIEN={
   "正在载入第 {d} 天照片 · {a} / {b}":"Loading Day {d} · {a} / {b} photos",
   "正在载入影像 · {a} / {b}":"Loading archive · {a} / {b} photos",
   "{p} 张照片 · 覆盖 {s} 处地点 · {a} – {b}":"{p} photographs across {s} places · {a} – {b}",
-  "全部":"All","全部照片":"All plates","每处一张":"One per place","第 {n} 天 →":"Day {n} →",
+  "全部":"All","全部照片":"All plates","每处一张":"One per place","第 {n} 天 →":"Day {n} →","第 {n} 天":"Day {n}","{n} 项待订":"{n} not booked yet",
   "全部同行人":"All travelers",
   "选择护照类型以筛选对应的签证、电子旅行授权与入境步骤（仅保存在本设备）。":"Select a passport profile to filter visa, travel authorization, and entry steps (saved on this device).",
   "选择护照以查看对应的签证与入境步骤":"Choose your passport for visa & entry steps",
@@ -370,7 +388,7 @@ function pn(id,plain){
 }
 function tx(s){
   if(s==null)return "";
-  s=L(s);
+  s=zhDur(String(L(s)));
   var held=[];function hold(h){held.push(h);return "\u0001"+(held.length-1)+"\u0001";}
   s=String(s).replace(/\[\[([\w-]+)\]\]/g,function(_,id){return hold(pn(id));});
   s=money(s,hold);
@@ -378,7 +396,7 @@ function tx(s){
   return s.replace(/\u0001(\d+)\u0001/g,function(_,i){return held[+i];});
 }
 function plain(s){
-  return normEnPunct(money(String(L(s)||"")).replace(/\[\[([\w-]+)\]\]/g,function(_,id){return pn(id,true);}).replace(/\*\*|`/g,"").replace(/\[([^\]]+)\]\([^)]+\)/g,"$1"));
+  return normEnPunct(money(zhDur(String(L(s)||""))).replace(/\[\[([\w-]+)\]\]/g,function(_,id){return pn(id,true);}).replace(/\*\*|`/g,"").replace(/\[([^\]]+)\]\([^)]+\)/g,"$1"));
 }
 
 /* Hover tooltip for Chinese place names & converted amounts */
@@ -675,7 +693,7 @@ function renderHeader(){
   var multi=cNames.length>1;
   $("eyebrow").textContent=multi?ttl:"";
   $("eyebrow").hidden=!multi||!ttl;
-  $("title").textContent=multi?cNames.join(" · "):(ttl||cNames[0]||"");
+  $("title").textContent=multi?cNames.join("\u00a0· "):(ttl||cNames[0]||"");
   var d0=T.dates.start,d1=T.dates.end;
   $("ovDates").textContent=cnDate(d0)+" – "+cnDate(d1)+(en()?", "+d1.slice(0,4):"")+" · "+U("{d} 天 {n} 晚",{d:S.days,n:S.nights});
   $("lede").innerHTML=tx(T.lede);
@@ -695,21 +713,26 @@ function renderHeader(){
   DATES.forEach(function(d){var c=cOf(d),r=runs[runs.length-1];if(r&&r.c===c)r.n++;else runs.push({c:c,from:d,n:1});});
   $("ovRoute").innerHTML=runs.length>1?runs.map(function(r){
     var co=T.countries[r.c]||{},nm=en()?(co.en||r.c):(co.zh||co.en||r.c);
-    return '<button type="button" data-date="'+esc(r.from)+'" style="flex:'+r.n+';--c:'+esc(co.color||"#1f5678")+'" title="'+esc(nm+" · "+md(r.from)+" · "+U("{d} 天",{d:r.n}))+'">'+
-      '<span>'+esc(nm)+'</span><small>'+esc(md(r.from)+" · "+U("{d} 天",{d:r.n}))+'</small></button>';
+    /* A short leg gets a narrow chip: it swaps to a one-character (中文) or country-code (EN) label
+       there instead of an ellipsis, so every country stays readable. */
+    var ab=en()?String(r.c||nm).slice(0,2).toUpperCase():Array.from(nm)[0];
+    var full=nm+" · "+md(r.from)+" · "+U("{d} 天",{d:r.n});
+    return '<button type="button" data-date="'+esc(r.from)+'" style="flex:'+r.n+';--c:'+esc(co.color||"#1f5678")+'" title="'+esc(full)+'" aria-label="'+esc(full)+'">'+
+      '<span class="rt-full">'+esc(nm)+'</span><span class="rt-ab" aria-hidden="true">'+esc(ab)+'</span><small>'+esc(md(r.from)+" · "+U("{d} 天",{d:r.n}))+'</small></button>';
   }).join(""):"";
   $("ovRoute").hidden=runs.length<2;
+  fitRoute();
 
   var nextBk=P.later[0]||P.now[0]||null,open=P.shown.length-P.booked.length;
   var nx="";
   if(live){
     nx='<span class="ov-lbl">'+esc(U("今天"))+'</span><b class="ov-next-t">'+tx(BYDATE[live].title)+'</b>';
   }else if(nextBk){
-    var shortBk=plain(nextBk.what).split(/[:：]/)[0].trim(),od=nextBk.opens&&nextBk.opens.slice(0,10);
+    var shortBk=bkShort(nextBk.what),od=nextBk.opens&&nextBk.opens.slice(0,10);
     var when=od&&od>today?U("{d}起开放（{n} 天后）",{d:cnDate(od),n:daysBetween(today,od)}):U("现在可订");
     nx='<span class="ov-lbl">'+esc(U("下一件事"))+'</span>'+
-      '<button type="button" class="ov-next-t" data-booking="'+esc(nextBk.id)+'">'+esc(shortBk)+' · '+esc(when)+'</button>'+
-      '<p>'+(nextBk.when?tx(nextBk.when)+' ':'')+(open>1?esc(U("另有 {n} 项预订还没完成。",{n:open-1})):'')+'</p>';
+      '<button type="button" class="ov-next-t" data-booking="'+esc(nextBk.id)+'">'+esc(shortBk)+' · <span class="nw">'+esc(when)+'</span></button>'+
+      '<p>'+(nextBk.when?tx(nextBk.when)+(open>1&&!/[。.!！?？]\s*$/.test(plain(nextBk.when))?(en()?". ":"。"):" "):'')+(open>1?esc(U("另有 {n} 项预订还没完成。",{n:open-1})):'')+'</p>';
   }else if(P.shown.length){
     nx='<span class="ov-lbl ok">'+esc(U("准备"))+'</span><b class="ov-next-t">'+esc(U("全部 {n} 项预订已完成",{n:P.shown.length}))+'</b>';
   }
@@ -720,6 +743,18 @@ function renderHeader(){
   var pts=allPts();
   $("mapDirBtn").href=pts.length>1?gRoute([pts[0],pts[pts.length-1]],S.driveCnt?"driving":"transit"):"https://www.google.com/maps";
 }
+
+/* A ribbon chip too narrow for its country's whole name shows the short label instead. */
+function fitRoute(){
+  var box=$("ovRoute");if(!box||box.hidden)return;
+  box.querySelectorAll("button").forEach(function(b){b.classList.remove("short","nosub");});
+  box.querySelectorAll("button").forEach(function(b){
+    var f=b.querySelector(".rt-full"),sm=b.querySelector("small");
+    if(f&&f.scrollWidth>f.clientWidth+1)b.classList.add("short");
+    else if(sm&&sm.offsetWidth&&sm.scrollWidth>sm.clientWidth+1)b.classList.add("nosub");
+  });
+}
+if(window.ResizeObserver)new ResizeObserver(function(){fitRoute();}).observe($("ovRoute"));
 
 /* ---------- 6-Tile Telemetry Card (#funNums) ---------- */
 function fmtLat(v){return Math.abs(v).toFixed(1)+"°"+(v>=0?"N":"S");}
@@ -747,7 +782,7 @@ function renderFunNums(){
   var mStart=+T.dates.start.slice(5,7)||7;
   var isSummer=(S.maxLat>=0&&mStart>=5&&mStart<=8)||(S.minLat<0&&(mStart>=11||mStart<=2));
   var roadTile=S.driveCnt>0
-    ?{cls:"ice",ic:ICON.drive,act:'data-scroll="routeSec"',lbl:U("公路自驾"),val:S.driveKm.toLocaleString("en-US")+" km",sub:U("约 {h}h 车程 · {s} 段",{h:S.driveHrs,s:S.driveCnt})}
+    ?{cls:"ice",ic:ICON.drive,act:'data-scroll="routeSec"',lbl:U("公路自驾"),val:S.driveKm.toLocaleString("en-US")+" km",sub:U("约 {h} 小时车程 · {s} 段",{h:S.driveHrs,s:S.driveCnt})}
     :{cls:"ice",ic:ICON.train,act:'data-scroll="routeSec"',lbl:U("城际交通"),val:(S.flights+S.ferries+S.trains+S.buses)+"",sub:U("{s} 段大交通",{s:S.flights+S.ferries+S.trains+S.buses})};
   var seaVal=S.ferries>0?U("{f} 航班 · {b} 渡轮",{f:S.flights,b:S.ferries}):U("{f} 趟航班",{f:S.flights});
   var seaSub=S.overnightCruise?U("{t} 趟火车 · 1 晚过夜邮轮",{t:S.trains}):U("{t} 趟火车",{t:S.trains});
@@ -764,13 +799,16 @@ function renderFunNums(){
     {cls:"",ic:ICON.ferry,act:'data-go-view="prep"',lbl:U("航海与铁道"),val:seaVal,sub:seaSub},
     natureTile,
     {cls:"ice",ic:ICON.north,act:latAct,lbl:latLbl,val:latVal,sub:latSub},
-    {cls:"sun",ic:ICON.sun,act:'data-date="'+esc(S.maxSunDate)+'"',lbl:U(isSummer?"盛夏日照":"沿途日照"),val:"~"+S.sunHrs+" h",sub:U("最长白昼 {t}（{d}）",{t:hmS(S.maxSunLen),d:md(S.maxSunDate)})}
+    {cls:"sun",ic:ICON.sun,act:'data-date="'+esc(S.maxSunDate)+'"',lbl:U(isSummer?"盛夏日照":"沿途日照"),val:en()?"~"+S.sunHrs+" h":"约 "+S.sunHrs+" 小时",sub:U("最长白昼 {t}（{d}）",{t:hmS(S.maxSunLen),d:md(S.maxSunDate)})}
   ];
+  /* A number stays on the same line as its unit ("8 渡轮", "83 km"). */
+  function nb(v){return String(v==null?"":v).replace(/(\d) /g,"$1\u00a0");}
+  tiles.forEach(function(t){t.val=nb(t.val);t.sub=nb(t.sub);});
   box.innerHTML=tiles.map(function(t){
     return '<button type="button" class="fn-cell'+(t.cls?" "+t.cls:"")+'" '+t.act+'>'+
       '<span class="fn-lbl">'+esc(t.lbl)+'</span>'+
       '<span class="fn-val">'+esc(t.val)+'</span>'+
-      '<span class="fn-sub">'+esc(t.sub)+'</span></button>';
+      '<span class="fn-sub"'+(t.sub?' title="'+esc(t.sub)+'"':'')+'>'+esc(t.sub)+'</span></button>';
   }).join("");
 }
 
@@ -898,16 +936,16 @@ function renderAll(){
   $("legs").innerHTML=T.legs.map(function(l,li){
     var n=daysBetween(l.from,l.to)+1,lp=legPhotos(l).slice(0,4);
     var col=(T.countries[l.c]||{}).color||"#1f5678";
-    var spanMono="0"+(li+1)+" · "+mdPad(l.from)+"–"+mdPad(l.to)+" · "+n+"D";
+    var spanMono=esc("0"+(li+1)+" · "+mdPad(l.from)+"–"+mdPad(l.to))+'<span class="leg-d">'+esc(dShort(n))+'</span>';
     return '<details class="leg-row" style="--c:'+esc(col)+'" data-leg-idx="'+li+'">'+
       '<summary class="leg-sum">'+
-        '<span class="leg-meta mono">'+esc(spanMono)+'</span>'+
+        '<span class="leg-meta mono">'+spanMono+'</span>'+
         '<span class="leg-main"><span class="leg-title">'+tx(l.title)+'</span>'+(l.body?'<span class="leg-brief">'+tx(l.body)+'</span>':'')+'</span>'+
         '<span class="leg-right"><span class="mono">'+esc(U("展开详情"))+'</span><svg class="b-chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></span>'+
       '</summary>'+
       '<div class="leg-body">'+
         (lp.length?'<div class="leg-imgs">'+lp.map(function(x,k){
-          return '<figure class="img-frame leg-img" data-leg="'+li+'" data-k="'+k+'"><span class="img-tag">'+esc(mdPad(x.date||l.from))+'</span>'+img(x.ph,600)+'</figure>';
+          return '<figure class="img-frame leg-img" tabindex="0" role="button" data-leg="'+li+'" data-k="'+k+'"><span class="img-tag">'+esc(mdPad(x.date||l.from))+'</span>'+img(x.ph,600)+'</figure>';
         }).join("")+'</div>':'')+
         (l.items&&l.items.length?'<ul class="leg-days-ul">'+l.items.map(function(x){return '<li>'+tx(x)+'</li>';}).join("")+'</ul>':'')+
         '<div><button type="button" class="text-link" data-date="'+esc(l.from)+'">'+esc(U("进入该段 →"))+' ('+cnDate(l.from)+')</button></div>'+
@@ -991,10 +1029,10 @@ function renderItinerarySection(){
       var stayTxt=esc(stayShort(d,D));
       return '<li><button type="button" class="itin-row'+(d===live?" today":"")+'" data-date="'+d+'">'+
         '<span class="itin-cbar" style="--c:'+esc(col)+'"></span>'+
-        '<span class="mono">D'+pad2(i+1)+' · '+mdPad(d)+'</span>'+
+        '<span class="itin-d"><b>'+esc(U("第 {n} 天",{n:i+1}))+'</b><small>'+esc(en()?wk(d)+", "+cnDate(d):md(d)+" "+wk(d))+'</small></span>'+
         thumb+
         '<span class="itin-main"><span class="itin-title">'+(D?tx(D.short||D.title):esc(U("规划中")))+'</span>'+(stayTxt?'<span class="itin-stay">'+stayTxt+'</span>':'')+'</span>'+
-        '<span class="itin-meta">'+(dk?'<span class="mono">'+dk+' KM</span>':'')+(D?paceMeter(d,true):'')+(openBk?'<span class="dot amber" title="'+openBk+' unbooked"></span>':'')+'</span>'+
+        '<span class="itin-meta">'+(dk?'<span class="mono">'+dk+' km</span>':'')+(D?paceMeter(d,true):'')+(openBk?'<span class="dot amber" title="'+esc(U("{n} 项待订",{n:openBk}))+'"></span>':'')+'</span>'+
       '</button></li>';
     }).join("")+'</ol>';
   }else{
@@ -1070,7 +1108,7 @@ function renderReady(){
     var dt=b.opens.slice(0,10),n=daysBetween(P.today,dt);
     rows.push('<button type="button" class="kv-row" data-booking="'+esc(b.id)+'">'+
       '<span class="kv-label"><span class="dot sky"></span><span>'+esc(plain(b.what))+'</span></span>'+
-      '<span class="kv-right">'+mdPad(dt)+' · '+(n<=0?U("今天开放"):n+"D")+'</span></button>');
+      '<span class="kv-right">'+mdPad(dt)+' · '+(n<=0?U("今天开放"):dShort(n))+'</span></button>');
   });
   P.now.slice(0,4).forEach(function(b){
     rows.push('<button type="button" class="kv-row" data-booking="'+esc(b.id)+'">'+
@@ -1213,7 +1251,9 @@ $("strip").addEventListener("click",function(e){var b=e.target.closest("[data-da
 $("prevDay").addEventListener("click",function(){var i=DATES.indexOf(state.date);if(i>0)setView("day",DATES[i-1]);});
 $("nextDay").addEventListener("click",function(){var i=DATES.indexOf(state.date);if(i<DATES.length-1)setView("day",DATES[i+1]);});
 document.addEventListener("keydown",function(e){
-  if(state.view!=="day"||e.metaKey||e.ctrlKey||e.altKey||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||""))return;
+  if(state.view!=="day"||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||""))return;
+  /* Not while the assistant or the currency menu is open over the page: the arrows belong to them. */
+  var ch=$("chat");if((ch&&ch.dataset.open==="true")||!$("curMenu").hidden||(document.activeElement&&document.activeElement.isContentEditable))return;
   if(e.key==="ArrowLeft")$("prevDay").click();else if(e.key==="ArrowRight")$("nextDay").click();
 });
 function markStrip(){
@@ -1369,6 +1409,20 @@ function renderDay(){
     if(window.tripChat)window.tripChat.ask(cnDate(d)+" ("+wk(d)+") "+U("这一天尚在规划中"));
   });
 }
+
+/* The rail runs from the first badge to the last one, not past it: its ends are measured from the
+   badges (stop number, move icon or walking-group badge) whenever the list changes size. */
+function fitRail(){
+  var lists=[$("rows")].concat([].slice.call(document.querySelectorAll("#rows .grp-list")));
+  lists.forEach(function(ol){
+    var rows=[].slice.call(ol.children).map(function(li){return li.querySelector(":scope > .row > :nth-child(2)");}).filter(Boolean);
+    if(!rows.length||!ol.offsetHeight)return;
+    var box=ol.getBoundingClientRect(),a=rows[0].getBoundingClientRect(),z=rows[rows.length-1].getBoundingClientRect();
+    ol.style.setProperty("--rail-t",Math.max(0,Math.round(a.top+a.height/2-box.top))+"px");
+    ol.style.setProperty("--rail-b",Math.max(0,Math.round(box.bottom-(z.top+z.height/2)))+"px");
+  });
+}
+if(window.ResizeObserver)new ResizeObserver(function(){fitRail();}).observe($("rows"));
 
 function renderRows(){
   var D=day(),ol=$("rows");
@@ -1919,12 +1973,12 @@ function parseFlightFact(f){
   var tm=val.match(/([+-]\d+\s*h)/i);
   var aname=codes.length?codes.map(function(c){return AIRLINES[c].name;}).join(" / "):val.split(/\s+/)[0];
   return {codes:codes,airline:aname,tag:f[0],from:m[3],fromCity:iataCity(m[3]),to:m[6],toCity:iataCity(m[6]),
-    dep:m[2],arr:m[5],dateDep:d1,dateArr:d2,nextDay:nextDay,dur:dm?dm[1].replace(/min/i,"m"):"",tz:tm?tm[1]:"",price:pm?pm[0]:"",direct:/直飞|nonstop|direct/i.test(val)};
+    dep:m[2],arr:m[5],dateDep:d1,dateArr:d2,nextDay:nextDay,dur:dm?hmS(durMins(dm[1])):"",tz:tm?tm[1]:"",price:pm?pm[0]:"",direct:/直飞|nonstop|direct/i.test(val)};
 }
 function flightFromMove(s,dt){
   if(!s||s.t!=="move"||s.mode!=="flight"||!s.path||s.path.length<2)return null;
   var note=s.note||"",codes=detectAirlines(note),p0=String(s.path[0]).toUpperCase(),p1=String(s.path[s.path.length-1]).toUpperCase();
-  var dr=s.mins?(Math.floor(s.mins/60)+"h"+(s.mins%60?" "+(s.mins%60)+"m":"")):"";
+  var dr=s.mins?hmS(s.mins):"";
   var tm=note.match(/([+-]\s*\d+\s*h)/i),pm=note.match(FL_PRICE_RE),mdStr=dt?md(dt):"";
   var aname=codes.length?codes.map(function(c){return AIRLINES[c].name;}).join(" / "):(s.carrier||"Flight");
   return {codes:codes,airline:aname,tag:"",from:p0,fromCity:iataCity(p0),to:p1,toCity:iataCity(p1),
@@ -1979,7 +2033,7 @@ function transitFromMove(s,dt){
     var m1=mins(dep),m2=mins(arr);
     if(m1!=null&&m2!=null)minsVal=(1440-m1)+m2-(dt?tzShift(dt,addDays(dt,1)):(note.indexOf("+1")>=0?60:0));
   }
-  var dr=minsVal?(minsVal>=60?(Math.floor(minsVal/60)+"h"+(minsVal%60?" "+(minsVal%60)+"m":"")):minsVal+"m"):"";
+  var dr=minsVal?hmS(minsVal):"";
   var tm=note.match(/([+-]\s*\d+\s*h)/i);
   var pm=note.match(FL_PRICE_RE);
   var mdStr=dt?md(dt):"",arrDate=nextDay&&dt?md(addDays(dt,1)):mdStr;
@@ -2038,7 +2092,7 @@ function flightCards(list){
     if(isTransit&&f.tag)badges.push('<span class="fl-badge">'+esc(f.tag)+'</span>');
     else if(!isTransit&&f.direct!==false)badges.push('<span class="fl-badge">'+esc(U("直飞"))+'</span>');
     if(f.price)badges.push('<span class="fl-badge price">'+esc(money(f.price))+'</span>');
-    var midMeta=[f.dur,f.tz].filter(Boolean).join(" · ");
+    var midMeta=[f.dur,tzTxt(f.tz)].filter(Boolean).join(" · ");
     var midIcon=f.kind==="train"?ICON_TRAIN:(f.kind==="ferry"?ICON_SHIP:ICON_PLANE);
     var leftCode=isTransit?'<div class="fl-place">'+esc(f.fromName||"")+'</div>':'<div class="fl-iata">'+esc(f.from)+'</div>';
     var rightCode=isTransit?'<div class="fl-place">'+esc(f.toName||"")+'</div>':'<div class="fl-iata">'+esc(f.to)+'</div>';
@@ -2271,7 +2325,7 @@ function photoGrid(phs,optK){
   var tag=phs.length>1?'<span class="img-tag">'+phs.length+(en()?" PHOTOS":" 张")+'</span>':"";
   return '<div class="d-photos-block"><div class="d-photos n'+show.length+'">'+show.map(function(ph,k){
     var more=(extra>0&&k===show.length-1)?'<span class="d-photo-more">+'+extra+'</span>':"";
-    return '<div class="d-photo-wrap"><figure class="img-frame d-photo"'+oa+' data-k="'+k+'">'+(k===0?tag:"")+img(ph,k?600:1200)+more+'</figure></div>';
+    return '<div class="d-photo-wrap"><figure class="img-frame d-photo" tabindex="0" role="button"'+oa+' data-k="'+k+'">'+(k===0?tag:"")+img(ph,k?600:1200)+more+'</figure></div>';
   }).join("")+'</div></div>';
 }
 
@@ -2315,7 +2369,7 @@ function renderHero(){
     return '<button type="button" class="ht'+(x.s.place===h.s.place?" on":"")+'" data-i="'+x.s.i+'" title="'+esc(plain(x.s.name||"[["+x.s.place+"]]"))+'">'+
       img(x.ph,240)+'<span>'+pad2(x.s.num)+'</span></button>';
   }).join("")+'</div>':"";
-  box.innerHTML='<figure class="img-frame hero-fig" data-lb="1"><span class="img-tag"><span class="dot" style="--c:'+esc(col)+'"></span>'+esc(tag)+'</span>'+img(h.ph,1600,"hero-img",true)+'</figure>'+switchers;
+  box.innerHTML='<figure class="img-frame hero-fig" tabindex="0" role="button" data-lb="1"><span class="img-tag"><span class="dot" style="--c:'+esc(col)+'"></span>'+esc(tag)+'</span>'+img(h.ph,1600,"hero-img",true)+'</figure>'+switchers;
 }
 $("hero").addEventListener("click",function(e){
   var t=e.target.closest(".ht");if(t){select(+t.dataset.i,false);return;}
@@ -2824,7 +2878,7 @@ function renderPhotos(){
     var tag=x.dayIdx?(en()?"DAY "+pad2(x.dayIdx)+" · "+mdPad(x.date):"第 "+pad2(x.dayIdx)+" 天 · "+mdPad(x.date)):pn(x.c,true);
     var kindLbl=kindLabel(x.kind);
     return '<div class="plate" style="--c:'+esc(col)+'">'+
-      '<figure class="img-frame" data-arch-k="'+k+'"><span class="img-tag"><span class="dot" style="--c:'+esc(col)+'"></span>'+esc(tag)+'</span>'+img(x.ph,600)+'</figure>'+
+      '<figure class="img-frame" tabindex="0" role="button" data-arch-k="'+k+'"><span class="img-tag"><span class="dot" style="--c:'+esc(col)+'"></span>'+esc(tag)+'</span>'+img(x.ph,600)+'</figure>'+
       '<div class="plate-cap">'+
         '<div class="plate-top"><span class="plate-name">'+pn(x.place)+'</span>'+
           (x.date?'<button type="button" class="text-link" style="font-size:11.5px" data-arch-go="'+esc(x.place)+'" data-date="'+esc(x.date)+'">'+esc(U("第 {n} 天 →",{n:pad2(x.dayIdx)}))+'</button>':'')+
@@ -2870,10 +2924,19 @@ function preloadLb(j){
 }
 function openLb(list,i){
   if(!list||!list.length)return;
+  if($("lb").hidden)LB.back=document.activeElement;
   LB.list=list;LB.i=i||0;showLb();
   $("lb").hidden=false;document.body.classList.add("lb-open");$("lbClose").focus();
 }
-function closeLb(){$("lb").hidden=true;document.body.classList.remove("lb-open");}
+/* Photos that open the lightbox are role=button figures: Enter or Space opens them too. */
+document.addEventListener("keydown",function(e){
+  if((e.key==="Enter"||e.key===" ")&&e.target.matches&&e.target.matches('figure.img-frame[role="button"]')){e.preventDefault();e.target.click();}
+});
+/* Closing puts keyboard focus back on the photo or button that opened it. */
+function closeLb(){
+  $("lb").hidden=true;document.body.classList.remove("lb-open");
+  var b=LB.back;LB.back=null;if(b&&b.isConnected&&b.focus)b.focus({preventScroll:true});
+}
 function showLb(){
   var x=LB.list[LB.i];if(!x)return;
   var im=$("lbImg"),full=sized(x.ph.src,lbW()),seq=++LB.seq,have=shownCopy(full);
@@ -2906,6 +2969,17 @@ function showLb(){
 }
 function stepLb(d){LB.i=(LB.i+d+LB.list.length)%LB.list.length;showLb();}
 $("lbClose").addEventListener("click",closeLb);
+/* On a phone, swipe sideways for the next or previous photo, and down to close. */
+(function(){
+  var x0=null,y0=0,t0=0;
+  $("lb").addEventListener("touchstart",function(e){if(e.touches.length!==1){x0=null;return;}x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=Date.now();},{passive:true});
+  $("lb").addEventListener("touchend",function(e){
+    if(x0==null)return;var t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;
+    if(Date.now()-t0>800)return;
+    if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5&&LB.list.length>1){stepLb(dx<0?1:-1);}
+    else if(dy>90&&Math.abs(dy)>Math.abs(dx)*1.5){closeLb();}
+  },{passive:true});
+})();
 $("lbPrev").addEventListener("click",function(){stepLb(-1);});
 $("lbNext").addEventListener("click",function(){stepLb(1);});
 $("lbCap").addEventListener("click",function(e){
@@ -2990,7 +3064,7 @@ function renderPaceSum(){
   var c=[0,0,0,0],best=null;
   DATES.forEach(function(d){c[lvOf(d)]++;var r=fullRun(d);if(r&&(!best||r.n>best.n))best=r;});
   var h='<span class="mono">'+esc(U("节奏"))+'</span>'+[1,2,3].map(function(lv){
-    return '<span class="mono" style="display:inline-flex;align-items:center;gap:6px">'+paceMeter(lv)+' '+esc(U(PACEN[lv]))+' '+c[lv]+'D</span>';
+    return '<span class="mono" style="display:inline-flex;align-items:center;gap:6px">'+paceMeter(lv)+' '+esc(U(PACEN[lv]))+' '+esc(dShort(c[lv]))+'</span>';
   }).join("");
   if(best&&best.n>=3)h+='<button type="button" class="text-link" data-date="'+best.from+'">'+esc(U("连续 {n} 天高强度（{a}–{b}）",{n:best.n,a:md(best.from),b:md(best.to)}))+' →</button>';
   $("paceSum").innerHTML=h;
@@ -3131,7 +3205,7 @@ function renderGlance(){
   var bk=D?dayBookings(d):[];
   if(bk.length){
     h+='<div class="glance-bar"><span class="glance-lbl">'+esc(U("当日预订"))+'</span>'+bk.map(function(x){
-      var fullWhat=plain(x.b.what),shortWhat=fullWhat.split(/[:：]/)[0].trim();
+      var fullWhat=plain(x.b.what),shortWhat=bkShort(x.b.what);
       return '<button type="button" class="tag-chip '+(x.done?"ok":"warn")+'" data-booking="'+esc(x.b.id)+'" title="'+esc(fullWhat)+'">'+
         '<span class="dot '+(x.done?"emerald":"amber")+'"></span><span>'+esc(shortWhat)+' · '+esc(U(x.done?"已订":"待订"))+'</span></button>';
     }).join("")+'</div>';
@@ -3259,6 +3333,8 @@ function bkGroupOf(b,today){
   if(m&&+m[1]>=2)return "months";
   return "close";
 }
+/* A booking's short name: the part before its first "：" or ": ", never a time such as 20:05. */
+function bkShort(what){return plain(what).split(/：|:(?!\d)/)[0].trim();}
 function bkMonths(b){var m=String(b.badge||"").match(/提前\s*(\d+)\s*(个)?月/);return m?+m[1]:0;}
 function bkWhen(b){
   var f=plain(b.for||"");if(!f)return "";
@@ -3342,7 +3418,7 @@ function renderPrep(){
     var od=nx.opens.slice(0,10),left=daysBetween(today,od);
     nxHtml='<button type="button" class="bk-next" data-open-booking="'+esc(nx.id)+'">'+
       '<span class="bk-cal"><small>'+esc(en()?MON[+od.slice(5,7)-1]:(+od.slice(5,7))+" 月")+'</small><b>'+(+od.slice(8,10))+'</b></span>'+
-      '<span class="bk-next-t"><b>'+esc(plain(nx.what).split(/[:：]/)[0].trim())+' · '+esc(U("{d} 开放",{d:cnDate(od)}))+'</b>'+(nx.when?'<small>'+tx(nx.when)+'</small>':'')+'</span>'+
+      '<span class="bk-next-t"><b>'+esc(bkShort(nx.what))+' · '+esc(U("{d} 开放",{d:cnDate(od)}))+'</b>'+(nx.when?'<small>'+tx(nx.when)+'</small>':'')+'</span>'+
       '<span class="bk-left">'+esc(left>1?U("还有 {n} 天",{n:left}):left===1?U("明天"):U("今天"))+'</span></button>';
   }
 
@@ -3818,6 +3894,7 @@ function applyStatic(){
   ["placeholder","title","aria-label"].forEach(function(at){
     document.querySelectorAll("[data-i18n-"+at+"]").forEach(function(el){el.setAttribute(at,U(el.getAttribute("data-i18n-"+at)));});
   });
+  document.querySelectorAll(".nav-tab").forEach(function(t){var l=t.querySelector(".lbl");if(l)t.title=l.textContent;});
 }
 function applyNames(){
   document.querySelectorAll(".names button").forEach(function(b){b.setAttribute("aria-checked",b.dataset.nm===NM);});
@@ -3877,7 +3954,7 @@ function renderCur(){
       '<svg class="cur-check" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg></button>';
   }).join("");
   var when=FXAT?new Date(FXAT):null;
-  h+='<div class="cur-foot">'+esc(when?U("汇率约数 · {d}",{d:when.toISOString().slice(0,10)}):U("汇率为约数"))+'</div>';
+  h+='<div class="cur-foot">'+esc(when?U("汇率约数 · {d}",{d:when.getFullYear()+"-"+pad2(when.getMonth()+1)+"-"+pad2(when.getDate())}):U("汇率为约数"))+'</div>';
   $("curMenu").innerHTML=h;
 }
 function curOpen(on){
@@ -4004,7 +4081,7 @@ function renderMoney(){
     g='<form class="mny-gate" id="mnyCode">'+
       '<p style="color:var(--text-dim);font-size:13.5px">'+esc(U("共享账本需要行程访问码才能同步团队账目。"))+'</p>'+
       '<div class="mny-row">'+
-        '<input class="field" type="password" id="mnyCodeIn" autocomplete="off" placeholder="'+esc(U("输入访问码"))+'" aria-label="'+esc(U("访问码"))+'" style="width:220px">'+
+        '<input class="field" type="password" id="mnyCodeIn" autocomplete="off" placeholder="'+esc(U("输入访问码"))+'" aria-label="'+esc(U("访问码"))+'" style="flex:1 1 150px;min-width:0;max-width:240px">'+
         '<button class="btn-primary" type="submit">'+esc(U("解锁账本"))+'</button>'+
       '</div>'+
       '<span class="mny-err" id="mnyCodeErr" role="alert"></span></form>';
