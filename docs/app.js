@@ -204,6 +204,8 @@ var UIEN={
   "请输入大于 0 的金额。":"Enter an amount greater than 0.","请至少选择一人分摊。":"Select at least one person.",
   "确定删除「{w}」？":"Delete “{w}”?","确定移除成员 {p}？":"Remove {p}?","{p} 名下仍有账目，请先删除相关记录。":"{p} still has logged expenses.",
   "晴":"Clear","晴间多云":"Partly cloudy","阴":"Overcast","雾":"Fog","毛毛雨":"Drizzle","雨":"Rain","雪":"Snow","阵雨":"Showers","阵雪":"Snow showers","雷雨":"Thunderstorm",
+  "点什么":"What to order","价格":"Prices","人均":"Per person","订位":"Booking","需提前订位":"Book ahead","环线":"loop","往返":"out & back","单程":"one way",
+  "第 {a}/{b} 晚":"Night {a} of {b}","住一晚":"1 night","步道长度":"Trail length","途经":"Via",
   "进入":"Unlock","这一天尚在规划中":"This day is not yet scheduled","让助手草拟当天安排":"Ask assistant to draft this day"
 };
 
@@ -471,7 +473,7 @@ function index(trip){
   T.bookings=T.bookings||[];T.prep=T.prep||[];T.sources=T.sources||[];
   if(T.airlines)Object.assign(AIRLINES,T.airlines);
   if(T.transitOps)Object.assign(TRANSIT_OPS,T.transitOps);
-  N={};GPID={};DATES=[];BYDATE={};PACE={};UTIL_CACHE=null;
+  N={};GPID={};DATES=[];BYDATE={};PACE={};UTIL_CACHE=null;FOODPL=null;
   Object.keys(T.places).forEach(function(k){N[k]=T.places[k].ll;if(T.places[k].gid)GPID[k]=T.places[k].gid;});
   for(var d=T.dates.start;d<=T.dates.end;d=addDays(d,1))DATES.push(d);
   T.days.forEach(function(D){
@@ -1400,20 +1402,274 @@ function renderRows(){
   Object.keys(opts).forEach(function(k){if(!optDone[k])opts[k].forEach(function(o,j){ol.appendChild(optRow(o,k+"#"+j));});});
 }
 
+/* ---------- Timeline Cards ----------
+   Every row in the day timeline is one base card: time · rail badge · title · meta line, then an
+   optional "peek" line under the title (what this kind of entry wants you to see without opening it),
+   then the opened detail panel (detail()). A card type only fills in its own hooks:
+     cls        extra class on the <li> (styling hook: c-food, c-trail, c-ride, c-stay, c-start…)
+     peek(s)    HTML under the title in the closed row
+     side(s)    HTML at the right end of the closed row (the food thumbnail)
+     lead(s)    HTML at the top of the opened card's reading column
+     own(s)     facts the type already shows itself, so the info panel doesn't repeat them
+     head(s,b)  replaces the whole closed row (a ride draws a ticket strip instead of a title)
+   Types: food (kind food/meal), trail (hike, glacier), ride (flights, ferries and the longer drives,
+   trains and buses), hop (short moves: the quiet note on the rail), stay, start, visit (everything else). */
+var FOODPL=null;
+function cardKind(s){
+  if(s.t==="move")return isRide(s)?"ride":"hop";
+  var k=s.kind;
+  if(k==="food"||k==="meal")return "food";
+  if(k==="hike"||k==="glacier")return "trail";
+  if(k==="stay")return "stay";
+  if(k==="start")return "start";
+  return "visit";
+}
+function isRide(s){
+  if(s.t!=="move")return false;
+  var m=dur(s);
+  if(s.mode==="flight"||s.mode==="ferry")return true;
+  if(s.mode==="drive")return m>=45;
+  if(s.mode==="train"||s.mode==="bus")return m>=60;
+  return false;
+}
+function cardOf(s){return CARDS[cardKind(s)]||CARDS.visit;}
+function ids(path){return (path||[]).filter(function(x){return typeof x==="string";});}
+function svgIc(k,cls){return '<svg class="'+(cls||"fact-ic")+'" viewBox="0 0 24 24" aria-hidden="true">'+FACT_SVG[k]+'</svg>';}
+function chip(html,cls,title){return '<span class="pk-chip'+(cls?" "+cls:"")+'"'+(title?' title="'+esc(title)+'"':'')+'>'+html+'</span>';}
+/* A fact's text cut into list items: "A；B；C" (and "A、B" in Chinese) */
+function factItems(v,loose){
+  var t=L(v),re=loose&&!en()?/\s*[；;、]\s*/:/\s*[；;]\s*/;
+  return t.split(re).map(function(x){return x.trim();}).filter(Boolean);
+}
+function shortVal(f,n){var v=plain(f[1]);return v.length<=(n||16)?v:"";}
+
+/* Bookings that belong to this entry: the stay booking on a sleep stop, a booking naming the stop's
+   place, or a ticket of the same mode on the day of a ride. */
+var BK_MODE={flight:/机票|航班|flight/i,ferry:/渡轮|邮轮|快船|游船|ferry|cruise/i,train:/火车|铁路|高铁|train|rail/i,bus:/巴士|大巴|bus/i};
+function isStayBk(b){return /stay|lodging/.test(b.id)||/住宿/.test(b.what||"");}
+function segBookings(s){
+  var D=day();if(!D)return [];
+  return dayBookings(D.date).filter(function(x){
+    var b=x.b,w=b.what||"";
+    if(s.t==="move"){
+      if(!isRide(s)||isStayBk(b)||!BK_MODE[s.mode]||!BK_MODE[s.mode].test(w))return false;
+      return true;
+    }
+    if(s.kind==="stay")return isStayBk(b);
+    /* A ticket for a flight, train or ferry belongs to the ride, not to the stations at its ends. */
+    if(isStayBk(b)||Object.keys(BK_MODE).some(function(m){return BK_MODE[m].test(w);}))return false;
+    return w.indexOf("[["+s.place+"]]")>=0;
+  });
+}
+function bookChips(s){
+  return segBookings(s).map(function(x){
+    var full=plain(x.b.what),short=full.replace(/（[^）]*）|\s*\([^)]*\)/g,"").split(/[:：]/)[0].trim();
+    return '<button type="button" class="pk-chip bk '+(x.done?"ok":"warn")+'" data-seg-booking="'+esc(x.b.id)+'" title="'+esc(full)+'">'+
+      '<span class="dot '+(x.done?"emerald":"amber")+'"></span><span>'+esc(short)+' · '+esc(U(x.done?"已订":"待订"))+'</span></button>';
+  }).join("");
+}
+
+/* ---- Food ---- */
+var FOOD_ORDER=/招牌|必点|必吃|点什么|推荐菜|菜单|Signature|Order|Must/i,FOOD_PP=/人均|Per person/i,FOOD_PRICE=/价格|价位|Price/i,
+    FOOD_HOURS=/营业|开放|Hours|Open/i,FOOD_BOOK=/订位|预订|预约|Booking|Reserv/i;
+function foodInfo(s){
+  var o={order:[],pp:null,prices:[],hours:[],book:[]};
+  (s.facts||[]).forEach(function(f){
+    if(FOOD_ORDER.test(f[0]))o.order.push(f);
+    else if(FOOD_PP.test(f[0])&&!o.pp)o.pp=f;
+    else if(FOOD_PRICE.test(f[0]))o.prices.push(f);
+    else if(FOOD_HOURS.test(f[0]))o.hours.push(f);
+    else if(FOOD_BOOK.test(f[0]))o.book.push(f);
+  });
+  var txt=[s.name||"",s.body||""].concat(s.tips||[]).join(" ");
+  o.hint=!o.book.length&&/务必.{0,6}订|提前.{0,8}订|订位|book (ahead|early)|reserve/i.test(txt);
+  o.own=o.order.concat(o.pp?[o.pp]:[],o.prices,o.hours,o.book);
+  return o;
+}
+/* A food stop's own photos are worth a thumbnail only when the place is the restaurant or market
+   itself, not the city it's in (a city's photos are of its sights). */
+function foodPlace(id){
+  if(!FOODPL){
+    FOODPL={};var other={};
+    T.days.forEach(function(D){D.segs.forEach(function(x){if(x.t==="stop"&&x.kind!=="food"&&x.kind!=="meal")other[x.place]=1;});});
+    T.days.forEach(function(D){D.segs.forEach(function(x){
+      if(x.t==="stop"&&(x.kind==="food"||x.kind==="meal")&&!other[x.place]&&!(T.places[x.place]||{}).isCity)FOODPL[x.place]=1;
+    });});
+  }
+  return !!FOODPL[id];
+}
+function foodPeek(s){
+  var o=foodInfo(s),out=[];
+  if(o.order.length){
+    var items=[];o.order.forEach(function(f){items=items.concat(factItems(f[1],true));});
+    out.push('<span class="pk-dish">'+svgIc("dish","pk-ic")+items.slice(0,3).map(function(x){return '<span>'+tx(x)+'</span>';}).join('<i>·</i>')+'</span>');
+  }else if(s.verb)out.push('<span class="pk-dish">'+svgIc("dish","pk-ic")+'<span>'+tx(s.verb)+'</span></span>');
+  var chips=[];
+  if(o.pp)chips.push(chip(svgIc("coins","pk-ic")+'<span>'+tx(o.pp[1])+'</span>',"pp",L(o.pp[0])));
+  if(o.book.length||o.hint)chips.push(chip(svgIc("book","pk-ic")+'<span>'+esc(U("需提前订位"))+'</span>',"warn",o.book.length?plain(o.book[0][1]):""));
+  var bk=bookChips(s);
+  if(chips.length||bk)out.push('<span class="pk-row">'+chips.join("")+bk+'</span>');
+  return out.join("");
+}
+function foodSide(s){
+  if(!s.place||!foodPlace(s.place))return "";
+  var ph=photosOf(s.place)[0];if(!ph)return "";
+  return '<span class="pk-thumb">'+img(ph,160,"",false)+'</span>';
+}
+function foodLead(s){
+  var o=foodInfo(s),h="",stats=[];
+  if(o.pp)stats.push('<div class="fd-stat pp"><span class="k">'+svgIc("coins")+esc(L(o.pp[0]))+'</span><span class="v">'+tx(o.pp[1])+'</span></div>');
+  o.hours.forEach(function(f){stats.push('<div class="fd-stat"><span class="k">'+svgIc("clock")+esc(L(f[0]))+'</span><span class="v">'+tx(f[1])+'</span></div>');});
+  o.book.forEach(function(f){stats.push('<div class="fd-stat warn"><span class="k">'+svgIc("book")+esc(L(f[0]))+'</span><span class="v">'+tx(f[1])+'</span></div>');});
+  if(o.hint)stats.push('<div class="fd-stat warn"><span class="k">'+svgIc("book")+esc(U("订位"))+'</span><span class="v">'+esc(U("需提前订位"))+'</span></div>');
+  if(stats.length)h+='<div class="fd-stats">'+stats.join("")+'</div>';
+  if(o.order.length){
+    h+='<div class="fd-sec"><h6>'+svgIc("dish")+esc(U("点什么"))+'</h6><ul class="fd-list dishes">'+
+      o.order.map(function(f){return factItems(f[1],true).map(function(x){return '<li>'+tx(x)+'</li>';}).join("");}).join("")+'</ul></div>';
+  }
+  if(o.prices.length){
+    h+='<div class="fd-sec"><h6>'+svgIc("ticket")+esc(L(o.prices[0][0]))+'</h6><ul class="fd-list">'+
+      o.prices.map(function(f){return factItems(f[1]).map(function(x){return '<li>'+tx(x)+'</li>';}).join("");}).join("")+'</ul></div>';
+  }
+  return h?'<div class="fd-menu">'+h+'</div>':"";
+}
+
+/* ---- Trail ---- */
+var TRAIL_STAT=[[/难度|Difficulty/i,"gauge"],[/爬升|Climb|Elevation/i,"climb"],[/距离|Distance/i,"ruler"],[/^时长|Duration/i,"timer"],[/停车费|Parking/i,"parking"]];
+function trailLine(s){
+  var p=s.t!=="move"&&s.kind!=="stay"?s.pts:null;
+  if(!p||p.length<2)return null;
+  var k=0;for(var j=1;j<p.length;j++)k+=hav(p[j-1],p[j]);
+  var closed=hav(p[0],p[p.length-1])<0.15&&k>0.5,back=false;
+  /* Closed and the second half retraces the first: out and back, not a loop. */
+  if(closed){
+    var h=Math.floor(p.length/2),st=Math.max(1,Math.floor(h/60)),miss=0,n=0;
+    for(var a=h;a<p.length;a+=st){n++;var near=false;for(var b=0;b<h&&!near;b+=st)if(hav(p[a],p[b])<0.06)near=true;if(!near)miss++;}
+    back=miss<=n*0.2;
+  }
+  return {pts:p,km:Math.round(k*10)/10,loop:closed&&!back,back:back};
+}
+function trailShape(t){return t.loop?U("环线"):t.back?U("往返"):U("单程");}
+function trailSketch(t,w,h){
+  var la=t.pts.map(function(x){return x[0];}),lo=t.pts.map(function(x){return x[1];});
+  var c=Math.cos((Math.min.apply(null,la)+Math.max.apply(null,la))/2*Math.PI/180);
+  var x0=Math.min.apply(null,lo)*c,x1=Math.max.apply(null,lo)*c,y0=Math.min.apply(null,la),y1=Math.max.apply(null,la);
+  var sp=Math.max(x1-x0,y1-y0)||1e-6,pad=3,sc=Math.min((w-2*pad)/((x1-x0)||sp),(h-2*pad)/((y1-y0)||sp));
+  var ox=(w-(x1-x0)*sc)/2,oy=(h-(y1-y0)*sc)/2;
+  var step=Math.max(1,Math.floor(t.pts.length/80)),d="";
+  for(var i=0;i<t.pts.length;i+=step){var q=t.pts[i];d+=(d?"L":"M")+(ox+(q[1]*c-x0)*sc).toFixed(1)+" "+(oy+(y1-q[0])*sc).toFixed(1);}
+  var e=t.pts[t.pts.length-1],a=t.pts[0];
+  d+="L"+(ox+(e[1]*c-x0)*sc).toFixed(1)+" "+(oy+(y1-e[0])*sc).toFixed(1);
+  return '<svg class="tr-sketch" viewBox="0 0 '+w+' '+h+'" aria-hidden="true"><path d="'+d+'"/>'+
+    '<circle class="a" cx="'+(ox+(a[1]*c-x0)*sc).toFixed(1)+'" cy="'+(oy+(y1-a[0])*sc).toFixed(1)+'" r="2.4"/></svg>';
+}
+function trailStats(s){
+  var out=[];
+  (s.facts||[]).forEach(function(f){TRAIL_STAT.forEach(function(r){if(r[0].test(f[0])&&!out.some(function(x){return x.f===f;}))out.push({f:f,ic:r[1]});});});
+  return out;
+}
+function trailPeek(s){
+  var t=trailLine(s),bits=[];
+  if(t)bits.push(chip(svgIc("route","pk-ic")+'<span class="m-num">'+t.km+' km</span>'+'<span class="pk-sub">'+esc(trailShape(t))+'</span>',"trail",U("步道长度")));
+  trailStats(s).forEach(function(x){var v=shortVal(x.f,14);if(v)bits.push(chip(svgIc(x.ic,"pk-ic")+'<span>'+esc(v)+'</span>',"",L(x.f[0])));});
+  var bk=bookChips(s);
+  return bits.length||bk?'<span class="pk-row">'+bits.join("")+bk+'</span>':"";
+}
+function trailSide(s){var t=trailLine(s);return t?'<span class="pk-sk">'+trailSketch(t,46,34)+'</span>':"";}
+function trailLead(s){
+  var t=trailLine(s),st=trailStats(s),tiles=[];
+  if(t)tiles.push('<div class="tr-tile"><span class="k">'+svgIc("route")+esc(U("步道长度"))+'</span><span class="v m-num">'+t.km+' km'+' <small>'+esc(trailShape(t))+'</small>'+'</span></div>');
+  st.forEach(function(x){if(shortVal(x.f,22))tiles.push('<div class="tr-tile"><span class="k">'+svgIc(x.ic)+esc(L(x.f[0]))+'</span><span class="v">'+tx(x.f[1])+'</span></div>');});
+  if(!tiles.length)return "";
+  return '<div class="tr-card">'+(t?'<div class="tr-big">'+trailSketch(t,120,84)+'</div>':'')+'<div class="tr-tiles">'+tiles.join("")+'</div></div>';
+}
+function trailOwn(s){return trailStats(s).filter(function(x){return shortVal(x.f,22);}).map(function(x){return x.f;});}
+
+/* ---- Ride: a move long enough to plan around, drawn as a ticket strip on the rail ---- */
+function rideInfo(s){
+  var dt=state.date,info=s.mode==="flight"?flightFromMove(s,dt):(s.mode==="train"||s.mode==="ferry")?transitFromMove(s,dt):null;
+  var e=ids(s.path),a=e[0],b=e[e.length-1];
+  var r={from:a?plain("[["+a+"]]"):"",to:b?plain("[["+b+"]]"):"",dep:s.start||"",arr:(info&&info.arr)||s.end||"",next:!!(info&&info.nextDay),
+    dur:info&&info.nextDay&&info.dur?info.dur:(dur(s)?hmS(dur(s)):""),km:s.km?s.km+" km":"",price:info&&info.price?money(info.price):"",op:"",via:e.slice(1,-1)};
+  if(s.mode==="flight"){
+    var al=detectAirlines(s.note||"");
+    if(al.length)r.op='<span class="mv-al">'+al.map(function(c){return airlineBadge(c,"","mv-logo");}).join("")+esc(al.map(function(c){return AIRLINES[c].name;}).join(" / "))+'</span>';
+  }else if(info&&(s.op||detectTransitOp(s.mode,s.note))){
+    r.op='<span class="mv-al"><span class="mv-logo code" style="--al:'+esc(info.color)+'">'+esc(info.badge)+'</span>'+esc(info.airline)+'</span>';
+  }
+  return r;
+}
+function rideHead(s,b,cur){
+  var r=rideInfo(s);
+  var meta=[r.dur,r.km].filter(Boolean).join(" · ");
+  b.innerHTML='<span class="t">'+esc(r.dep)+'</span><span class="mv-ic" title="'+esc(mode(s.mode))+'">'+(ICON[s.mode]||ICON.drive)+'</span>'+
+    '<span class="r-main rd">'+
+      '<span class="rd-top"><b class="rd-mode">'+esc(mode(s.mode))+'</b>'+(meta?'<span class="rd-meta m-num">'+esc(meta)+'</span>':'')+
+        (r.op?'<span class="rd-op">'+r.op+'</span>':'')+(r.price?'<span class="pk-chip pp m-num">'+esc(r.price)+'</span>':'')+'</span>'+
+      '<span class="rd-line"><span class="rd-end">'+esc(r.from)+'</span>'+
+        '<span class="rd-trk">'+(r.via.length?'<i class="v">'+r.via.length+'</i>':'')+'</span>'+
+        '<span class="rd-end b">'+esc(r.to)+'</span>'+(r.arr?'<span class="rd-at m-num">'+esc(r.arr)+(r.next?'<sup>+1</sup>':'')+'</span>':'')+'</span>'+
+      (segBookings(s).length?'<span class="pk-row">'+bookChips(s)+'</span>':'')+
+    '</span>'+ICON.chev;
+}
+function rideLead(s){
+  var v=ids(s.path).slice(1,-1);
+  if(s.mode!=="drive"||!v.length)return "";
+  return '<div class="rd-via"><span class="k">'+esc(U("途经"))+'</span>'+v.map(function(p){return '<span class="grp-chip">'+tx("[["+p+"]]")+'</span>';}).join('<span class="grp-ar">→</span>')+'</div>';
+}
+
+/* ---- Stay ---- */
+function stayNights(d){
+  var D=BYDATE[d],p=D&&D.stay;if(!p)return null;
+  /* The same bed even when a night names the town and the next its old town: within 3 km. */
+  function same(x){var q=BYDATE[x]&&BYDATE[x].stay;return !!q&&(q===p||(N[q]&&N[p]&&hav(N[q],N[p])<3));}
+  var a=d,b=d;
+  while(same(addDays(a,-1)))a=addDays(a,-1);
+  while(same(addDays(b,1)))b=addDays(b,1);
+  return {i:daysBetween(a,d)+1,n:daysBetween(a,b)+1};
+}
+/* The nights and the stay's booking go on the day's first stay row in the town you sleep in (the
+   check-in, when there is one), not on every stay row. */
+function stayHere(D,x){return x.t==="stop"&&x.kind==="stay"&&D.stay&&(x.place===D.stay||(N[x.place]&&N[D.stay]&&hav(N[x.place],N[D.stay])<3));}
+function stayPeek(s){
+  var D=day(),first=null;
+  for(var j=0;j<D.segs.length&&!first;j++)if(stayHere(D,D.segs[j]))first=D.segs[j];
+  if(!first)for(j=D.segs.length-1;j>=0&&!first;j--)if(D.segs[j].t==="stop"&&D.segs[j].kind==="stay")first=D.segs[j];
+  if(first!==s)return "";
+  var bits=[],ns=stayNights(D.date);
+  if(ns)bits.push(chip(ICON.bed+'<span>'+esc(ns.n>1?U("第 {a}/{b} 晚",{a:ns.i,b:ns.n}):U("住一晚"))+'</span>',"stay"));
+  var bk=bookChips(s);
+  return bits.length||bk?'<span class="pk-row">'+bits.join("")+bk+'</span>':"";
+}
+function plainPeek(s){var bk=bookChips(s);return bk?'<span class="pk-row">'+bk+'</span>':"";}
+
+var CARDS={
+  visit:{cls:"c-visit",peek:plainPeek},
+  start:{cls:"c-start",peek:plainPeek},
+  stay:{cls:"c-stay",peek:stayPeek},
+  food:{cls:"c-food",peek:foodPeek,side:foodSide,lead:foodLead,own:function(s){return foodInfo(s).own;}},
+  trail:{cls:"c-trail",peek:trailPeek,side:trailSide,lead:trailLead,own:trailOwn},
+  ride:{cls:"c-ride",head:rideHead,lead:rideLead},
+  hop:{cls:"c-hop"}
+};
+
 function segLi(s,cur,inGrp){
   var li=document.createElement("li");li.dataset.i=s.i;
+  var ct=inGrp&&s.t==="move"?CARDS.hop:cardOf(s);
   if(cur&&cur.i===s.i)li.classList.add("now");
-  if(s.t==="move")li.classList.add("mv-li");
+  if(s.t==="move"){li.classList.add("mv-li");li.dataset.m=s.mode;}
   else li.style.setProperty("--k",KCOL[s.kind]||"#1f5678");
-  var b=document.createElement("div");b.className="row"+(s.t==="move"?" move":"");
+  li.classList.add(ct.cls);
+  var b=document.createElement("div");b.className="row"+(s.t==="move"?" move":"")+(ct===CARDS.ride?" ride":"");
   b.setAttribute("role","button");b.tabIndex=0;b.setAttribute("aria-expanded","false");
 
-  if(s.t==="move"){
-    /* A move is a small note on the rail: mode, time and distance, then the from → to
-       route (always shown for flights and ferries, on hover only for short hops). */
+  if(ct.head)ct.head(s,b,cur);
+  else if(s.t==="move"){
+    /* A short move is a small note on the rail: mode, time and distance, then the from → to
+       route (on hover only). */
     var dm=dur(s),wkm=inGrp&&s.mode==="walk"?walkKm(s):0,alCodes=s.mode==="flight"?detectAirlines(s.note||""):[];
     var alTag=alCodes.length?'<span class="mv-al">'+alCodes.map(function(c){return airlineBadge(c,"","mv-logo");}).join("")+esc(alCodes.map(function(c){return AIRLINES[c].name;}).join("/"))+"</span> · ":"";
-    var distPart=s.km?s.km+" km":(wkm?wkm+" km":"");
+    var distPart=s.km?s.km+" km":(wkm?wkm+" km":"");
     var far=s.mode==="flight"||s.mode==="ferry";
     var mvBits=[mode(s.mode),s.mode==="flight"&&s.start?s.start:"",dm?hmS(dm):"",distPart].filter(Boolean).join(" · ");
     b.innerHTML='<span class="t"></span><span class="mv-ic" title="'+esc(mode(s.mode))+'">'+(ICON[s.mode]||ICON.drive)+'</span>'+
@@ -1422,15 +1678,18 @@ function segLi(s,cur,inGrp){
   }else{
     var len=s.start&&s.end&&s.start!==s.end?hmS(dur(s)):s.mins?hmS(s.mins):"",kl=kindLabel(s.kind);
     var meta=[cur&&cur.i===s.i?'<span class="m-now">'+esc(U("现在"))+'</span>':'',len?'<span class="m-num">'+esc(len)+'</span>':'',kl?'<span class="kd">'+esc(kl)+'</span>':''].filter(Boolean).join(" · ");
+    var pk=ct.peek?ct.peek(s):"",sd=ct.side?ct.side(s):"";
     b.innerHTML='<span class="t">'+(s.start?esc(s.start):'')+'</span><span class="num">'+pad2(s.num)+'</span>'+
       '<span class="r-main"><span class="n">'+tx(s.name||"[["+s.place+"]]")+'</span>'+
-      (meta?'<span class="s">'+meta+'</span>':'')+'</span>'+
-      ICON.chev;
+      (meta?'<span class="s">'+meta+'</span>':'')+(pk?'<span class="pk">'+pk+'</span>':'')+'</span>'+
+      (sd?'<span class="r-side">'+sd+ICON.chev+'</span>':ICON.chev);
   }
-  b.addEventListener("click",function(){
+  b.addEventListener("click",function(e){
+    var bk=e.target.closest("[data-seg-booking]");
+    if(bk){e.stopPropagation();openBooking(bk.dataset.segBooking);return;}
     if(state.sel===s.i){state.sel=null;paintOpen();markSel();fitView();}else select(s.i,true);
   });
-  b.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();b.click();}});
+  b.addEventListener("keydown",function(e){if(e.target===b&&(e.key==="Enter"||e.key===" ")){e.preventDefault();b.click();}});
   li.appendChild(b);
   return li;
 }
@@ -1463,6 +1722,7 @@ var FACT_SVG={
   road:'<path d="M4 20 8 4M20 20 16 4M12 6v2M12 11v2M12 16v2"/>',
   cart:'<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>',
   check:'<path d="M20 6 9 17l-5-5"/>',
+  dish:'<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
   shield:'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>'
 };
 var FACT_RULES=[[/航班/,"plane"],[/停车/,"parking"],[/省钱/,"bulb"],[/票/,"ticket"],[/费用|付款|过路费|新费/,"coins"],
@@ -1639,8 +1899,11 @@ function optCard(o,k){
   h+='<h4>'+tx(o.name||"[["+o.place+"]]")+'</h4>';
   if(phs.length)h+=photoGrid(phs,k);
   if(o.why)h+='<p style="color:var(--text-dim);font-size:13px">'+tx(o.why)+'</p>';
+  var oc=o.kind==="food"||o.kind==="meal"?CARDS.food:(o.kind==="hike"||o.kind==="glacier")?CARDS.trail:null,own=oc?oc.own(o):[];
+  if(oc)h+=oc.lead(o);
   if(o.body)h+='<p class="body">'+tx(o.body)+'</p>';
-  if(o.facts&&o.facts.length)h+='<dl class="facts">'+o.facts.map(factRow).join("")+'</dl>';
+  var of=(o.facts||[]).filter(function(f){return own.indexOf(f)<0;});
+  if(of.length)h+='<dl class="facts">'+of.map(factRow).join("")+'</dl>';
   h+='<div class="item-actions">'+(o.place&&N[o.place]?'<a class="btn-secondary btn-ic" target="_blank" rel="noopener" href="'+esc(gPlace(o.place))+'" title="'+esc(U("在 Google 地图打开"))+'" aria-label="'+esc(U("在 Google 地图打开"))+'">'+ICON.map+'</a>':'')+
      '<button type="button" class="btn-secondary btn-ic" data-opt-ask="'+esc(k)+'" title="'+esc(U("询问助手"))+'" aria-label="'+esc(U("询问助手"))+'">'+ICON.ask+'</button></div></div>';
   return optMove(o["in"])+h+optMove(o.out);
@@ -2074,7 +2337,9 @@ function detail(s){
 
   /* The row header already shows a stop's times, length and kind; a move's header shows its length,
      so only a move's clock times are added here. */
-  var fl=extractFlights(s),shortFacts=fl.facts.filter(isShortFact),longFacts=fl.facts.filter(function(f){return !isShortFact(f);});
+  var ct=cardOf(s),own=ct.own?ct.own(s):[];
+  var fl=extractFlights(s),rest=fl.facts.filter(function(f){return own.indexOf(f)<0;});
+  var shortFacts=rest.filter(isShortFact),longFacts=rest.filter(function(f){return !isShortFact(f);});
   /* A plain leg (drive, walk, bus… with no ticket card) reads as a note under its row: the text lines
      up with the row title, then one quiet line with the clock times and small buttons. */
   var lite=s.t==="move"&&!fl.flights.length;
@@ -2082,7 +2347,7 @@ function detail(s){
     '<dl class="d-kv">'+shortFacts.map(factRow).join("")+'</dl>'+
     '<div class="d-acts">'+pri+'<div class="d-acts-row actions">'+acts.join("")+'</div></div></aside>';
 
-  var txt="";
+  var lead=ct.lead?ct.lead(s):"",txt="";
   if(fl.flights.length)txt+=flightCards(fl.flights);
   if(longFacts.length)txt+='<dl class="d-kv long">'+longFacts.map(factRow).join("")+'</dl>';
   var body=s.body||s.note;if(body)txt+='<p class="body">'+tx(body)+'</p>';
@@ -2096,7 +2361,8 @@ function detail(s){
       }).join("")+'</dl></section>';
   }
 
-  h='<div class="dx'+(lite?" lite":(!phs.length&&!txt?" solo":""))+'"><div class="d-main">'+(phs.length?photoGrid(phs):"")+
+  h='<div class="dx '+ct.cls+(lite?" lite":(!phs.length&&!txt&&!lead?" solo":""))+'"><div class="d-main">'+(phs.length?photoGrid(phs):"")+
+    (lead?'<div class="d-lead">'+lead+'</div>':'')+
     (txt?'<div class="d-text">'+txt+'</div>':'')+'</div>'+side+'<div class="detail-map"></div>'+story+'</div>';
 
   d.innerHTML=h;
