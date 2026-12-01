@@ -1744,6 +1744,15 @@ var CARDS={
   hop:{cls:"c-hop"}
 };
 
+/* One pill per booking state; two open bookings read "待订 ×2", the pill opens the first. */
+function bkPills(s){
+  var bs=segBookings(s);
+  return [false,true].map(function(done){
+    var g=bs.filter(function(x){return !!x.done===done;});if(!g.length)return "";
+    return '<button type="button" class="tk-st '+(done?"ok":"warn")+'" data-seg-booking="'+esc(g[0].b.id)+'" title="'+esc(g.map(function(x){return plain(x.b.what);}).join("\n"))+'">'+
+      esc(U(done?"已订":"待订"))+(g.length>1?' ×'+g.length:'')+'</button>';
+  }).join("");
+}
 /* The ticket: main part (kind · length or mode · times, title, detail line) and the stub. */
 function ticket(s,ct,cur){
   var st=(ct.stub&&ct.stub(s))||{},ty,title;
@@ -1758,19 +1767,24 @@ function ticket(s,ct,cur){
     title=tx(s.name||"[["+s.place+"]]");
   }
   ty=[now].concat(ty).filter(Boolean).join(" · ");
-  var ln=ct.line?ct.line(s):"";
-  /* One pill per booking state; two open bookings read "待订 ×2", the pill opens the first. */
-  var bs=segBookings(s),bk=[false,true].map(function(done){
-    var g=bs.filter(function(x){return !!x.done===done;});if(!g.length)return "";
-    return '<button type="button" class="tk-st '+(done?"ok":"warn")+'" data-seg-booking="'+esc(g[0].b.id)+'" title="'+esc(g.map(function(x){return plain(x.b.what);}).join("\n"))+'">'+
-      esc(U(done?"已订":"待订"))+(g.length>1?' ×'+g.length:'')+'</button>';
-  }).join("");
+  var ln=ct.line?ct.line(s):"",bk=bkPills(s);
   if(!bk&&st.warn)bk='<span class="tk-st warn">'+esc(st.warn)+'</span>';
   var stub=st.fig||bk?'<span class="tk-stub">'+(st.fig?'<b class="tk-fig">'+st.fig+'</b>'+(st.cap?'<small>'+esc(st.cap)+'</small>':''):'')+bk+'</span>':'';
   return '<span class="tk'+(stub?'':' nostub')+'"><span class="tk-m">'+(ty?'<span class="tk-ty">'+ty+'</span>':'')+
     '<span class="n">'+title+'</span>'+(ln?'<span class="tk-d">'+ln+'</span>':'')+'</span>'+stub+'</span>';
 }
 
+/* A short move is a small note on the rail: mode, time and distance, then the from → to route
+   (on hover only; always for a ride, whose route is the point). */
+function hopLine(s,inGrp,ride){
+  var dm=dur(s),wkm=inGrp&&s.mode==="walk"?walkKm(s):0,alCodes=s.mode==="flight"?detectAirlines(s.note||""):[];
+  var alTag=alCodes.length?'<span class="mv-al">'+alCodes.map(function(c){return airlineBadge(c,"","mv-logo");}).join("")+esc(alCodes.map(function(c){return AIRLINES[c].name;}).join("/"))+"</span> · ":"";
+  var distPart=s.km?s.km+" km":(wkm?wkm+" km":"");
+  var far=ride||s.mode==="flight"||s.mode==="ferry",timed=s.start&&(s.mode==="flight"||(ride&&s.mode!=="drive"));
+  var mvBits=[mode(s.mode),timed?s.start:"",dm?hmS(dm):"",distPart].filter(Boolean).join(" · ");
+  return '<span class="t"></span><span class="mv-ic" title="'+esc(mode(s.mode))+'">'+(ICON[s.mode]||ICON.drive)+'</span>'+
+    '<span class="n'+(ride?' rd-line':'')+'"><span class="mv-meta">'+esc(mvBits)+'</span><span class="mv-rt'+(far?" far":"")+'">'+alTag+moveLabel(s)+'</span></span>';
+}
 function segLi(s,cur,inGrp){
   var li=document.createElement("li");li.dataset.i=s.i;
   var ct=inGrp&&s.t==="move"?CARDS.hop:cardOf(s);
@@ -1778,23 +1792,20 @@ function segLi(s,cur,inGrp){
   if(s.t==="move"){li.classList.add("mv-li");li.dataset.m=s.mode;}
   else li.style.setProperty("--k",KCOL[s.kind]||"#1f5678");
   li.classList.add(ct.cls);
-  var b=document.createElement("div");b.className="row"+(s.t==="move"?" move":"")+(ct.tk?" tkr":"");
+  /* A ride (drive, train, ferry, flight) reads like a short move until you open it: most of the day is
+     about the places, so the ticket only unfolds for someone who wants the journey (paintOpen swaps
+     .tkr on and off with the open state). */
+  var ride=ct===CARDS.ride;
+  var b=document.createElement("div");b.className="row"+(s.t==="move"?" move":"")+(ride?" ride":ct.tk?" tkr":"");
   b.setAttribute("role","button");b.tabIndex=0;b.setAttribute("aria-expanded","false");
 
-  if(ct.tk){
+  if(ride){
+    b.innerHTML=hopLine(s,inGrp,true)+'<span class="rd-end">'+bkPills(s)+ICON.chev+'</span>'+ticket(s,ct,cur);
+  }else if(ct.tk){
     var badge=s.t==="move"?'<span class="mv-ic" title="'+esc(mode(s.mode))+'">'+(ICON[s.mode]||ICON.drive)+'</span>':'<span class="num">'+pad2(s.num)+'</span>';
     b.innerHTML='<span class="t">'+(s.start?esc(s.start):'')+'</span>'+badge+ticket(s,ct,cur);
   }else{
-    /* A short move is a small note on the rail: mode, time and distance, then the from → to
-       route (on hover only). */
-    var dm=dur(s),wkm=inGrp&&s.mode==="walk"?walkKm(s):0,alCodes=s.mode==="flight"?detectAirlines(s.note||""):[];
-    var alTag=alCodes.length?'<span class="mv-al">'+alCodes.map(function(c){return airlineBadge(c,"","mv-logo");}).join("")+esc(alCodes.map(function(c){return AIRLINES[c].name;}).join("/"))+"</span> · ":"";
-    var distPart=s.km?s.km+" km":(wkm?wkm+" km":"");
-    var far=s.mode==="flight"||s.mode==="ferry";
-    var mvBits=[mode(s.mode),s.mode==="flight"&&s.start?s.start:"",dm?hmS(dm):"",distPart].filter(Boolean).join(" · ");
-    b.innerHTML='<span class="t"></span><span class="mv-ic" title="'+esc(mode(s.mode))+'">'+(ICON[s.mode]||ICON.drive)+'</span>'+
-      '<span class="n"><span class="mv-meta">'+esc(mvBits)+'</span><span class="mv-rt'+(far?" far":"")+'">'+alTag+moveLabel(s)+'</span></span>'+
-      ICON.chev;
+    b.innerHTML=hopLine(s,inGrp)+ICON.chev;
   }
   b.addEventListener("click",function(e){
     var bk=e.target.closest("[data-seg-booking]");
@@ -2082,7 +2093,8 @@ function paintOpen(){
 
   document.querySelectorAll("#rows li[data-i]").forEach(function(li){
     var i=+li.dataset.i,on=i===state.sel;
-    li.querySelector(".row").setAttribute("aria-expanded",on);
+    var row=li.querySelector(".row");row.setAttribute("aria-expanded",on);
+    if(row.classList.contains("ride"))row.classList.toggle("tkr",on);
     var fold=li.querySelector(":scope > .detail-fold");
     if(on){
       li.classList.remove("closing");

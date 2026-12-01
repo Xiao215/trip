@@ -2606,6 +2606,15 @@ button.tk-st:hover { border-color: currentColor; }
 .tk-st.warn { color: var(--amber); background: var(--amber-soft); border-color: color-mix(in srgb, var(--amber) 38%, var(--hairline)); }
 .tk-st.ok { color: var(--emerald); background: var(--emerald-soft); border-color: color-mix(in srgb, var(--emerald) 34%, var(--hairline)); }
 
+/* A ride is a quiet line on the rail like any other move (route always shown, its booking pill kept)
+   until it is opened; then paintOpen adds .tkr and the ticket takes the line's place. */
+.row.ride:not(.tkr) > .tk,
+.row.ride.tkr > .rd-line,
+.row.ride.tkr > .rd-end { display: none; }
+.rd-end { display: flex; align-items: center; gap: 6px; }
+.rd-end .tk-st { font-size: 10.5px; padding: 0 7px; }
+.timeline > li:not(.open) > .row.ride:hover { background: none; }
+
 /* A start is a signpost, not a destination: a light dashed ticket. */
 .c-start .tk { background: transparent; border-style: dashed; border-color: var(--hairline-strong); box-shadow: none; }
 .c-start .tk .n { font-weight: 500; color: var(--text-dim); }
