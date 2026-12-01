@@ -1794,6 +1794,10 @@ document.addEventListener("click",function(e){
   var det=sum.parentElement;
   if(!det||det.tagName!=="DETAILS")return;
   e.preventDefault();
+  /* A mouse click that ends a text selection inside the summary (dragging across a booking title to
+     copy it) leaves the card as it is. */
+  var sel=e.detail&&window.getSelection&&getSelection();
+  if(sel&&!sel.isCollapsed&&String(sel).trim()&&sum.contains(sel.anchorNode))return;
   var want=!det.open||det.classList.contains("is-closing");
   if(want&&det.classList.contains("booking")){
     OPEN_BK_ID=det.id.slice(3);
