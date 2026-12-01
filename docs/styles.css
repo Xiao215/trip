@@ -2588,7 +2588,7 @@ li.open > .row.move .mv-rt { display: inline; }
   bottom: 7px;
   border-left: 2px dashed var(--hairline-strong);
 }
-.tk-fig { font: 600 14px/1.2 var(--mono); font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--k, var(--fjord)) 85%, var(--text)); overflow-wrap: anywhere; }
+.tk-fig { font: 600 14px/1.2 var(--mono); font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--k, var(--fjord)) 85%, var(--text)); overflow-wrap: break-word; }
 :root[data-theme="dark"] .tk-fig { color: color-mix(in srgb, var(--k, var(--fjord)) 55%, #ffffff); }
 .tk-stub small { font-size: 10.5px; line-height: 1.25; color: var(--text-faint); }
 .tk-st {
@@ -3059,18 +3059,23 @@ li.open > .row.move .n { color: var(--text-dim); }
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.grp-row .s .kd { color: var(--emerald); }
-.grp-row .grp-ask { width: 30px; height: 30px; }
-.grp-row .r-side { margin-top: -2px; }
-.grp-chips {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  margin-top: 6px;
-  font-size: 12px;
-  color: var(--text-dim);
+.grp-row .tk-m { position: relative; }
+.grp-row .tk-ty { padding-right: 22px; }
+.grp-row .tk-ty .kd { color: var(--emerald); }
+.grp-row .grp-ask {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  color: var(--text-faint);
 }
+.grp-row .grp-ask:hover { color: var(--fjord); background: var(--surface-2); }
+.grp-row .grp-ask svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.grp.open .grp-route { display: none; }
 .grp-chip {
   padding: 1px 8px;
   border-radius: var(--radius-sm);
@@ -3088,7 +3093,6 @@ li.open > .row.move .n { color: var(--text-dim); }
   color: var(--text-faint);
   font-size: 11px;
 }
-.grp.open .grp-chips { display: none; }
 .grp-fold,
 .opt-fold {
   display: block;
@@ -4181,17 +4185,19 @@ html.chat-held body { position: fixed; left: 0; right: 0; width: 100%; }
   .leg-main { grid-column: 1 / -1; grid-row: 2; }
   .leg-imgs { grid-template-columns: repeat(2, 1fr); }
 
-  .row { grid-template-columns: 40px 26px minmax(0, 1fr) auto; gap: 0 10px; padding: 9px 8px 9px 4px; }
-  .timeline, .grp-list { --rail: 67px; }
+  .row { grid-template-columns: 38px 26px minmax(0, 1fr) auto; gap: 0 8px; padding: 9px 8px 9px 4px; }
+  .timeline, .grp-list { --rail: 63px; }
   .detail { padding: 4px 12px 12px; }
-  .dx.lite { --lite-in: 78px; }
-  .row.tkr { grid-template-columns: 40px 26px minmax(0, 1fr); }
-  .tk-m { padding: 7px 10px 8px; }
-  .tk-stub { width: 92px; padding: 7px 6px; }
-  .tk-fig { font-size: 13px; }
+  .dx.lite { --lite-in: 72px; }
+  .row.tkr { grid-template-columns: 38px 26px minmax(0, 1fr); padding-right: 2px; }
+  .row.tkr .t { font-size: 11.5px; }
+  .tk-m { padding: 7px 9px 8px; }
+  .tk .n { font-size: 14.5px; }
+  .tk-stub { width: 84px; padding: 7px 5px; }
+  .tk-fig { font-size: 12.5px; }
   .ld-card.tr { grid-template-columns: minmax(0, 1fr); }
   .tr-big { width: 100%; height: 96px; }
-  .opts { padding-left: 90px; }
+  .opts { padding-left: 84px; }
 
   .contact-sheet { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 

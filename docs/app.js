@@ -182,7 +182,7 @@ var UIEN={
   "约 {n} 天有雨":"~{n} rainy days","风速 {n} m/s":"Wind {n} m/s","降水 {n}%":"{n}% rain","极昼":"Midnight sun","极夜":"Polar night",
   "注意":"HEADS-UP","带上":"BRING","当日预订":"BOOKINGS","已订":"Booked","待订":"Open",
   "{n} 个节点":"{n} STOPS","现在":"NOW","直飞":"Nonstop","官网":"Official site","导航":"Directions","询问助手":"Ask assistant",
-  "背景与考据":"Background","小贴士":"Tips","营业时间":"Hours","问助手":"Ask","可选":"Optional","回到起点":"loop to start","{n} 站":"{n} stops","步行 {t}":"{t} walk",
+  "背景与考据":"Background","小贴士":"Tips","营业时间":"Hours","问助手":"Ask","可选":"Optional","回到起点":"loop to start","步行路线":"Walking route","{n} 站":"{n} stops","步行 {t}":"{t} walk",
   "第 {i} 天 / {n}":"Day {i} / {n}",
   "{d} 天 {n} 晚":"{d} days, {n} nights","天后出发":"days to go","天后出发 ":"day to go","旅途中 · 第几天":"on the road",
   "{d}起开放（{n} 天后）":"opens {d} (in {n} days)","下一件事":"Next up","另有 {n} 项预订还没完成。":"{n} more bookings still open.",
@@ -223,7 +223,7 @@ var UIEN={
   "确定删除「{w}」？":"Delete “{w}”?","确定移除成员 {p}？":"Remove {p}?","{p} 名下仍有账目，请先删除相关记录。":"{p} still has logged expenses.",
   "晴":"Clear","晴间多云":"Partly cloudy","阴":"Overcast","雾":"Fog","毛毛雨":"Drizzle","雨":"Rain","雪":"Snow","阵雨":"Showers","阵雪":"Snow showers","雷雨":"Thunderstorm",
   "点什么":"What to order","价格":"Prices","人均":"Per person","订位":"Booking","需提前订位":"Book ahead","环线":"loop","往返":"out & back","单程":"one way",
-  "步道长度":"Trail length","途经":"Via","步道":"Trail","免费":"Free","停留":"Time here","门票":"Admission","需订位":"Book ahead","晚":"Night","要点":"Good to know",
+  "步道长度":"Trail length","住一晚":"1 night","途经":"Via","步道":"Trail","免费":"Free","停留":"Time here","门票":"Admission","需订位":"Book ahead","晚":"Night","要点":"Good to know",
   "进入":"Unlock","这一天尚在规划中":"This day is not yet scheduled","让助手草拟当天安排":"Ask assistant to draft this day"
 };
 
@@ -1478,7 +1478,7 @@ function cardKind(s){
   var k=s.kind;
   if(k==="food"||k==="meal")return "food";
   if(k==="hike"||k==="glacier")return "trail";
-  if(k==="stay")return "stay";
+  if(k==="stay"||(k==="camp"&&campSleep(s)))return "stay";
   if(k==="start")return "start";
   return "visit";
 }
@@ -1531,11 +1531,21 @@ function segBookings(s){
       if(!isRide(s)||isStayBk(b)||!BK_MODE[s.mode]||!BK_MODE[s.mode].test(w))return false;
       return true;
     }
-    if(s.kind==="stay")return stayFirst(s)&&isStayBk(b);
+    if(isSleep(s))return stayFirst(s)&&isStayBk(b);
     /* A ticket for a flight, train or ferry belongs to the ride, not to the stations at its ends. */
     if(isStayBk(b)||Object.keys(BK_MODE).some(function(m){return BK_MODE[m].test(w);}))return false;
-    return w.indexOf("[["+s.place+"]]")>=0;
+    if(w.indexOf("[["+s.place+"]]")<0)return false;
+    /* Several stops that day at the same place (a boat tour, lunch and a glacier hike all at
+       Jökulsárlón): the booking goes to the one whose name shares the most with it. */
+    var same=D.segs.filter(function(x){return x.t==="stop"&&x.place===s.place&&x.kind!=="stay";});
+    return same.length<2||bkOwner(w,same)===s;
   });
+}
+function bkOwner(w,stops){
+  function grams(t){t=String(L(t)).replace(/\[\[[\w-]+\]\]/g," ").toLowerCase();var g={};for(var i=0;i<t.length-1;i++){var p=t.substr(i,2);if(!/\s|[（）()·,，、]/.test(p))g[p]=1;}return g;}
+  var bg=grams(w),best=stops[0],top=0;
+  stops.forEach(function(x){var g=grams(x.name||""),n=0;for(var k in g)if(bg[k])n++;if(n>top){top=n;best=x;}});
+  return best;
 }
 
 /* ---- Visit: admission when the stop has a price, else the time there ---- */
@@ -1644,7 +1654,11 @@ function trailStub(s){
   return d?{fig:tx(d.f[1]),cap:L(d.f[0])}:lenStub(s);
 }
 function trailNote(s){
-  var bits=trailStats(s).filter(function(x){return !TRAIL_DIST.test(x.f[0])&&shortVal(x.f,16);}).map(function(x){return esc(L(x.f[0]))+" "+tx(x.f[1]);});
+  /* Distance is on the stub and the time on the top line, so only difficulty, climb and parking. */
+  var bits=trailStats(s).filter(function(x){return !TRAIL_DIST.test(x.f[0])&&x.ic!=="timer"&&shortVal(x.f,16);}).map(function(x){
+    var v=String(L(x.f[1]));if(en())v=v.replace(/^[A-Z](?=[a-z])/,function(c){return c.toLowerCase();});
+    return esc(L(x.f[0]))+(en()?": ":" ")+tx(v);
+  });
   return bits.length?bits.join(" · "):verbLine(s);
 }
 function trailLead(s){
@@ -1696,17 +1710,25 @@ function stayNights(d){
 }
 /* The nights and the stay's booking go on the day's first stay row in the town you sleep in (the
    check-in, when there is one), not on every stay row. */
-function stayHere(D,x){return x.t==="stop"&&x.kind==="stay"&&D.stay&&(x.place===D.stay||(N[x.place]&&N[D.stay]&&hav(N[x.place],N[D.stay])<3));}
+/* A camp stop is where you sleep when it's the day's last camp stop and near the night's bed. */
+function campSleep(s){
+  var D=day();if(!D||!D.stay)return false;
+  var last=null;D.segs.forEach(function(x){if(x.t==="stop"&&x.kind==="camp")last=x;});
+  return last===s&&(s.place===D.stay||(N[s.place]&&N[D.stay]&&hav(N[s.place],N[D.stay])<3));
+}
+function isSleep(x){return x.t==="stop"&&(x.kind==="stay"||(x.kind==="camp"&&campSleep(x)));}
+function stayHere(D,x){return isSleep(x)&&D.stay&&(x.place===D.stay||(N[x.place]&&N[D.stay]&&hav(N[x.place],N[D.stay])<3));}
 function stayFirst(s){
   var D=day(),first=null,j;if(!D)return false;
   for(j=0;j<D.segs.length&&!first;j++)if(stayHere(D,D.segs[j]))first=D.segs[j];
-  if(!first)for(j=D.segs.length-1;j>=0&&!first;j--)if(D.segs[j].t==="stop"&&D.segs[j].kind==="stay")first=D.segs[j];
+  if(!first)for(j=D.segs.length-1;j>=0&&!first;j--)if(isSleep(D.segs[j]))first=D.segs[j];
   return first===s;
 }
 function stayStub(s){
-  var ns=stayFirst(s)&&stayNights(day().date);
+  /* Every stay row where you sleep shows the night (the booking pill only goes on the first). */
+  var D=day(),ns=(stayFirst(s)||stayHere(D,s))&&stayNights(D.date);
   if(!ns)return lenStub(s);
-  return {fig:'<span class="m-num">'+(ns.n>1?ns.i+"/"+ns.n:"1")+'</span>',cap:U("晚")};
+  return ns.n>1?{fig:'<span class="m-num">'+ns.i+"/"+ns.n+'</span>',cap:U("晚")}:{fig:esc(U("住一晚"))};
 }
 
 var CARDS={
@@ -1734,8 +1756,11 @@ function ticket(s,ct,cur){
   }
   ty=[now].concat(ty).filter(Boolean).join(" · ");
   var ln=ct.line?ct.line(s):"";
-  var bk=segBookings(s).map(function(x){
-    return '<button type="button" class="tk-st '+(x.done?"ok":"warn")+'" data-seg-booking="'+esc(x.b.id)+'" title="'+esc(plain(x.b.what))+'">'+esc(U(x.done?"已订":"待订"))+'</button>';
+  /* One pill per booking state; two open bookings read "待订 ×2", the pill opens the first. */
+  var bs=segBookings(s),bk=[false,true].map(function(done){
+    var g=bs.filter(function(x){return !!x.done===done;});if(!g.length)return "";
+    return '<button type="button" class="tk-st '+(done?"ok":"warn")+'" data-seg-booking="'+esc(g[0].b.id)+'" title="'+esc(g.map(function(x){return plain(x.b.what);}).join("\n"))+'">'+
+      esc(U(done?"已订":"待订"))+(g.length>1?' ×'+g.length:'')+'</button>';
   }).join("");
   if(!bk&&st.warn)bk='<span class="tk-st warn">'+esc(st.warn)+'</span>';
   var stub=st.fig||bk?'<span class="tk-stub">'+(st.fig?'<b class="tk-fig">'+st.fig+'</b>'+(st.cap?'<small>'+esc(st.cap)+'</small>':''):'')+bk+'</span>':'';
@@ -1904,17 +1929,21 @@ function grpRow(run,cur){
   var st=run.filter(function(x){return x.t==="stop";}),walks=run.filter(function(x){return x.t==="move"&&x.mode==="walk";}),wm=0,wkm=0;
   walks.forEach(function(w){wm+=dur(w);wkm+=walkKm(w);});
   var t0=first.start||"",t1=last.end||last.start||"",span=t0&&t1?(mins(t1)-mins(t0)+1440)%1440:0;
-  var bits=[span?hmS(span):"",U("{n} 站",{n:st.length}),wm?U("步行 {t}",{t:hmS(wm)}):"",wkm?Math.round(wkm*10)/10+" km":""].filter(Boolean);
-  var meta='<span class="kd m-num">'+esc(bits.join(" · "))+'</span>';
+  /* Drawn as a ticket like every other entry: kind · span · stops on top, the route's stops as
+     chips, and the walking distance and time on the stub. */
+  var ty=['<b class="kd">'+esc(U("步行路线"))+'</b>',span?'<span class="m-num">'+esc(hmS(span))+'</span>':'',esc(U("{n} 站",{n:st.length}))].filter(Boolean).join(" · ");
+  var km=wkm?Math.round(wkm*10)/10+" km":"",wt=wm?U("步行 {t}",{t:hmS(wm)}):"";
   var ends=[];run.forEach(function(x){var p=x.t==="stop"?x.place:null;if(p&&ends[ends.length-1]!==p)ends.push(p);});
   var loop=false;if(last.t==="move"){var e=last.path[last.path.length-1],b0=first.t==="move"?first.path[0]:first.place;if(e===b0)loop=true;else if(typeof e==="string"&&ends[ends.length-1]!==e)ends.push(e);}
-  var chips=ends.map(function(p){return '<span class="grp-chip">'+tx("[["+p+"]]")+'</span>';}).concat(loop?['<span class="grp-chip back">'+esc(U("回到起点"))+'</span>']:[]).join('<span class="grp-ar">→</span>');
 
-  var b=document.createElement("div");b.className="row grp-row";b.setAttribute("role","button");b.tabIndex=0;b.setAttribute("aria-expanded",open);
+  var route=ends.map(function(p){return tx("[["+p+"]]");}).concat(loop?[esc(U("回到起点"))]:[]).join('<span class="grp-ar"> → </span>');
+  var b=document.createElement("div");b.className="row grp-row tkr";b.setAttribute("role","button");b.tabIndex=0;b.setAttribute("aria-expanded",open);
+  var fig=km||wt,cap=km?wt:"";
   b.innerHTML='<span class="t">'+(t0?esc(t0):'')+'</span><span class="num">'+ICON.walk+'</span>'+
-    '<span class="r-main"><span class="n">'+tx(first.group)+'</span>'+
-    '<span class="s">'+meta+'</span><span class="grp-chips">'+chips+'</span></span>'+
-    '<span class="r-side"><button type="button" class="btn-secondary btn-ic grp-ask" title="'+esc(U("询问助手"))+'" aria-label="'+esc(U("询问助手"))+'">'+ICON.ask+'</button>'+ICON.chev+'</span>';
+    '<span class="tk'+(fig?'':' nostub')+'"><span class="tk-m"><span class="tk-ty">'+ty+
+      '<button type="button" class="grp-ask" title="'+esc(U("询问助手"))+'" aria-label="'+esc(U("询问助手"))+'">'+ICON.ask+'</button></span>'+
+      '<span class="n">'+tx(first.group)+'</span><span class="tk-d grp-route">'+route+'</span></span>'+
+      (fig?'<span class="tk-stub"><b class="tk-fig"><span class="m-num">'+esc(fig)+'</span></b>'+(cap?'<small>'+esc(cap)+'</small>':'')+'</span>':'')+'</span>';
   li.appendChild(b);
 
   var fold=document.createElement("div");fold.className="grp-fold";fold.hidden=!open;fold.inert=!open;
