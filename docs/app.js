@@ -44,7 +44,24 @@ function pad2(n){return (n<10?"0":"")+n;}
 function mins(s){var p=s.split(":");return +p[0]*60+ +p[1];}
 function fmt(m){m=Math.round(m);var h=Math.floor(m/60)%24,mm=m%60;return pad2(h)+":"+pad2(mm);}
 function hm(d){var h=Math.floor(d/60),m=d%60;if(en())return ((h?h+"h ":"")+(m?m+"m":"")).trim()||"0m";return ((h?h+" 小时 ":"")+(m?m+" 分":"")).trim()||"0 分";}
-function hmS(d){var h=Math.floor(d/60),m=d%60;return h?h+"h"+(m?"\u00a0"+pad2(m)+"m":""):m+"m";}
+/* A short duration, the page's way: 3h 05m in English, 3小时5分 in Chinese (20分钟 when under an hour). */
+function hmS(d){d=Math.round(d);var h=Math.floor(d/60),m=d%60;
+  if(!en())return h?h+"小时"+(m?m+"分":""):m+"分钟";
+  return h?h+"h"+(m?"\u00a0"+pad2(m)+"m":""):m+"m";}
+/* Minutes in a duration written like "7h 50m" or "1h25min" in the plan's own text. */
+function durMins(str){var m=String(str||"").match(/(\d+)\s*h(?:\s*(\d+)\s*m)?/i);return m?(+m[1])*60+(+(m[2]||0)):0;}
+/* Durations the plan's own text writes the English way ("1h 25m", "约 2 h", "20 min", "+6h"), said the Chinese way on the Chinese page. */
+function zhDur(s){
+  if(en()||!/\d\s*(?:h|min)/i.test(s))return s;
+  return s.split(/(https?:[^\s)）]+)/).map(function(x,i){return i%2?x:zhDurPart(x);}).join("");
+}
+function zhDurPart(s){
+  return s.replace(/(^|[\s（(·,，])([+\-−]\d+)\s*h(?![A-Za-z])/g,function(_,p,t){return p+"时差 "+t+" 小时";})
+    .replace(/(^|[^\w+\-−.])(\d+(?:\.\d+)?)\s*h(?:\s*(\d+)\s*m(?:in)?)?(?![A-Za-z])/g,function(_,p,h,m){return p+h+"小时"+(m&&+m?(+m)+"分":"");})
+    .replace(/(^|[^\w.])(\d+)\s*min(?![A-Za-z])/g,"$1$2分钟");
+}
+/* A time-zone shift like "+6h": as is in English, 时差 +6 小时 in Chinese. */
+function tzTxt(t){t=String(t||"").replace(/\s+/g,"");if(!t||en())return t;return "时差 "+t.replace(/h$/i,"")+" 小时";}
 function decode(s){var pts=[],i=0,lat=0,lng=0;while(i<s.length){for(var n=0;n<2;n++){var sh=0,r=0,b;do{b=s.charCodeAt(i++)-63;r|=(b&31)<<sh;sh+=5;}while(b>=32);var v=r&1?~(r>>1):r>>1;if(n)lng+=v;else lat+=v;}pts.push([lat/1e5,lng/1e5]);}return pts;}
 function km(a,b){var k=Math.cos((a[0]+b[0])/2*Math.PI/180);return Math.hypot((a[0]-b[0])*111.2,(a[1]-b[1])*111.32*k);}
 function along(pts,f){
@@ -140,7 +157,7 @@ var UIEN={
   "浏览每日行程":"Explore itinerary","查看今日行程":"Open today's schedule",
   "全部预订":"Bookings","影像 · {n}":"Photos · {n}","距离出发 {n} 天":"{n}d to go","明天出发":"Departs tomorrow","旅途第 {n} 天":"Day {n} on the road",
   "行程跨度":"Trip span","{d} 天 · {c} 国":"{d}d · {c} countries","{d} 天":"{d} days","{n} 晚 · {u} 种货币":"{n} nights · {u} currencies",
-  "公路自驾":"Road trip","城际交通":"Transit legs","约 {h}h 车程 · {s} 段":"~{h}h · {s} drives","{s} 段大交通":"{s} transit legs",
+  "公路自驾":"Road trip","城际交通":"Transit legs","约 {h} 小时车程 · {s} 段":"~{h}h · {s} drives","{s} 段大交通":"{s} transit legs",
   "航海与铁道":"Air, sea & rail","{f} 航班 · {b} 渡轮":"{f} flights · {b} ferries","{f} 趟航班":"{f} flights","{t} 趟火车 · 1 晚过夜邮轮":"{t} rail legs · 1n ship","{t} 趟火车":"{t} rail legs",
   "徒步与冰川":"Trails & ice","户外与奇观":"Trails & nature","{h} 段徒步":"{h} hikes","{n} 处自然风物":"{n} outdoor stops","{w} 座瀑布 · {g} 处冰川":"{w} waterfalls · {g} glaciers",
   "最北纬度":"Northernmost","最南纬度":"Southernmost","纬度跨度":"Latitude span",
@@ -371,7 +388,7 @@ function pn(id,plain){
 }
 function tx(s){
   if(s==null)return "";
-  s=L(s);
+  s=zhDur(String(L(s)));
   var held=[];function hold(h){held.push(h);return "\u0001"+(held.length-1)+"\u0001";}
   s=String(s).replace(/\[\[([\w-]+)\]\]/g,function(_,id){return hold(pn(id));});
   s=money(s,hold);
@@ -379,7 +396,7 @@ function tx(s){
   return s.replace(/\u0001(\d+)\u0001/g,function(_,i){return held[+i];});
 }
 function plain(s){
-  return normEnPunct(money(String(L(s)||"")).replace(/\[\[([\w-]+)\]\]/g,function(_,id){return pn(id,true);}).replace(/\*\*|`/g,"").replace(/\[([^\]]+)\]\([^)]+\)/g,"$1"));
+  return normEnPunct(money(zhDur(String(L(s)||""))).replace(/\[\[([\w-]+)\]\]/g,function(_,id){return pn(id,true);}).replace(/\*\*|`/g,"").replace(/\[([^\]]+)\]\([^)]+\)/g,"$1"));
 }
 
 /* Hover tooltip for Chinese place names & converted amounts */
@@ -765,7 +782,7 @@ function renderFunNums(){
   var mStart=+T.dates.start.slice(5,7)||7;
   var isSummer=(S.maxLat>=0&&mStart>=5&&mStart<=8)||(S.minLat<0&&(mStart>=11||mStart<=2));
   var roadTile=S.driveCnt>0
-    ?{cls:"ice",ic:ICON.drive,act:'data-scroll="routeSec"',lbl:U("公路自驾"),val:S.driveKm.toLocaleString("en-US")+" km",sub:U("约 {h}h 车程 · {s} 段",{h:S.driveHrs,s:S.driveCnt})}
+    ?{cls:"ice",ic:ICON.drive,act:'data-scroll="routeSec"',lbl:U("公路自驾"),val:S.driveKm.toLocaleString("en-US")+" km",sub:U("约 {h} 小时车程 · {s} 段",{h:S.driveHrs,s:S.driveCnt})}
     :{cls:"ice",ic:ICON.train,act:'data-scroll="routeSec"',lbl:U("城际交通"),val:(S.flights+S.ferries+S.trains+S.buses)+"",sub:U("{s} 段大交通",{s:S.flights+S.ferries+S.trains+S.buses})};
   var seaVal=S.ferries>0?U("{f} 航班 · {b} 渡轮",{f:S.flights,b:S.ferries}):U("{f} 趟航班",{f:S.flights});
   var seaSub=S.overnightCruise?U("{t} 趟火车 · 1 晚过夜邮轮",{t:S.trains}):U("{t} 趟火车",{t:S.trains});
@@ -782,7 +799,7 @@ function renderFunNums(){
     {cls:"",ic:ICON.ferry,act:'data-go-view="prep"',lbl:U("航海与铁道"),val:seaVal,sub:seaSub},
     natureTile,
     {cls:"ice",ic:ICON.north,act:latAct,lbl:latLbl,val:latVal,sub:latSub},
-    {cls:"sun",ic:ICON.sun,act:'data-date="'+esc(S.maxSunDate)+'"',lbl:U(isSummer?"盛夏日照":"沿途日照"),val:"~"+S.sunHrs+" h",sub:U("最长白昼 {t}（{d}）",{t:hmS(S.maxSunLen),d:md(S.maxSunDate)})}
+    {cls:"sun",ic:ICON.sun,act:'data-date="'+esc(S.maxSunDate)+'"',lbl:U(isSummer?"盛夏日照":"沿途日照"),val:en()?"~"+S.sunHrs+" h":"约 "+S.sunHrs+" 小时",sub:U("最长白昼 {t}（{d}）",{t:hmS(S.maxSunLen),d:md(S.maxSunDate)})}
   ];
   /* A number stays on the same line as its unit ("8 渡轮", "83 km"). */
   function nb(v){return String(v==null?"":v).replace(/(\d) /g,"$1\u00a0");}
@@ -1956,12 +1973,12 @@ function parseFlightFact(f){
   var tm=val.match(/([+-]\d+\s*h)/i);
   var aname=codes.length?codes.map(function(c){return AIRLINES[c].name;}).join(" / "):val.split(/\s+/)[0];
   return {codes:codes,airline:aname,tag:f[0],from:m[3],fromCity:iataCity(m[3]),to:m[6],toCity:iataCity(m[6]),
-    dep:m[2],arr:m[5],dateDep:d1,dateArr:d2,nextDay:nextDay,dur:dm?dm[1].replace(/min/i,"m"):"",tz:tm?tm[1]:"",price:pm?pm[0]:"",direct:/直飞|nonstop|direct/i.test(val)};
+    dep:m[2],arr:m[5],dateDep:d1,dateArr:d2,nextDay:nextDay,dur:dm?hmS(durMins(dm[1])):"",tz:tm?tm[1]:"",price:pm?pm[0]:"",direct:/直飞|nonstop|direct/i.test(val)};
 }
 function flightFromMove(s,dt){
   if(!s||s.t!=="move"||s.mode!=="flight"||!s.path||s.path.length<2)return null;
   var note=s.note||"",codes=detectAirlines(note),p0=String(s.path[0]).toUpperCase(),p1=String(s.path[s.path.length-1]).toUpperCase();
-  var dr=s.mins?(Math.floor(s.mins/60)+"h"+(s.mins%60?" "+(s.mins%60)+"m":"")):"";
+  var dr=s.mins?hmS(s.mins):"";
   var tm=note.match(/([+-]\s*\d+\s*h)/i),pm=note.match(FL_PRICE_RE),mdStr=dt?md(dt):"";
   var aname=codes.length?codes.map(function(c){return AIRLINES[c].name;}).join(" / "):(s.carrier||"Flight");
   return {codes:codes,airline:aname,tag:"",from:p0,fromCity:iataCity(p0),to:p1,toCity:iataCity(p1),
@@ -2016,7 +2033,7 @@ function transitFromMove(s,dt){
     var m1=mins(dep),m2=mins(arr);
     if(m1!=null&&m2!=null)minsVal=(1440-m1)+m2-(dt?tzShift(dt,addDays(dt,1)):(note.indexOf("+1")>=0?60:0));
   }
-  var dr=minsVal?(minsVal>=60?(Math.floor(minsVal/60)+"h"+(minsVal%60?" "+(minsVal%60)+"m":"")):minsVal+"m"):"";
+  var dr=minsVal?hmS(minsVal):"";
   var tm=note.match(/([+-]\s*\d+\s*h)/i);
   var pm=note.match(FL_PRICE_RE);
   var mdStr=dt?md(dt):"",arrDate=nextDay&&dt?md(addDays(dt,1)):mdStr;
@@ -2075,7 +2092,7 @@ function flightCards(list){
     if(isTransit&&f.tag)badges.push('<span class="fl-badge">'+esc(f.tag)+'</span>');
     else if(!isTransit&&f.direct!==false)badges.push('<span class="fl-badge">'+esc(U("直飞"))+'</span>');
     if(f.price)badges.push('<span class="fl-badge price">'+esc(money(f.price))+'</span>');
-    var midMeta=[f.dur,f.tz].filter(Boolean).join(" · ");
+    var midMeta=[f.dur,tzTxt(f.tz)].filter(Boolean).join(" · ");
     var midIcon=f.kind==="train"?ICON_TRAIN:(f.kind==="ferry"?ICON_SHIP:ICON_PLANE);
     var leftCode=isTransit?'<div class="fl-place">'+esc(f.fromName||"")+'</div>':'<div class="fl-iata">'+esc(f.from)+'</div>';
     var rightCode=isTransit?'<div class="fl-place">'+esc(f.toName||"")+'</div>':'<div class="fl-iata">'+esc(f.to)+'</div>';
