@@ -2504,222 +2504,155 @@ li.open > .row.move .mv-rt { display: inline; }
 /* Place names in row titles and routes skip the dotted underline; it stays in the reading text. */
 .row .pl { text-decoration: none; }
 
-/* ---------- Timeline cards: one base row, type-specific extras (app.js CARDS) ----------
-   .pk is the "peek" under a closed row's title: small chips for what that kind of entry is about
-   (what to order and the price per head, trail length and difficulty, nights and the stay's
-   booking). .r-side holds a food stop's photo or a trail's shape. */
-.row .pk { display: grid; gap: 5px; margin-top: 5px; min-width: 0; user-select: text; -webkit-user-select: text; }
-.pk-row { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
-.pk-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  max-width: 100%;
-  min-height: 22px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--hairline);
-  background: var(--surface-2);
-  font-size: 11.5px;
-  line-height: 1.3;
-  color: var(--text-dim);
-}
-.pk-chip > span:not(.dot) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pk-chip svg { width: 13px; height: 13px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.pk-ic { width: 13px; height: 13px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.pk-sub { color: var(--text-faint); }
-.pk-chip.pp {
-  color: color-mix(in srgb, var(--k, var(--amber)) 80%, var(--text));
-  border-color: color-mix(in srgb, var(--k, var(--amber)) 28%, var(--hairline));
-  background: color-mix(in srgb, var(--k, var(--amber)) 7%, var(--surface));
-  font-weight: 600;
-}
-.pk-chip.warn,
-.pk-chip.bk.warn { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 38%, var(--hairline)); background: var(--amber-soft); }
-.pk-chip.bk.ok { color: var(--emerald); border-color: color-mix(in srgb, var(--emerald) 34%, var(--hairline)); background: var(--emerald-soft); }
-.pk-chip.bk { cursor: pointer; font: inherit; font-size: 11.5px; }
-.pk-chip.bk:hover { border-color: currentColor; }
-.pk-chip.bk .dot { width: 6px; height: 6px; }
-.pk-chip.trail { color: var(--k); border-color: color-mix(in srgb, var(--k) 30%, var(--hairline)); background: color-mix(in srgb, var(--k) 7%, var(--surface)); font-weight: 600; }
-.pk-chip.stay svg { stroke-width: 1.6; }
-:root[data-theme="dark"] .pk-chip.pp,
-:root[data-theme="dark"] .pk-chip.trail { color: color-mix(in srgb, var(--k) 55%, #ffffff); }
-
-/* Food: the dishes (or what you'll be doing there) in a quiet italic line with a fork-and-knife. */
-.pk-dish {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-  font-size: 12.5px;
-  line-height: 1.45;
-  color: var(--text-dim);
-}
-.pk-dish .pk-ic { align-self: center; color: var(--k); }
-.pk-dish > span { min-width: 0; }
-.pk-dish i { font-style: normal; color: var(--text-faint); }
-.row .r-side { align-self: start; }
-.pk-thumb {
-  width: 54px;
-  height: 54px;
-  border-radius: 10px;
-  overflow: hidden;
-  flex: none;
-  background: var(--mat);
-  box-shadow: 0 0 0 1px var(--hairline);
-}
-.pk-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.pk-sk { width: 46px; height: 34px; flex: none; margin-top: 2px; }
-.tr-sketch { width: 100%; height: 100%; display: block; overflow: visible; }
-.tr-sketch path { fill: none; stroke: var(--k, var(--emerald)); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.tr-sketch circle.a { fill: var(--surface); stroke: var(--k, var(--emerald)); stroke-width: 1.6; }
-.pk-sk .tr-sketch path { stroke-width: 1.8; opacity: .9; }
-li.open > .row .pk-thumb,
-li.open > .row .pk-sk { display: none; }
-li.open > .row .r-side { align-self: start; }
-
-/* Start rows are signposts, not destinations: lighter title. */
-.c-start > .row .n { font-weight: 500; color: var(--text-dim); }
-
-/* Ride: a move long enough to plan around (any flight or ferry, a drive from 45 min, a train or bus
-   from an hour) is a ticket strip on the rail: mode · duration · distance · operator · price, then
-   from ──── to and the arrival time. --mc is the mode's colour. */
+/* ---------- Timeline cards: tickets (app.js CARDS) ----------
+   Every entry you go to is a ticket beside its time and rail badge: the main part (kind · length,
+   title, one detail line) and, past a dashed tear line, the stub with the one figure that matters
+   for that kind of entry and its booking state. --k is the entry's colour (a ride's is its mode's).
+   Opened, the ticket unfolds: the whole row becomes the card and a dashed line separates it from
+   the detail, whose lists and facts run with dotted leaders like a menu. */
 .mv-li[data-m="drive"] { --mc: var(--text-dim); }
 .mv-li[data-m="flight"] { --mc: var(--sky); }
 .mv-li[data-m="ferry"] { --mc: var(--ice); }
 .mv-li[data-m="train"] { --mc: var(--emerald); }
 .mv-li[data-m="bus"] { --mc: var(--amber); }
-.row.move.ride { align-items: start; padding-top: 6px; padding-bottom: 6px; }
-.row.move.ride .t { padding-top: 12px; color: var(--text-dim); }
-.row.move.ride .mv-ic { margin-top: 7px; width: 26px; height: 26px; color: var(--mc); box-shadow: 0 0 0 1px color-mix(in srgb, var(--mc) 40%, var(--hairline)); background: var(--surface); }
-.row.move.ride .mv-ic svg { width: 15px; height: 15px; }
-.row.move.ride .chev { margin-top: 12px; }
-.rd {
-  gap: 4px;
-  padding: 8px 12px 9px;
-  border-radius: 10px;
-  border: 1px solid var(--hairline);
-  border-left: 3px solid var(--mc);
+:root[data-theme="dark"] .mv-li[data-m="drive"] { --mc: var(--text); }
+.mv-li.c-ride { --k: var(--mc); }
+
+.row.tkr { grid-template-columns: 44px 26px minmax(0, 1fr); padding-top: 5px; padding-bottom: 5px; }
+.row.move.tkr { align-items: start; min-height: 0; }
+.row.tkr .t { padding-top: 12px; }
+.row.tkr .num { margin-top: 6px; }
+.row.tkr .mv-ic {
+  margin-top: 6px;
+  width: 26px;
+  height: 26px;
+  color: var(--mc);
   background: var(--surface);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mc) 40%, var(--hairline)), 0 0 0 4px var(--bg);
+}
+.row.tkr .mv-ic svg { width: 15px; height: 15px; }
+.timeline > li:not(.open) > .row.tkr:hover { background: none; }
+
+.tk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  box-shadow: var(--card-shadow);
   transition: border-color 150ms ease, background-color 150ms ease;
 }
-.row.ride:hover .rd { border-color: color-mix(in srgb, var(--mc) 40%, var(--hairline)); border-left-color: var(--mc); }
-li.open > .row.ride .rd { background: var(--surface-2); }
-.rd-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12.5px; line-height: 1.4; color: var(--text-dim); }
-.rd-mode { font-weight: 600; color: var(--mc); text-transform: capitalize; }
-:root[data-theme="dark"] .mv-li[data-m="drive"] { --mc: var(--text); }
-.rd-meta { color: var(--text-dim); }
-.rd-op { display: inline-flex; align-items: center; min-width: 0; color: var(--text-dim); }
-.rd-line {
-  display: grid;
-  grid-template-columns: auto minmax(24px, 1fr) auto auto;
-  align-items: center;
-  gap: 8px;
+.tk.nostub { grid-template-columns: minmax(0, 1fr); }
+.row.tkr:hover .tk { border-color: color-mix(in srgb, var(--k, var(--fjord)) 45%, var(--hairline)); }
+.tk-m { display: grid; gap: 2px; align-content: start; min-width: 0; padding: 8px 12px 9px; }
+.tk-ty { font-size: 12px; line-height: 1.4; color: var(--text-faint); }
+.tk-ty .kd { font-weight: 600; color: var(--k, var(--fjord)); }
+.c-ride .tk-ty .kd { text-transform: capitalize; }
+.tk-ty sup { font-size: 9px; color: var(--amber); margin-left: 1px; }
+:root[data-theme="dark"] .tk-ty .kd { color: color-mix(in srgb, var(--k, var(--fjord)) 55%, #ffffff); }
+.tk-ar { color: var(--text-faint); font-weight: 500; }
+.tk-d {
   min-width: 0;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.3;
-  color: var(--text);
-}
-.rd-end {
-  min-width: 0;
-  max-width: 24ch;
-  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-dim);
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  overflow-wrap: break-word;
+  overflow: hidden;
+  user-select: text;
+  -webkit-user-select: text;
 }
-.rd-end.b { text-align: right; }
-.rd-trk { position: relative; height: 10px; display: grid; place-items: center; }
-.rd-trk::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1.5px dashed color-mix(in srgb, var(--mc) 55%, var(--hairline-strong)); }
-.rd-trk::after { content: ""; position: absolute; right: -1px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--mc); }
-.rd-trk .v {
-  position: relative;
-  font: 600 9.5px/1 var(--mono);
-  font-style: normal;
-  padding: 2px 5px;
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--text-faint);
-  box-shadow: 0 0 0 1px var(--hairline);
-}
-.rd-at { font: 600 13px/1 var(--mono); color: var(--text-dim); }
-.rd-at sup { font-size: 9px; color: var(--amber); margin-left: 1px; }
-.rd .pk-row { margin-top: 2px; }
-.rd-via { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 12px; }
-.rd-via .k { color: var(--text-faint); margin-right: 2px; }
-
-/* Opened food card: a menu panel — price per head, hours and booking as tiles, then the dishes
-   to order and the price list. */
-.fd-menu {
+.tk-d .mv-al { display: inline-flex; vertical-align: -3px; }
+.tk-stub {
   display: grid;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--k, var(--amber)) 22%, var(--hairline));
-  background: color-mix(in srgb, var(--k, var(--amber)) 5%, var(--surface));
-  max-width: 680px;
-}
-.fd-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
-.fd-stat, .tr-tile {
-  display: grid;
+  justify-items: center;
+  align-content: center;
   gap: 3px;
-  align-content: start;
-  padding: 8px 10px;
-  border-radius: 9px;
-  background: var(--surface);
-  border: 1px solid var(--hairline);
-  min-width: 0;
+  min-width: 80px;
+  max-width: 128px;
+  padding: 8px;
+  text-align: center;
+  border-left: 2px dashed var(--hairline-strong);
+  border-radius: 0 11px 11px 0;
+  background: color-mix(in srgb, var(--k, var(--fjord)) 6%, var(--surface));
 }
-.fd-stat .k, .tr-tile .k {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+.tk-fig { font: 600 14px/1.2 var(--mono); font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--k, var(--fjord)) 85%, var(--text)); overflow-wrap: anywhere; }
+:root[data-theme="dark"] .tk-fig { color: color-mix(in srgb, var(--k, var(--fjord)) 55%, #ffffff); }
+.tk-stub small { font-size: 10.5px; line-height: 1.25; color: var(--text-faint); }
+.tk-st {
+  font: inherit;
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: .02em;
-  color: var(--text-faint);
+  line-height: 1.3;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid;
+  white-space: nowrap;
 }
-.fd-stat .k svg, .tr-tile .k svg, .fd-sec h6 svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-.fd-stat .v, .tr-tile .v { font-size: 13px; line-height: 1.45; color: var(--text); }
-.fd-stat.pp .v { font-size: 15px; font-weight: 600; color: color-mix(in srgb, var(--k, var(--amber)) 75%, var(--text)); }
-:root[data-theme="dark"] .fd-stat.pp .v { color: color-mix(in srgb, var(--k, var(--amber)) 50%, #ffffff); }
-.fd-stat.warn { border-color: color-mix(in srgb, var(--amber) 38%, var(--hairline)); background: var(--amber-soft); }
-.fd-stat.warn .k, .fd-stat.warn .v { color: var(--amber); }
-.fd-sec { display: grid; gap: 6px; }
-.fd-sec h6 {
-  display: inline-flex;
+button.tk-st { cursor: pointer; }
+button.tk-st:hover { border-color: currentColor; }
+.tk-st.warn { color: var(--amber); background: var(--amber-soft); border-color: color-mix(in srgb, var(--amber) 38%, var(--hairline)); }
+.tk-st.ok { color: var(--emerald); background: var(--emerald-soft); border-color: color-mix(in srgb, var(--emerald) 34%, var(--hairline)); }
+
+/* A start is a signpost, not a destination: a light dashed ticket. */
+.c-start .tk { background: transparent; border-style: dashed; border-color: var(--hairline-strong); box-shadow: none; }
+.c-start .tk .n { font-weight: 500; color: var(--text-dim); }
+
+/* Opened: the row is the card now, so the ticket drops its own frame and the detail starts under
+   a dashed tear line. */
+li.open > .row.tkr .tk { background: transparent; border-color: transparent; box-shadow: none; }
+li.open > .row.tkr .tk-stub { border-radius: 10px; }
+li.open > .row.tkr .tk-d { display: block; }
+.row.tkr ~ .detail-fold > .detail { border-top: 2px dashed var(--hairline-strong); padding-top: 14px; }
+
+/* Facts in an opened ticket read like a menu: label, dotted leader, value. */
+.dx:not(.lite) .d-side { background: transparent; border: 0; padding: 0; }
+.dx:not(.lite) .d-side .d-kv > div { align-items: baseline; padding: 4px 0; border-bottom: 0; }
+.dx:not(.lite) .d-side .d-kv > div::after {
+  content: "";
+  order: 1;
+  flex: 1 1 12px;
+  min-width: 12px;
+  border-bottom: 1.5px dotted var(--hairline-strong);
+}
+.dx:not(.lite) .d-side .d-kv dt { order: 0; }
+.dx:not(.lite) .d-side .d-kv dd { order: 2; max-width: 70%; text-align: right; }
+.dx:not(.lite) .d-side .d-kv dt .fact-ic { align-self: center; }
+
+.ld-card { display: grid; gap: 6px; max-width: 680px; }
+.ld-card.tr { grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start; }
+.ld-card.tr > div:last-child { display: grid; gap: 6px; min-width: 0; }
+.ld-h {
+  display: flex;
   align-items: center;
   gap: 6px;
-  margin: 0;
+  margin: 8px 0 0;
   font-size: 11.5px;
   font-weight: 600;
   letter-spacing: .03em;
-  color: var(--k, var(--amber));
+  color: var(--k, var(--fjord));
 }
-:root[data-theme="dark"] .fd-sec h6 { color: color-mix(in srgb, var(--k, var(--amber)) 55%, #ffffff); }
-.fd-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
-.fd-list li { position: relative; padding-left: 14px; font-size: 13.5px; line-height: 1.5; color: var(--text); }
-.fd-list li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 5px; height: 5px; border-radius: 50%; background: color-mix(in srgb, var(--k, var(--amber)) 60%, transparent); }
-.fd-list.dishes li { font-weight: 600; }
+.ld-card > .ld-h:first-child, .ld-card.tr .ld-h { margin-top: 0; }
+:root[data-theme="dark"] .ld-h { color: color-mix(in srgb, var(--k, var(--fjord)) 55%, #ffffff); }
+.ld-h svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.ld-list { display: grid; gap: 3px; }
+.ld { display: flex; align-items: baseline; gap: 8px; font-size: 13.5px; line-height: 1.5; min-width: 0; }
+.ld i { flex: 1 1 12px; min-width: 12px; border-bottom: 1.5px dotted var(--hairline-strong); }
+.ld-k { min-width: 0; color: var(--text); }
+.ld-list:not(.dishes) .ld-k { color: var(--text-dim); }
+.ld-list.dishes .ld-k { font-weight: 600; }
+.ld-v { flex: none; max-width: 62%; text-align: right; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.ld.w .ld-v { color: var(--amber); font-weight: 600; }
+.tr-big { width: 120px; height: 84px; padding: 4px; border-radius: 9px; background: var(--surface-2); border: 1px solid var(--hairline); }
+.tr-sketch { width: 100%; height: 100%; display: block; overflow: visible; }
+.tr-sketch path { fill: none; stroke: var(--k, var(--emerald)); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tr-sketch circle.a { fill: var(--surface); stroke: var(--k, var(--emerald)); stroke-width: 1.6; }
 
-/* Opened trail card: the trail's shape beside its numbers. */
-.tr-card {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 12px;
-  align-items: center;
-  padding: 12px;
-  border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--k, var(--emerald)) 22%, var(--hairline));
-  background: color-mix(in srgb, var(--k, var(--emerald)) 5%, var(--surface));
-  max-width: 680px;
-}
-.tr-card:not(:has(.tr-big)) { grid-template-columns: minmax(0, 1fr); }
-.tr-big { width: 120px; height: 84px; padding: 4px; border-radius: 9px; background: var(--surface); border: 1px solid var(--hairline); }
-.tr-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
-.tr-tile .v small { font-size: 11px; color: var(--text-faint); font-weight: 500; }
+/* A drive's towns on the way, in the opened card. */
+.rd-via { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 12px; }
+.rd-via .k { color: var(--text-faint); margin-right: 2px; }
 
 .detail-fold {
   display: block;
@@ -4242,12 +4175,11 @@ html.chat-held body { position: fixed; left: 0; right: 0; width: 100%; }
   .timeline, .grp-list { --rail: 67px; }
   .detail { padding: 4px 12px 12px; }
   .dx.lite { --lite-in: 78px; }
-  .pk-thumb { width: 46px; height: 46px; border-radius: 8px; }
-  .rd { padding: 7px 10px 8px; }
-  .rd-line { font-size: 13.5px; gap: 6px; }
-  .rd-end { max-width: 14ch; }
-  .rd-line { grid-template-columns: minmax(0, auto) minmax(18px, 1fr) minmax(0, auto) auto; }
-  .tr-card { grid-template-columns: minmax(0, 1fr); }
+  .row.tkr { grid-template-columns: 40px 26px minmax(0, 1fr); }
+  .tk-m { padding: 7px 10px 8px; }
+  .tk-stub { min-width: 68px; max-width: 96px; padding: 7px 6px; }
+  .tk-fig { font-size: 13px; }
+  .ld-card.tr { grid-template-columns: minmax(0, 1fr); }
   .tr-big { width: 100%; height: 96px; }
   .opts { padding-left: 90px; }
 
