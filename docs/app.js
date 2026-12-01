@@ -3315,7 +3315,10 @@ function renderPrep(){
     h+='<summary><span class="b-main"><span class="b-title">'+tx(b.what)+(tag?'<span class="b-opens">'+esc(tag)+'</span>':'')+'</span>'+(b.cost?'<span class="b-line">'+tx(b.cost)+'</span>':'')+'</span>';
     h+=(when?'<span class="b-when">'+esc(when)+'</span>':'')+'<svg class="b-chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></summary>';
     h+='<div class="b-body">';
-    if(b.when)h+='<p class="b-howsoon"><b>'+esc(U("何时订"))+'</b>'+tx(b.when)+'</p>';
+    /* The ask button sits at the end of the first line of the body, so a booking with no links
+       doesn't spend a whole row on one icon. */
+    var askBtn='<button type="button" class="btn-secondary b-ask" data-ask="'+esc(b.id)+'" title="'+esc(U("询问助手"))+'">'+ICON.ask+'<span>'+esc(U("问助手"))+'</span></button>';
+    h+='<div class="b-top">'+(b.when?'<p class="b-howsoon"><b>'+esc(U("何时订"))+'</b>'+tx(b.when)+'</p>':'<span></span>')+askBtn+'</div>';
     if(b.summary)h+='<p>'+tx(b.summary)+'</p>';
     if(b.select&&b.select.length)h+='<ol class="select">'+b.select.map(function(x){return '<li><small>'+esc(L(x[0]))+'</small><b>'+tx(x[1])+'</b></li>';}).join("")+'</ol>';
     var bFl=[],bRest=[];(b.key||[]).forEach(function(f){var fl=parseFlightFact(f);if(fl)bFl.push(fl);else bRest.push(f);});
@@ -3324,13 +3327,11 @@ function renderPrep(){
     if(b.tip)h+='<p>'+tx(b.tip)+'</p>';
 
     var link=(b.links||[])[0],extraLinks=(b.links||[]).slice(1);
-    var acts='<div class="b-acts">';
+    var acts='';
     if(link)acts+='<a class="btn-primary" target="_blank" rel="noopener" href="'+esc(link[1])+'">'+esc(U("打开 {w}",{w:L(link[0])}))+' ↗</a>';
     if(b.booked)acts+='<span class="tag-chip ok">'+esc(U("全员已订"))+'</span>';
     extraLinks.forEach(function(l){acts+='<a class="btn-secondary" target="_blank" rel="noopener" href="'+esc(l[1])+'">'+esc(L(l[0]))+' ↗</a>';});
-    acts+='<button type="button" class="btn-secondary btn-ic" data-ask="'+esc(b.id)+'" title="'+esc(U("询问助手"))+'" aria-label="'+esc(U("询问助手"))+'">'+ICON.ask+'</button>';
-    acts+='</div>';
-    h+=acts;
+    if(acts)h+='<div class="b-acts">'+acts+'</div>';
     if(b.steps&&b.steps.length)h+='<details class="allsteps"><summary>'+esc(U("展开步骤"))+' ('+b.steps.length+') ▾</summary><ol class="steps-ol">'+b.steps.map(function(s){return '<li>'+tx(s)+'</li>';}).join("")+'</ol></details>';
     h+='</div></details></li>';
     return h;

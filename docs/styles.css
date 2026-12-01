@@ -3426,6 +3426,9 @@ span.bk-ck.on { opacity: 0.7; }
 }
 .b-chev { margin-top: 4px; }
 .b-howsoon b { color: var(--text); font-weight: 600; margin-right: 8px; }
+.b-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.b-top .b-howsoon { min-width: 0; padding-top: 4px; }
+.b-ask { flex: none; height: 28px; padding: 0 10px; gap: 5px; }
 
 .b-chev {
   width: 15px;
