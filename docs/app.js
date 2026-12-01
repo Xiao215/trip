@@ -1557,7 +1557,8 @@ function visitStub(s){
 
 /* ---- Food: price per head on the stub, the dishes on the line, "book ahead" when it says so ---- */
 var FOOD_ORDER=/招牌|必点|必吃|点什么|推荐菜|菜单|Signature|Order|Must/i,FOOD_PP=/人均|Per person/i,FOOD_PRICE=/价格|价位|Price/i,
-    FOOD_HOURS=/营业|开放|Hours|Open/i,FOOD_BOOK=/订位|预订|预约|Booking|Reserv/i;
+    FOOD_HOURS=/营业|开放|Hours|Open/i,FOOD_BOOK=/订位|预订|预约|Booking|Reserv/i,
+    NO_BOOK=/(不收|不用|无需|不接受|不需要?|不)(订位|预订|预约)|no (bookings?|reservations?)|walk-?in/gi;
 function foodInfo(s){
   var o={order:[],pp:null,prices:[],hours:[],book:[]};
   (s.facts||[]).forEach(function(f){
@@ -1568,7 +1569,9 @@ function foodInfo(s){
     else if(FOOD_BOOK.test(f[0]))o.book.push(f);
   });
   var txt=[s.name||"",s.body||""].concat(s.tips||[]).join(" ");
-  o.hint=!o.book.length&&/务必.{0,6}订|提前.{0,8}订|订位|book (ahead|early)|reserve/i.test(txt);
+  /* "不收订位" / "No bookings" is the opposite of a booking hint */
+  o.hint=!o.book.length&&/务必.{0,6}订|提前.{0,8}订|订位|book (ahead|early)|reserve/i.test(txt.replace(NO_BOOK,""));
+  o.need=o.hint||o.book.some(function(f){return /订|book|reserv/i.test(String(L(f[1])).replace(NO_BOOK,""));});
   o.own=o.order.concat(o.pp?[o.pp]:[],o.prices,o.hours,o.book);
   return o;
 }
@@ -1576,7 +1579,7 @@ function foodDishes(o){var it=[];o.order.forEach(function(f){it=it.concat(factIt
 function foodStub(s){
   var o=foodInfo(s),p=o.pp&&(priceFig(o.pp[1])||(shortVal(o.pp,10)?tx(o.pp[1]):""));
   var st=p?{fig:p,cap:L(o.pp[0])}:(lenStub(s)||{});
-  if(o.book.length||o.hint)st.warn=U("需订位");
+  if(o.need)st.warn=U("需订位");
   return st;
 }
 function foodLine(s){
