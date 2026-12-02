@@ -1245,38 +1245,24 @@ code {
   max-width: 72ch;
 }
 
-.ov-route { grid-column: 1 / -1; display: flex; gap: 3px; min-height: 44px; }
-.ov-route button {
+/* Route legs (#ribbon) in the hero: a row of chips, wrapping when the card is narrow. */
+.route-ribbon {
   display: grid;
-  align-content: center;
-  gap: 1px;
-  min-width: 0;
-  padding: 4px 8px;
-  border-top: 3px solid var(--c);
-  border-radius: 4px 4px 6px 6px;
-  background: color-mix(in srgb, var(--c) 15%, var(--surface));
-  color: color-mix(in srgb, var(--c) 75%, var(--text));
-  font-size: 12.5px;
-  font-weight: 600;
-  text-align: left;
-  white-space: nowrap;
-  overflow: hidden;
-  transition: background var(--t-fast);
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr));
+  gap: 10px 14px;
+  margin: 2px 0 0;
 }
-.ov-route button:hover { background: color-mix(in srgb, var(--c) 26%, var(--surface)); }
-.ov-route button > * { overflow: hidden; text-overflow: ellipsis; }
-.ov-route small { font: 500 10.5px var(--mono); color: var(--text-faint); }
-/* Every chip keeps room for at least one letter; a chip too narrow for its whole name
-   shows the short label (首字 / country code) instead of a clipped one. */
-.ov-route button { flex-basis: 0; min-width: 32px; padding-inline: 6px; }
-.ov-route .rt-ab { display: none; }
-.ov-route button.short .rt-full, .ov-route button.short small, .ov-route button.nosub small { display: none; }
-.ov-route button.short .rt-ab { display: block; justify-self: center; text-overflow: clip; }
+.route-ribbon:empty { display: none; }
 
+@container ovhero (max-width: 680px) {
+  .route-ribbon { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 @container ovhero (max-width: 520px) {
   .ov-main, .ov-count { grid-column: 1 / -1; }
   .ov-count { text-align: left; display: flex; align-items: baseline; gap: 8px; }
-  .ov-route small { display: none; }
+  .route-ribbon { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .route-ribbon > :nth-child(odd):last-child { grid-column: 1 / -1; }
 }
 
 .ov-row {
@@ -1386,23 +1372,6 @@ button.ov-next-t:hover { color: var(--fjord); }
 
 .mobile-map-slot {
   display: none;
-}
-
-/* Colored Route Leg Ribbon (#ribbon — 4x2 grid on desktop for 8 legs, zero truncation) */
-.route-ribbon {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px 14px;
-  margin-bottom: 12px;
-  padding: 12px 14px;
-  background: var(--surface);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--card-shadow);
-}
-
-.route-ribbon:has(> :nth-child(7):last-child) > :last-child {
-  grid-column: span 2;
 }
 
 .rt {
@@ -1930,6 +1899,7 @@ button.kv-row:hover {
 }
 
 .leg-row {
+  scroll-margin-top: calc(var(--nav-h, 64px) + 16px);
   background: var(--surface);
   border: 1px solid var(--hairline);
   border-left: 4px solid var(--c, var(--fjord));
@@ -1937,6 +1907,14 @@ button.kv-row:hover {
   box-shadow: var(--card-shadow);
   overflow: hidden;
 }
+
+/* Reached from a chip in the hero: the card's edge glows once in its leg colour. */
+.leg-row.hit { animation: legHit 1.6s ease-out; }
+@keyframes legHit {
+  0%, 35% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c, var(--fjord)) 45%, transparent), var(--card-shadow); }
+  100% { box-shadow: 0 0 0 3px transparent, var(--card-shadow); }
+}
+@media (prefers-reduced-motion: reduce) { .leg-row.hit { animation: none; } }
 
 .leg-sum {
   list-style: none;
@@ -4190,18 +4168,6 @@ html.chat-held body { position: fixed; left: 0; right: 0; width: 100%; }
   .detail-map { display: block; height: 205px; }
   #mobileMapToggle { display: inline-flex; }
   .day-head-acts { display: flex; }
-
-  /* On mobile, 2-col x 3-row grid for the 6 route legs so zero leg names truncate! */
-  .route-ribbon {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px 12px;
-    padding: 11px 12px;
-  }
-
-  .route-ribbon > :nth-child(odd):last-child {
-    grid-column: 1 / -1;
-  }
 
   /* On mobile, 3-col photo-topped day grid so no English titles break mid-word! */
   .cal {

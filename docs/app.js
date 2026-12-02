@@ -711,20 +711,6 @@ function renderHeader(){
   else if(today<=T.dates.end)cnt='<b>'+(1-dGo)+'<small>/'+S.days+'</small></b><span>'+esc(U("旅途中 · 第几天"))+'</span>';
   $("ovCount").innerHTML=cnt;$("ovCount").hidden=!cnt;
 
-  var runs=[];
-  DATES.forEach(function(d){var c=cOf(d),r=runs[runs.length-1];if(r&&r.c===c)r.n++;else runs.push({c:c,from:d,n:1});});
-  $("ovRoute").innerHTML=runs.length>1?runs.map(function(r){
-    var co=T.countries[r.c]||{},nm=en()?(co.en||r.c):(co.zh||co.en||r.c);
-    /* A short leg gets a narrow chip: it swaps to a one-character (中文) or country-code (EN) label
-       there instead of an ellipsis, so every country stays readable. */
-    var ab=en()?String(r.c||nm).slice(0,2).toUpperCase():Array.from(nm)[0];
-    var full=nm+" · "+md(r.from)+" · "+U("{d} 天",{d:r.n});
-    return '<button type="button" data-date="'+esc(r.from)+'" style="flex:'+r.n+';--c:'+esc(co.color||"#1f5678")+'" title="'+esc(full)+'" aria-label="'+esc(full)+'">'+
-      '<span class="rt-full">'+esc(nm)+'</span><span class="rt-ab" aria-hidden="true">'+esc(ab)+'</span><small>'+esc(md(r.from)+" · "+U("{d} 天",{d:r.n}))+'</small></button>';
-  }).join(""):"";
-  $("ovRoute").hidden=runs.length<2;
-  fitRoute();
-
   var nextBk=P.later[0]||P.now[0]||null,open=P.shown.length-P.booked.length;
   var nx="";
   if(live){
@@ -746,17 +732,6 @@ function renderHeader(){
   $("mapDirBtn").href=pts.length>1?gRoute([pts[0],pts[pts.length-1]],S.driveCnt?"driving":"transit"):"https://www.google.com/maps";
 }
 
-/* A ribbon chip too narrow for its country's whole name shows the short label instead. */
-function fitRoute(){
-  var box=$("ovRoute");if(!box||box.hidden)return;
-  box.querySelectorAll("button").forEach(function(b){b.classList.remove("short","nosub");});
-  box.querySelectorAll("button").forEach(function(b){
-    var f=b.querySelector(".rt-full"),sm=b.querySelector("small");
-    if(f&&f.scrollWidth>f.clientWidth+1)b.classList.add("short");
-    else if(sm&&sm.offsetWidth&&sm.scrollWidth>sm.clientWidth+1)b.classList.add("nosub");
-  });
-}
-if(window.ResizeObserver)new ResizeObserver(function(){fitRoute();}).observe($("ovRoute"));
 
 /* ---------- 6-Tile Telemetry Card (#funNums) ---------- */
 function fmtLat(v){return Math.abs(v).toFixed(1)+"°"+(v>=0?"N":"S");}
@@ -903,15 +878,16 @@ function renderAll(){
   renderHeader();
   renderFunNums();
 
-  /* Colored Route Leg Ribbon (#ribbon) */
-  $("ribbon").innerHTML=T.legs.map(function(l){
+  /* Route legs in the hero, one chip per leg: a click goes down to that leg's card below. */
+  $("ribbon").style.setProperty("--n",T.legs.length);
+  $("ribbon").innerHTML=T.legs.map(function(l,li){
     var n=daysBetween(l.from,l.to)+1;
     var col=(T.countries[l.c]||{}).color||"#1f5678";
     var shortName=plain(l.short||l.title);
     var sameDay=l.from===l.to,sameMon=l.from.slice(5,7)===l.to.slice(5,7);
     var dateRng=sameDay?md(l.from):(md(l.from)+"–"+(sameMon?(+l.to.slice(8,10)):md(l.to)));
     var sub=dateRng+" · "+(en()?n+"d":n+"天");
-    return '<button type="button" class="rt" data-date="'+esc(l.from)+'" style="--c:'+esc(col)+'">'+
+    return '<button type="button" class="rt" data-leg-go="'+li+'" style="--c:'+esc(col)+'">'+
       '<span class="rt-bar"></span>'+
       '<b>'+esc(shortName)+'</b>'+
       '<small>'+esc(sub)+'</small>'+
@@ -954,6 +930,19 @@ function renderAll(){
         '<div><button type="button" class="text-link" data-date="'+esc(l.from)+'">'+esc(U("进入该段 →"))+' ('+cnDate(l.from)+')</button></div>'+
       '</div></details>';
   }).join("");
+}
+
+/* Scroll to a leg's card in 04 / ROUTE LEGS, open it and flash its edge so the eye lands on it. */
+function goLeg(i){
+  var det=document.querySelector('#legs .leg-row[data-leg-idx="'+i+'"]');if(!det)return;
+  /* Other open legs shut at once, not animated, so the card doesn't move while the page scrolls to it. */
+  document.querySelectorAll("#legs .leg-row[open]").forEach(function(o){
+    if(o===det)return;if(o._anim){o._anim.cancel();o._anim=null;}o.open=false;o.classList.remove("is-closing");
+  });
+  if(!det.open||det.classList.contains("is-closing"))toggleDetails(det,true);
+  det.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
+  det.classList.remove("hit");void det.offsetWidth;det.classList.add("hit");
+  setTimeout(function(){det.classList.remove("hit");},1600);
 }
 
 function portCode(id){
@@ -1235,6 +1224,8 @@ $("allView").addEventListener("click",function(e){
   if(bn){store("nt-bgt-n",+bn.dataset.bgtN);renderBudget();return;}
   var bc=e.target.closest("[data-bgt-cat]");
   if(bc){state.bgtFocus=state.bgtFocus===bc.dataset.bgtCat?null:bc.dataset.bgtCat;renderBudget();return;}
+  var lg=e.target.closest("[data-leg-go]");
+  if(lg){goLeg(+lg.dataset.legGo);return;}
   var jw=e.target.closest("[data-jewel]");
   if(jw){goToPlace(jw.dataset.jewel,jw.dataset.jdate);return;}
   var b=e.target.closest("[data-date]");
