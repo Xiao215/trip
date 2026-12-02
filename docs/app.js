@@ -223,7 +223,7 @@ var UIEN={
   "确定删除「{w}」？":"Delete “{w}”?","确定移除成员 {p}？":"Remove {p}?","{p} 名下仍有账目，请先删除相关记录。":"{p} still has logged expenses.",
   "晴":"Clear","晴间多云":"Partly cloudy","阴":"Overcast","雾":"Fog","毛毛雨":"Drizzle","雨":"Rain","雪":"Snow","阵雨":"Showers","阵雪":"Snow showers","雷雨":"Thunderstorm",
   "点什么":"What to order","价格":"Prices","人均":"Per person","订位":"Booking","需提前订位":"Book ahead","环线":"loop","往返":"out & back","单程":"one way",
-  "步道长度":"Trail length","住一晚":"1 night","途经":"Via","步道":"Trail","免费":"Free","停留":"Time here","门票":"Admission","需订位":"Book ahead","晚":"Night","要点":"Good to know",
+  "步道长度":"Trail length","住一晚":"1 night","途经":"Via","步道":"Trail","免费":"Free","停留":"Time here","门票":"Admission","需订位":"Book ahead","晚":"Night",
   "进入":"Unlock","这一天尚在规划中":"This day is not yet scheduled","让助手草拟当天安排":"Ask assistant to draft this day"
 };
 
@@ -1608,13 +1608,22 @@ function foodLead(s){
     var pr=[];o.prices.forEach(function(f){pr=pr.concat(factItems(f[1]));});
     h+=ldHead("ticket",L(o.prices[0][0]))+ldRows(pr.map(priceSplit));
   }
-  var facts=[];
-  if(o.pp)facts.push({k:esc(L(o.pp[0])),v:tx(o.pp[1])});
-  o.hours.forEach(function(f){facts.push({k:esc(L(f[0])),v:tx(f[1])});});
-  o.book.forEach(function(f){facts.push({k:esc(L(f[0])),v:tx(f[1]),w:1});});
-  if(o.hint)facts.push({k:esc(U("订位")),v:esc(U("需提前订位")),w:1});
-  if(facts.length)h+=(h?ldHead("",U("要点")):"")+ldRows(facts);
   return h?'<div class="ld-card">'+h+'</div>':"";
+}
+/* The price per head, hours and booking note sit in the info panel beside the photos: each value
+   under its label, a trailing "(…)" aside on its own quieter line, booking as an amber callout. */
+function noteSplit(v){
+  var t=String(L(v)),m=t.match(/^(.+?)\s*[（(]([^（()）]+)[)）]\s*$/);
+  return m?'<span class="sf-v">'+tx(m[1])+'</span><span class="sf-n">'+tx(m[2])+'</span>':'<span class="sf-v">'+tx(t)+'</span>';
+}
+function sideFact(ic,k,v,w){return '<div class="sf'+(w?" w":"")+'"><span class="sf-k">'+svgIc(ic)+esc(k)+'</span>'+v+'</div>';}
+function foodSide(s){
+  var o=foodInfo(s),h="";
+  if(o.pp)h+=sideFact("coins",L(o.pp[0]),noteSplit(o.pp[1]));
+  o.hours.forEach(function(f){h+=sideFact("clock",L(f[0]),noteSplit(f[1]));});
+  o.book.forEach(function(f){h+=sideFact("book",L(f[0]),'<span class="sf-v">'+tx(f[1])+'</span>',1);});
+  if(o.hint)h+=sideFact("book",U("订位"),'<span class="sf-v">'+esc(U("需提前订位"))+'</span>',1);
+  return h?'<div class="sf-list">'+h+'</div>':"";
 }
 
 /* ---- Trail: length and shape from its line on the stub; difficulty, climb, parking on the line ---- */
@@ -1739,7 +1748,7 @@ var CARDS={
   visit:{cls:"c-visit",tk:1,stub:visitStub,line:verbLine},
   start:{cls:"c-start",tk:1,line:verbLine},
   stay:{cls:"c-stay",tk:1,stub:stayStub,line:verbLine},
-  food:{cls:"c-food",tk:1,stub:foodStub,line:foodLine,lead:foodLead,own:function(s){return foodInfo(s).own;}},
+  food:{cls:"c-food",tk:1,stub:foodStub,line:foodLine,lead:foodLead,side:foodSide,own:function(s){return foodInfo(s).own;}},
   trail:{cls:"c-trail",tk:1,stub:trailStub,line:trailNote,lead:trailLead,own:trailOwn},
   ride:{cls:"c-ride",tk:1,stub:rideStub,line:rideNote,lead:rideLead},
   hop:{cls:"c-hop"}
@@ -2475,7 +2484,7 @@ function detail(s){
      up with the row title, then one quiet line with the clock times and small buttons. */
   var lite=s.t==="move"&&!fl.flights.length;
   var side='<aside class="d-side">'+(s.t==="move"&&when?'<div class="d-when mono">'+esc((lite?"":mode(s.mode)+" · ")+when.replace("–"," – "))+'</div>':'')+
-    '<dl class="d-kv">'+shortFacts.map(factRow).join("")+'</dl>'+
+    (ct.side?ct.side(s):"")+'<dl class="d-kv">'+shortFacts.map(factRow).join("")+'</dl>'+
     '<div class="d-acts">'+pri+'<div class="d-acts-row actions">'+acts.join("")+'</div></div></aside>';
 
   var lead=ct.lead?ct.lead(s):"",txt="";
