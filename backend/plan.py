@@ -44,6 +44,7 @@ EXTRA = {
     "/places/{}": {"story": {"list"}, "guide": {"list"}, "guideSrc": {"list"}, "gid": {"str"}, "isCity": {"bool"}, "utility": {"bool"}, "code": {"str"}, "c": {"str"}, "tagline": {"str"}},
     "/places/{}/photos/[]": {"license": {"str"}},
     "/countries/{}": {"currency": {"str"}},
+    "/legs/[]": {"pay": {"list"}},
 }
 # fields that may be left out even where every record so far has them: a photo from Wikimedia Commons has a
 # license and no author_link (that one is Unsplash's photographer page)
@@ -57,7 +58,7 @@ FIELD = {
     "booked": ("已订", "Booked"), "cost": ("费用", "Cost"), "links": ("链接", "Links"), "tip": ("提示", "Tip"), "summary": ("简介", "Summary"),
     "what": ("名称", "Name"), "when": ("什么时候订", "When to book"), "for": ("日期", "Dates"), "steps": ("步骤", "Steps"), "key": ("要点", "Key facts"),
     "title": ("标题", "Title"), "short": ("短标题", "Short title"), "sub": ("副标题", "Subtitle"), "stay": ("住宿", "Sleep"), "stayNote": ("住宿备注", "Sleep note"),
-    "start": ("开始时间", "Start"), "end": ("结束时间", "End"), "name": ("名称", "Name"), "body": ("说明", "Details"), "tips": ("提示", "Tips"),
+    "start": ("开始时间", "Start"), "end": ("结束时间", "End"), "name": ("名称", "Name"), "body": ("说明", "Details"), "tips": ("提示", "Tips"), "pay": ("吃饭付钱", "Eating out & paying"),
     "note": ("备注", "Note"), "facts": ("信息", "Facts"), "place": ("地点", "Place"), "path": ("路线", "Route"), "mode": ("交通方式", "Mode"),
     "mins": ("时长", "Duration"), "kind": ("类型", "Kind"), "verb": ("动作", "Action"), "items": ("条目", "Items"), "t": ("内容", "Text"),
     "more": ("详情", "More"), "pace": ("节奏", "Pace"), "paceNote": ("节奏说明", "Pace note"), "zh": ("中文名", "Chinese name"),

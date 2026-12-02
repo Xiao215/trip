@@ -166,7 +166,7 @@ var UIEN={
   "{d} 天 · {n} 晚（{s} 晚住宿 + 1 晚过夜邮轮） · 自驾 {k} km · {f} 趟航班 · {b} 趟渡轮":"{d} days · {n} nights ({s} stays + 1 overnight ferry) · {k} km driving · {f} flights · {b} ferries",
   "{d} 天 · {n} 晚 · 自驾 {k} km · {f} 趟航班":"{d} days · {n} nights · {k} km driving · {f} flights",
   "{d} 天 · {n} 晚 · {f} 趟航班 · {t} 趟火车":"{d} days · {n} nights · {f} flights · {t} rail legs",
-  "进入该段 →":"Open leg →","展开详情":"Details","规划中":"Being planned","草案":"Draft","当日返程":"Fly home",
+  "进入该段 →":"Open leg →","吃饭付钱":"Eating out & paying","展开详情":"Details","规划中":"Being planned","草案":"Draft","当日返程":"Fly home",
   "住 ":"Stay: ","不挪地方":"Local day","无自驾":"No driving","{n} 处站点":"{n} stops",
   "节奏":"PACE","轻松":"Easy","适中":"Moderate","很满":"Full",
   "开车 {t}":"{t} drive","走路 {t}":"{t} walk","在路上 {t}":"{t} transit","{t} 出发":"dep {t}","{t} 结束":"ends {t}",
@@ -950,6 +950,7 @@ function renderAll(){
           return '<figure class="img-frame leg-img" tabindex="0" role="button" data-leg="'+li+'" data-k="'+k+'"><span class="img-tag">'+esc(mdPad(x.date||l.from))+'</span>'+img(x.ph,600)+'</figure>';
         }).join("")+'</div>':'')+
         (l.items&&l.items.length?'<ul class="leg-days-ul">'+l.items.map(function(x){return '<li>'+tx(x)+'</li>';}).join("")+'</ul>':'')+
+        (l.pay&&l.pay.length?'<div class="leg-pay"><h5>'+esc(U("吃饭付钱"))+'</h5><ul class="tips">'+l.pay.map(function(x){return '<li>'+tx(x)+'</li>';}).join("")+'</ul></div>':'')+
         '<div><button type="button" class="text-link" data-date="'+esc(l.from)+'">'+esc(U("进入该段 →"))+' ('+cnDate(l.from)+')</button></div>'+
       '</div></details>';
   }).join("");
