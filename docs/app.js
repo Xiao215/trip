@@ -397,6 +397,19 @@ function tx(s){
   s=esc(s).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
   return s.replace(/\u0001(\d+)\u0001/g,function(_,i){return held[+i];});
 }
+/* Longer notes: blank-line-free lines become paragraphs, "- " lines a bullet list, "1. " lines a numbered list. */
+function txBlock(s){
+  var h="",list=null,items=[];
+  function flush(){if(list)h+="<"+list+">"+items.join("")+"</"+list+">";list=null;items=[];}
+  String(L(s)||"").split(/\n/).forEach(function(line){
+    var m=line.match(/^\s*(?:([-•])|(\d+)[.、])\s+(.*)$/),tag=m?(m[1]?"ul":"ol"):null;
+    if(!line.trim()){flush();return;}
+    if(!m){flush();h+="<p>"+tx(line)+"</p>";return;}
+    if(list!==tag)flush();
+    list=tag;items.push("<li>"+tx(m[3])+"</li>");
+  });
+  flush();return h;
+}
 function plain(s){
   return normEnPunct(money(zhDur(String(L(s)||""))).replace(/\[\[([\w-]+)\]\]/g,function(_,id){return pn(id,true);}).replace(/\*\*|`/g,"").replace(/\[([^\]]+)\]\([^)]+\)/g,"$1"));
 }
@@ -3653,7 +3666,7 @@ function renderEntry(){
     li+='</div>';
     if(more||st.booking){
       li+='<div class="ebody"'+(long&&!st.booking?" hidden":"")+'>';
-      if(more)li+='<p class="more-txt"'+(long?" hidden":"")+'>'+tx(st.more)+'</p>';
+      if(more)li+='<div class="more-txt"'+(long?" hidden":"")+'>'+txBlock(st.more)+'</div>';
       if(st.booking&&shown.some(function(b){return b.id===st.booking;}))li+='<div><button type="button" class="text-link" data-open-booking="'+esc(st.booking)+'">'+esc(U("查看对应预订 →"))+'</button></div>';
       li+='</div>';
     }
@@ -3677,9 +3690,9 @@ function bkGroupOf(b,today){
   if(m&&+m[1]>=2)return "months";
   return "close";
 }
-/* A booking's short name: the part before its first "：" or ": ", never a time such as 20:05. */
 /* Booked only a few days ahead (badge 提前几天 / N 天 / 1–2 周), so it can wait until the trip: the day card lists just these. */
 function shortLead(b){var m=String(b.badge||"").match(/提前\s*(几|\d+)\s*(天|日|周)/);return !!m&&(m[2]!=="周"||+m[1]<=2);}
+/* A booking's short name: the part before its first "：" or ": ", never a time such as 20:05. */
 function bkShort(what){return plain(what).split(/：|:(?!\d)/)[0].trim();}
 function bkMonths(b){var m=String(b.badge||"").match(/提前\s*(\d+)\s*(个)?月/);return m?+m[1]:0;}
 function bkWhen(b){
