@@ -180,7 +180,7 @@ var UIEN={
   "打开共享账本 →":"Open shared ledger →","已记 {n} 笔 · 共 {t}":"{n} logged · {t}",
   "第 {i} / {n} 天":"DAY {i} OF {n}","天气":"Weather","日照":"Daylight","交通":"Transit","户外":"Outdoors","住宿":"Stay",
   "约 {n} 天有雨":"~{n} rainy days","风速 {n} m/s":"Wind {n} m/s","降水 {n}%":"{n}% rain","极昼":"Midnight sun","极夜":"Polar night",
-  "注意":"HEADS-UP","带上":"BRING","当日预订":"BOOKINGS","已订":"Booked","待订":"Open",
+  "注意":"HEADS-UP","带上":"BRING","提前几天订":"BOOK DAYS AHEAD","已订":"Booked","待订":"Open",
   "{n} 个节点":"{n} STOPS","现在":"NOW","直飞":"Nonstop","官网":"Official site","导航":"Directions","询问助手":"Ask assistant",
   "背景与考据":"Background","小贴士":"Tips","营业时间":"Hours","问助手":"Ask","可选":"Optional","回到起点":"loop to start","步行路线":"Walking route","{n} 站":"{n} stops","步行 {t}":"{t} walk",
   "第 {i} 天 / {n}":"Day {i} / {n}",
@@ -3413,8 +3413,12 @@ function renderPaceSum(){
   $("paceSum").innerHTML=h;
 }
 
-var SWIM=/温泉|泻湖|浴场|沙滩|海滩|lagoon|baths|beach|hot ?spring/i;
-function placeText(s){var p=T.places[s.place]||{};return [s.name,s.body,s.place,p.zh,p.en,p.local].join(" ");}
+/* Swimsuit only when the stop itself is a swim, hot pool or sauna: its name and verb, not a beach mentioned in passing. */
+var SWIM=/温泉|浴场|泳|泡澡|桑拿|baths|hot ?spring|swim|sauna/i;
+function swimText(s){var p=T.places[s.place]||{};return [s.name,s.verb,p.zh,p.en].join(" ");}
+/* A waterproof only at falls you walk behind or that soak you: the stop says so (水帘, 水雾, 淋湿...). */
+var SPRAY=/水帘|水雾|淋湿|雨衣|防水|behind the falls|spray/i;
+function stopText(s){return [s.name,s.verb,s.body].concat(s.tips||[]).join(" ");}
 function bringList(d){
   var D=BYDATE[d];if(!D)return [];
   var out=[],seen={},w=weather[d],c=T.countries[cOf(d)]||{},id=wxPlace(d),clim=(id&&T.places[id].climate)||c.climate;
@@ -3427,7 +3431,6 @@ function bringList(d){
   function has(f){return D.segs.some(f);}
   var drives=function(X){return X&&X.segs.some(function(s){return s.mode==="drive";});};
   var flight=has(function(s){return s.mode==="flight";});
-  if(flight||d===T.dates.start||d===T.dates.end||(has(function(s){return s.mode==="ferry"||s.mode==="train"||s.mode==="bus";})&&cOf(addDays(d,1))&&cOf(addDays(d,1))!==cOf(d)))add("护照","");
   if(drives(D)&&!drives(BYDATE[addDays(d,-1)]))add("驾照和实体信用卡","");
   if(flight)add("充电宝放随身行李","");
   var foot=sum(function(s){return s.kind==="hike"||s.kind==="glacier"&&dur(s)>=90||s.mode==="walk"&&dur(s)>=45;});
@@ -3435,11 +3438,9 @@ function bringList(d){
   if(foot>=180)add("水和路上吃的","");
   var town=sum(function(s){return s.kind==="city";});
   if(foot<60&&town>=180)add("好走的鞋","");
-  if(has(function(s){return s.kind==="water"&&SWIM.test(placeText(s));}))add("泳衣和毛巾","");
-  if(has(function(s){return s.t==="stop"&&(/foss/.test(s.place||"")||/瀑布/.test(((T.places[s.place]||{}).zh)||""));}))add("防水外套","");
+  if(has(function(s){return s.t==="stop"&&SWIM.test(swimText(s));}))add("泳衣和毛巾","");
+  if(has(function(s){return s.t==="stop"&&(/foss/.test(s.place||"")||/瀑布/.test(((T.places[s.place]||{}).zh)||""))&&SPRAY.test(stopText(s));}))add("防水外套","");
   if(has(function(s){return s.kind==="glacier"&&dur(s)>=90;})){add("手套和帽子","");add("墨镜和防晒","");}
-  var boat=sum(function(s){return s.mode==="ferry";});
-  if(boat>=120)add("晕船药","");
   if(w&&w!=="loading"&&w.hi!=null){
     if(w.rain>=50)add("雨衣雨裤","");if(w.hi<=10)add("保暖层","");if(w.wind/3.6>=12)add("防风外套","");
   }else if(clim&&clim.hi<=10)add("保暖层","");
@@ -3545,9 +3546,9 @@ function renderGlance(){
     }).join("")+'</div>';
   }
 
-  var bk=D?dayBookings(d):[];
+  var bk=D?dayBookings(d).filter(function(x){return shortLead(x.b);}):[];
   if(bk.length){
-    h+='<div class="glance-bar"><span class="glance-lbl">'+esc(U("当日预订"))+'</span>'+bk.map(function(x){
+    h+='<div class="glance-bar"><span class="glance-lbl">'+esc(U("提前几天订"))+'</span>'+bk.map(function(x){
       var fullWhat=plain(x.b.what),shortWhat=bkShort(x.b.what);
       return '<button type="button" class="tag-chip '+(x.done?"ok":"warn")+'" data-booking="'+esc(x.b.id)+'" title="'+esc(fullWhat)+'">'+
         '<span class="dot '+(x.done?"emerald":"amber")+'"></span><span>'+esc(shortWhat)+' · '+esc(U(x.done?"已订":"待订"))+'</span></button>';
@@ -3677,6 +3678,8 @@ function bkGroupOf(b,today){
   return "close";
 }
 /* A booking's short name: the part before its first "：" or ": ", never a time such as 20:05. */
+/* Booked only a few days ahead (badge 提前几天 / N 天 / 1–2 周), so it can wait until the trip: the day card lists just these. */
+function shortLead(b){var m=String(b.badge||"").match(/提前\s*(几|\d+)\s*(天|日|周)/);return !!m&&(m[2]!=="周"||+m[1]<=2);}
 function bkShort(what){return plain(what).split(/：|:(?!\d)/)[0].trim();}
 function bkMonths(b){var m=String(b.badge||"").match(/提前\s*(\d+)\s*(个)?月/);return m?+m[1]:0;}
 function bkWhen(b){
