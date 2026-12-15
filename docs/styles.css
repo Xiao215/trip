@@ -3201,8 +3201,10 @@ li.open > .row.move .n { color: var(--text-dim); }
 .d-kv .fact-ic { width: 15px; height: 15px; stroke: var(--text-faint); }
 .d-kv .tag-chip { margin: -2px 0; }
 .d-kv.long { max-width: 66ch; }
-/* A long label (a tour company's name) wraps instead of squeezing its value into a narrow column. */
-.d-kv.long dt { flex: 0 1 auto; max-width: 42%; }
+/* A long label (a tour company's name) wraps at 42% instead of squeezing its value; short labels stay on one line. */
+.d-kv.long dt { flex: none; max-width: 42%; align-items: flex-start; }
+.d-kv.long dt .fact-ic { margin-top: 2px; }
+.d-kv.long dd { flex: 1 1 0; }
 
 .d-acts { display: grid; gap: 8px; }
 .d-acts .btn-primary { width: 100%; }
