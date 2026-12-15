@@ -19,7 +19,7 @@ var LOCALDEV=/^(\[::1\]|::1|localhost|127\.0\.0\.1)$/.test(location.hostname);
 var KEY=PFX+"chat-v1",HISTORY=20;
 function isEn(){
   if(window.tripApp&&window.tripApp.lang)return window.tripApp.lang()==="en";
-  try{var nm=JSON.parse(localStorage.getItem("nt-names"));return nm==="local"||nm==="en";}catch(e){return false;}
+  try{return JSON.parse(localStorage.getItem("nt-names"))!=="zh";}catch(e){return true;}
 }
 function Z(zh,en){return isEn()?en:zh;}
 var DEFAULT_SUGGEST={

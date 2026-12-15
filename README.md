@@ -151,7 +151,7 @@ There is **no public dashboard or trip catalog** in `docs/config.js` or on scree
 - **Direct per-trip links**:
   - `https://xiao215.github.io/trip/?trip=nordic-2027#all` (or `http://localhost:8001/?trip=nordic-2027#all` locally)
   - `https://xiao215.github.io/trip/?trip=japan-2028#all`
-  - Opening bare `/` without `?trip=` shows only a minimal Trip ID prompt with zero trip names or metadata exposed.
+  - Opening bare `/` without `?trip=` lists the trips on the backend (`GET /api/trips`: title, dates and countries only; each plan still needs its access code), soonest first; it asks for no code (each trip asks for its own when opened). Put `"hidden": true` in a trip's `trip.json` to leave it off the list (its direct link still works).
 - **Create & password-protect a new private trip on the same Pi**:
   1. Prepare the new trip locally in `docs/trips/<slug>/trip.json` and `docs/trips/<slug>/i18n/en.json` (`docs/trips/` is gitignored so private plans never go to GitHub):
      ```bash

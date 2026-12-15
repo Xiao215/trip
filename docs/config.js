@@ -1,12 +1,12 @@
 // Public runtime settings for the travel planner. No secrets or trip catalog here:
-// each itinerary is opened directly via its own link (`?trip=<slug>#all`) and unlocked
-// with its own dedicated access code on the backend, so visitors never see other trips.
+// each itinerary is opened via its own link (`?trip=<slug>#all`) and unlocked with its own
+// access code on the backend. Bare `/` lists the trips the backend reports (`/api/trips`).
 window.TRIP_CONFIG = {
   // Multi-trip backend root (Tailscale Funnel or custom domain).
   // Opening `?trip=<slug>` automatically routes API calls to `<apiRoot>/t/<slug>/api/...`.
   apiRoot: "https://pi.tail3d8516.ts.net/trip",
 
-  // Keep empty ("") so bare `/` shows only a neutral trip-ID prompt with zero trip names exposed.
+  // Keep empty ("") so bare `/` shows the trip list.
   // (Set a slug here only if you want bare `/` to open one default trip automatically.)
   defaultTrip: "",
 

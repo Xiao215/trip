@@ -112,7 +112,8 @@ $("themeBtn").addEventListener("click",function(){
 });
 
 /* ---------- Language & Localization ---------- */
-var NM=store("nt-names")==="local"||store("nt-names")==="en"?"local":"zh";
+/* English by default; a visitor who picks 中 keeps Chinese on this browser ("nt-names" in localStorage). */
+var NM=store("nt-names")==="zh"?"zh":"local";
 function en(){return NM==="local";}
 var EN={};
 function normEnPunct(s){return en()?String(s).replace(/、/g,", "):String(s);}
@@ -121,7 +122,7 @@ function L(s){if(s==null)return "";var r=en()&&EN[s]!=null?EN[s]:en()&&GEN[s]!=n
 var UIEN={
   "私享行程链接":"PRIVATE ITINERARY","打开专属行程":"Open your itinerary",
   "请打开同行人分享的专属行程链接，或输入行程代号进入。":"Open the direct link shared with your group, or enter your trip ID below.",
-  "行程代号":"Trip ID","前往":"Open","找不到该行程，请检查链接或行程代号。":"Trip not found. Check your link or trip ID.",
+  "我们的旅行":"Our trips","全部行程":"All trips","载入中…":"Loading…","请打开同行人分享的行程链接。":"Open the trip link your group shared.","暂时还没有行程。":"No trips yet.","已结束":"Finished","进行中":"Happening now","还有 {n} 天":"in {n} days","{n} 天":"{n} days","行程代号":"Trip ID","前往":"Open","找不到该行程，请检查链接或行程代号。":"Trip not found. Check your link or trip ID.",
   "该行程尚未配置独立访问码。":"Access code has not been configured for this trip yet.",
   "总览":"Overview","行程":"Itinerary","风物":"Guide","影像":"Photos","准备":"Prep","账本":"Ledger",
   "城市与风物志":"CITIES & DEEP-DIVES","沿途城市与风物深读":"Cities, History & Stories","沿途风物与人文深读":"Landmarks, History & Stories",
@@ -2150,7 +2151,7 @@ function segLi(s,cur,inGrp){
   b.addEventListener("click",function(e){
     var bk=e.target.closest("[data-seg-booking]");
     if(bk){e.stopPropagation();openBooking(bk.dataset.segBooking);return;}
-    if(state.sel===s.i){state.sel=null;paintOpen();markSel();fitView();}else select(s.i,true);
+    if(state.sel===s.i){state.sel=null;paintOpen();markSel();fitFocus();}else select(s.i,true);
   });
   b.addEventListener("keydown",function(e){if(e.target===b&&(e.key==="Enter"||e.key===" ")){e.preventDefault();b.click();}});
   li.appendChild(b);
@@ -2323,15 +2324,24 @@ function grpRow(run,cur){
 
   b.addEventListener("click",function(){
     var on=!li.classList.contains("open");
-    if(on){closeGroups(li);closeOpts(null);FOCUS_GRP={date:state.date,run:run,li:li};if(state.sel!=null){state.sel=null;paintOpen();}markSel();}
+    if(on){closeGroups(li);closeOpts(null);FOCUS_GRP={date:state.date,run:run,li:li,ends:ends};if(state.sel!=null){state.sel=null;paintOpen();}markSel();}
     else{if(FOCUS_GRP&&FOCUS_GRP.li===li)FOCUS_GRP=null;if(run.some(function(x){return x.i===state.sel;})){state.sel=null;paintOpen();}markSel();}
     GOPEN[id]=on;li.classList.toggle("open",on);b.setAttribute("aria-expanded",on);
     animateFold(fold,on);
-    var gp=on&&!embed?focusPts(mapFocus()):[];
-    if(on){if(gp.length>1&&(map||lMap)){hideHikeMap();caption();fitPts(gp,16);}else frameGroup(pts);}else if(state.sel==null)fitView();
+    if(on)fitGroup(FOCUS_GRP);else if(state.sel==null)fitView();
   });
   b.addEventListener("keydown",function(e){if(e.target===b&&(e.key==="Enter"||e.key===" ")){e.preventDefault();b.click();}});
   return li;
+}
+/* Frame an open walking route: its walks and stops on the map, or its places on the basic embed. */
+function fitGroup(F){
+  var gp=!embed?focusPts(mapFocus()):[];
+  if(gp.length>1&&(map||lMap)){hideHikeMap();caption();fitPts(gp,16);}else frameGroup(F.ends);
+}
+/* After closing an event: back to the walking route it sits in if that route is still open, else the whole day. */
+function fitFocus(){
+  if(FOCUS_GRP&&FOCUS_GRP.date===state.date&&FOCUS_GRP.li.isConnected&&FOCUS_GRP.li.classList.contains("open"))fitGroup(FOCUS_GRP);
+  else fitView();
 }
 function closeGroups(keep){
   if(FOCUS_GRP&&FOCUS_GRP.li!==keep)FOCUS_GRP=null;
@@ -2967,7 +2977,9 @@ function loadPlaceInfo(id,cb){
     .then(function(r){return r.ok?r.json():null;})
     .then(function(j){
       if(j&&j.enabled===false)GINFO_OFF=true;
-      var info=(j&&(j.website||j.status||(j.hours&&j.hours.periods)))?j:null;
+      /* The backend checks Google's hit against the plan's pin and name; a hit it calls someone else
+         (match false) says nothing about this stop, so its hours, status and website are all dropped. */
+      var info=(j&&j.match!==false&&(j.website||j.status||(j.hours&&j.hours.periods)))?j:null;
       GINFO[id]=info||{};
       var cbs=GINFO_WAIT[id]||[];delete GINFO_WAIT[id];
       cbs.forEach(function(fn){fn(info);});
@@ -2975,25 +2987,43 @@ function loadPlaceInfo(id,cb){
     .catch(function(){var cbs=GINFO_WAIT[id]||[];delete GINFO_WAIT[id];cbs.forEach(function(fn){fn(null);});});
 }
 
+/* Opening-hours chip for a stop, from Google. It only warns when the warning can be trusted:
+   - the backend confirmed Google found this place (match true), not a shop next door;
+   - the place is a venue with a door, not a town, park or coastline (area), and the stop is one
+     where you go inside (visit, food, shop, water), not a city wander;
+   - the day is within HOURS_TRUST_DAYS: Google only knows the hours it keeps now, and a summer
+     day months away often has longer ones, so further out the chip shows the hours plainly;
+   - less than half the planned time falls inside them (arriving 20 minutes before opening for a
+     75-minute stop is a wait, not a conflict).
+   Otherwise it shows the hours with no colour, saying where they came from on hover. */
+var HOURS_TRUST_DAYS=30;
 function renderPlaceHours(info,s,date){
-  if(!info||s.kind==="start")return "";
-  if(info.status==="CLOSED_PERMANENTLY")return '<div class="tag-chip warn g-hours">'+(en()?"Marked permanently closed (Google)":"Google 标记永久停业")+"</div>";
-  if(info.status==="CLOSED_TEMPORARILY")return '<div class="tag-chip warn g-hours">'+(en()?"Marked temporarily closed (Google)":"Google 标记暂时歇业")+"</div>";
+  if(!info||s.kind==="start"||info.area)return "";
+  var trusted=info.match===true,near=daysBetween(homeToday(),date)<=HOURS_TRUST_DAYS;
+  var src=info.name?(en()?"Google: ":"Google：")+info.name:"Google";
+  var tip=src+(near?"":(en()?" · current hours; they may differ on "+date:" · 现行营业时间，"+date+" 当天可能不同"));
+  function chip(cls,body){return '<div class="tag-chip '+cls+' g-hours" title="'+esc(tip)+'">'+esc(body)+"</div>";}
+  if(info.status==="CLOSED_PERMANENTLY")return trusted?chip("warn",en()?"Marked permanently closed (Google)":"Google 标记永久停业"):"";
+  if(info.status==="CLOSED_TEMPORARILY")return trusted&&near?chip("warn",en()?"Marked temporarily closed (Google)":"Google 标记暂时歇业"):"";
   var periods=(info.hours&&info.hours.periods)||[];
   if(!periods.length)return "";
-  if(periods.length===1&&periods[0].open&&periods[0].open.day===0&&periods[0].open.hour===0&&!periods[0].close)return '<div class="tag-chip ok g-hours">'+(en()?"Open 24h":"24h 开放")+"</div>";
+  if(periods.length===1&&periods[0].open&&periods[0].open.day===0&&periods[0].open.hour===0&&!periods[0].close)return chip("ok",en()?"Open 24h":"24h 开放");
   var dow=new Date(date+"T12:00:00").getDay(),dn=(en()?WKEN:WK)[dow];
+  var warnable=trusted&&near&&/^(visit|food|shop|water)$/.test(s.kind||"");
   var slots=periods.filter(function(p){return p.open&&p.open.day===dow;});
-  var checkKind=/^(visit|city|food|shop|water)$/.test(s.kind||"");
-  if(!slots.length)return '<div class="tag-chip '+(checkKind?"warn":"")+' g-hours">'+(en()?"Closed on "+dn:"周"+dn.slice(-1)+"休息")+"</div>";
+  if(!slots.length)return chip(warnable?"warn":"",en()?"Closed on "+dn:"周"+dn.slice(-1)+"休息");
   var spans=slots.map(function(p){
     var o=p.open.hour*60+(p.open.minute||0);
     var c=p.close?(p.close.day===dow?p.close.hour*60+(p.close.minute||0):1440+p.close.hour*60+(p.close.minute||0)):1440;
     return {o:o,c:c,label:pad2(p.open.hour)+":"+pad2(p.open.minute||0)+"–"+(p.close?pad2(p.close.hour)+":"+pad2(p.close.minute||0):"24:00")};
   });
-  var txt=spans.map(function(x){return x.label;}).join(", ");
-  var conflict=checkKind&&s.start&&!spans.some(function(x){var st=mins(s.start),enM=s.end&&s.end!==s.start?mins(s.end):st;return st>=x.o&&enM<=x.c;});
-  return '<div class="tag-chip '+(conflict?"warn":"ok")+' g-hours">'+(conflict?(en()?"Hours conflict · ":"时间冲突 · "):"")+dn+" "+txt+"</div>";
+  var txt=dn+" "+spans.map(function(x){return x.label;}).join(", ");
+  if(!s.start)return chip("",txt);
+  var st=mins(s.start),enM=s.end&&s.end!==s.start?mins(s.end):st;if(enM<st)enM+=1440;
+  var inside=spans.reduce(function(a,x){return a+Math.max(0,Math.min(enM,x.c)-Math.max(st,x.o));},0);
+  var fits=enM===st?spans.some(function(x){return st>=x.o&&st<x.c;}):inside*2>=enM-st;
+  if(!fits&&warnable)return chip("warn",(en()?"Hours conflict · ":"时间冲突 · ")+txt);
+  return chip(fits&&trusted&&near?"ok":"",txt);
 }
 
 function photosOf(id){
@@ -4798,7 +4828,7 @@ function renderMoney(){
     g='<form class="mny-gate" id="mnyCode">'+
       '<p style="color:var(--text-dim);font-size:13.5px">'+esc(U("共享账本需要行程访问码才能同步团队账目。"))+'</p>'+
       '<div class="mny-row">'+
-        '<input class="field" type="password" id="mnyCodeIn" autocomplete="off" placeholder="'+esc(U("输入访问码"))+'" aria-label="'+esc(U("访问码"))+'" style="flex:1 1 150px;min-width:0;max-width:240px">'+
+        '<input class="field" type="text" id="mnyCodeIn" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="'+esc(U("输入访问码"))+'" aria-label="'+esc(U("访问码"))+'" style="flex:1 1 150px;min-width:0;max-width:240px">'+
         '<button class="btn-primary" type="submit">'+esc(U("解锁账本"))+'</button>'+
       '</div>'+
       '<span class="mny-err" id="mnyCodeErr" role="alert"></span></form>';
@@ -5120,13 +5150,20 @@ addEventListener("online",function(){if(T&&backendAvailable())checkPlan();});
 document.addEventListener("trip:plan",function(){if(T&&backendAvailable())fetchPlan().then(applyPlan).catch(function(){});});
 
 function lockOut(){try{localStorage.removeItem(sk("nt-plan"));}catch(e){}setAccessCode(null);location.reload();}
+/* The header (and its 中/EN switch) is hidden behind the trip list and the code screen, so their cards
+   carry their own switch. The choice is saved like the header's and the page reloads in that language. */
+function cardLang(){return '<button type="button" class="card-lang" data-card-lang lang="'+(en()?"zh-Hans":"en")+'">'+(en()?"中文":"English")+'</button>';}
+document.addEventListener("click",function(e){
+  if(!e.target.closest("[data-card-lang]"))return;
+  store("nt-names",en()?"zh":"local");location.reload();
+});
 function showLock(msg){
   var box=$("lock");if(!box){box=document.createElement("div");box.id="lock";box.className="lock";document.body.appendChild(box);}
   document.documentElement.classList.add("locked");
   var eye=CFG.lockEyebrow||(T&&T.titleEn)||U("私享行程链接");
   var ttl=CFG.lockTitle||(T&&(en()&&T.titleEn?T.titleEn:T.title))||(CFG.activeSlug?CFG.activeSlug.toUpperCase():(en()?"Private Itinerary":"私享行程"));
-  box.innerHTML='<form class="lock-card" id="lockForm"><span class="eyebrow">'+esc(String(eye).toUpperCase())+'</span><h1>'+esc(ttl)+'</h1>'+
-    '<div class="lock-row"><input class="field" id="lockIn" type="password" autocomplete="current-password" placeholder="'+esc(U("输入访问码"))+'" aria-label="'+esc(U("访问码"))+'" required>'+
+  box.innerHTML='<form class="lock-card" id="lockForm"><div class="card-top"><span class="eyebrow">'+esc(String(eye).toUpperCase())+'</span>'+cardLang()+'</div><h1>'+esc(ttl)+'</h1>'+
+    '<div class="lock-row"><input class="field" id="lockIn" type="text" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="'+esc(U("输入访问码"))+'" aria-label="'+esc(U("访问码"))+'" required>'+
     '<button type="submit" class="btn-primary">'+esc(U("进入"))+'</button></div>'+
     '<div class="load-bar" id="lockLoad" hidden><div class="load-bar-head"><span class="mono" id="lockProgTxt"></span></div><div class="progress-line"><span id="lockProgBar" style="width:15%"></span></div></div>'+
     '<p class="lock-err" id="lockErr">'+esc(msg||"")+'</p></form>';
@@ -5154,9 +5191,35 @@ function start(p){
   boot(p.trip);watchPlan();ensureEn(true);
 }
 
-/* ---------- Zero-Leak Trip Link Gate (Shown Only When `?trip=` Is Omitted) ---------- */
+/* ---------- Trip List (Shown When `?trip=` Is Omitted) ----------
+   The bare page lists the trips on the backend (GET <apiRoot>/api/trips: title, dates and countries only)
+   and asks for nothing: access codes belong to each trip, asked when one is opened. A hidden trip opens
+   only from its own link. */
+function gateApiRoot(){
+  var o=new URLSearchParams(location.search).get("api");
+  if(o&&/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/[\w/-]*)?$/.test(o))return o.replace(/\/$/,"");
+  return (CFG.apiRoot||"").replace(/\/t\/[^/]+\/?$/,"").replace(/\/$/,"");
+}
+function tripHref(slug){
+  var qApi=new URLSearchParams(location.search).get("api");
+  return "?trip="+encodeURIComponent(slug)+(qApi?"&api="+encodeURIComponent(qApi):"")+"#all";
+}
+function gateTrip(t,today){
+  var a=t.dates.start,b=t.dates.end,when="",tag="";
+  if(a&&b){
+    var n=daysBetween(a,b)+1;
+    when=a.slice(0,4)+"/"+md(a)+" – "+(a.slice(0,4)===b.slice(0,4)?"":b.slice(0,4)+"/")+md(b)+" · "+U("{n} 天",{n:n});
+    if(today>b)tag=U("已结束");else if(today>=a)tag=U("进行中");else tag=U("还有 {n} 天",{n:daysBetween(today,a)});
+  }
+  var cc=(t.countries||[]).map(function(c){return en()?(c.en||c.zh):(c.zh||c.en);}).filter(Boolean).join(" · ");
+  return '<a class="gate-trip'+(today>b?" past":"")+'" href="'+esc(tripHref(t.slug))+'">'+
+    '<span class="gate-main"><b>'+esc(en()&&t.titleEn?t.titleEn:t.title)+'</b>'+
+      (when?'<span class="gate-when m-num">'+esc(when)+'</span>':'')+
+      (cc?'<span class="gate-cc">'+esc(cc)+'</span>':'')+'</span>'+
+    (tag?'<span class="gate-tag">'+esc(tag)+'</span>':'')+ICON.chev+'</a>';
+}
 function showTripGate(){
-  document.title=U("打开专属行程");
+  document.title=U("我们的旅行");
   document.documentElement.lang=en()?"en":"zh-Hans";
   if($("brandName"))$("brandName").textContent="Trip";
   if($("bootState"))$("bootState").hidden=true;
@@ -5168,28 +5231,22 @@ function showTripGate(){
 
   var box=$("lock");if(!box){box=document.createElement("div");box.id="lock";box.className="lock";document.body.appendChild(box);}
   document.documentElement.classList.add("locked");
-  box.innerHTML='<form class="lock-card" id="gateForm">'+
-    '<span class="eyebrow">'+esc(U("私享行程链接"))+'</span>'+
-    '<h1>'+esc(U("打开专属行程"))+'</h1>'+
-    '<p style="font-size:13.5px;color:var(--text-dim);margin:0">'+esc(U("请打开同行人分享的专属行程链接，或输入行程代号进入。"))+'</p>'+
-    '<div class="lock-row">'+
-      '<input class="field" id="gateIn" type="text" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="'+esc(U("行程代号"))+'" aria-label="'+esc(U("行程代号"))+'" required>'+
-      '<button type="submit" class="btn-primary">'+esc(U("前往"))+'</button>'+
-    '</div>'+
-    '<p class="lock-err" id="gateErr"></p>'+
-  '</form>';
-  var inp=$("gateIn");if(inp)inp.focus();
-  $("gateForm").addEventListener("submit",function(e){
-    e.preventDefault();
-    var raw=(inp.value||"").trim().toLowerCase();
-    if(!/^[a-z0-9][a-z0-9_-]{0,39}$/.test(raw)){
-      $("gateErr").textContent=U("找不到该行程，请检查链接或行程代号。");
-      inp.select();
-      return;
-    }
-    var qApi=new URLSearchParams(location.search).get("api");
-    location.href="?trip="+encodeURIComponent(raw)+(qApi?"&api="+encodeURIComponent(qApi):"")+(location.hash||"#all");
-  });
+  box.innerHTML='<div class="lock-card gate-card">'+
+    '<div class="card-top"><span class="eyebrow">'+esc(U("全部行程"))+'</span>'+cardLang()+'</div>'+
+    '<h1>'+esc(U("我们的旅行"))+'</h1>'+
+    '<div class="gate-list" id="gateList"><p class="gate-note">'+esc(U("载入中…"))+'</p></div>'+
+  '</div>';
+  var list=$("gateList");
+  var root=gateApiRoot();
+  function none(msg){list.innerHTML='<p class="gate-note">'+esc(msg)+'</p>';}
+  if(!root){none(U("请打开同行人分享的行程链接。"));return;}
+  fetch(root+"/api/trips").then(function(r){if(!r.ok)throw httpErr(r.status);return r.json();}).then(function(j){
+    var trips=(j&&j.trips)||[],today=homeToday();
+    if(!trips.length){none(U("暂时还没有行程。"));return;}
+    /* Upcoming and current trips first (soonest on top), finished ones after (latest on top). */
+    var live=trips.filter(function(t){return !(t.dates.end&&today>t.dates.end);}),past=trips.filter(function(t){return t.dates.end&&today>t.dates.end;}).reverse();
+    list.innerHTML=live.concat(past).map(function(t){return gateTrip(t,today);}).join("");
+  }).catch(function(){none(U("无法连接行程服务器。")+" "+U("请打开同行人分享的行程链接。"));});
 }
 
 applyTheme();

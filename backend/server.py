@@ -12,10 +12,12 @@ import gzip
 import hashlib
 import hmac
 import json
+import math
 import os
 import re
 import secrets
 import time
+import unicodedata
 import urllib.request
 from datetime import datetime
 from pathlib import Path
@@ -1243,6 +1245,54 @@ def _fetch_google_place_photos(place: dict, cached_gid: str = "") -> tuple[str, 
     return gid, out, capped
 
 
+_GINFO_FIELDS = "id,displayName,location,primaryType,types,websiteUri,businessStatus,regularOpeningHours"
+# Google types for places that are areas or open ground rather than a building with a door: their
+# "opening hours", when Google has any, belong to a visitor centre or car park, not the place itself.
+_GINFO_AREA_TYPES = {
+    "locality", "political", "administrative_area_level_1", "administrative_area_level_2",
+    "administrative_area_level_3", "sublocality", "neighborhood", "natural_feature", "park",
+    "national_park", "state_park", "hiking_area", "beach", "island", "archipelago", "lake", "river",
+    "mountain_peak", "campground", "plaza", "marina", "scenic_spot", "colloquial_area", "route",
+}
+_GINFO_MAX_DIST_M = 1000  # a venue Google puts further than this from the plan's pin is someone else
+_GINFO_MAX_DIST_AREA_M = 5000  # areas are big, and Google's pin for one can sit far from ours
+
+
+def _dist_m(a: list, b: list) -> float:
+    la1, lo1, la2, lo2 = map(math.radians, (a[0], a[1], b[0], b[1]))
+    h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+    return 2 * 6371000 * math.asin(math.sqrt(h))
+
+
+def _name_words(text: str) -> set[str]:
+    t = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode().lower()
+    return {w for w in re.split(r"[^a-z0-9]+", t) if len(w) >= 3}
+
+
+_NAME_STOP = {"the", "and", "old", "new", "gamle", "museum", "church", "kirke", "kirkja", "kyrka",
+              "station", "centre", "center", "city", "town", "visitor", "national", "park"}
+
+
+def _ginfo_match(place: dict, h: dict) -> dict:
+    """Judge whether Google's hit is the place the plan means: close to the plan's pin and sharing a
+    real word of its name (local or English). Returns the fields the page needs to trust the hours."""
+    loc = h.get("location") or {}
+    g_ll = [loc.get("latitude"), loc.get("longitude")] if loc else []
+    name = ((h.get("displayName") or {}).get("text") or "").strip()
+    types = [h.get("primaryType") or ""] + list(h.get("types") or [])
+    types = [t for t in dict.fromkeys(types) if t]
+    area = any(t in _GINFO_AREA_TYPES for t in types)
+    ll = place.get("ll") or []
+    dist = round(_dist_m(ll, g_ll)) if len(ll) == 2 and len(g_ll) == 2 and None not in g_ll else None
+    ours = _name_words(place.get("local", "")) | _name_words(place.get("en", ""))
+    theirs = _name_words(name)
+    strong = (ours - _NAME_STOP) & (theirs - _NAME_STOP)
+    name_ok = bool(strong) if ours and theirs else None  # None: nothing comparable (e.g. Chinese-only)
+    near = dist is not None and dist <= (_GINFO_MAX_DIST_AREA_M if area else _GINFO_MAX_DIST_M)
+    match = near and name_ok is not False
+    return {"name": name, "types": types, "area": area, "dist_m": dist, "match": bool(match)}
+
+
 def _fetch_google_place_info(place: dict, cached_gid: str = "") -> tuple[str, dict, bool]:
     gid = cached_gid or (place.get("gid") or "").strip()
     ll = place.get("ll") or []
@@ -1251,8 +1301,8 @@ def _fetch_google_place_info(place: dict, cached_gid: str = "") -> tuple[str, di
         if not _gplaces_take_budget(1):
             return gid, {}, True
         h = _gplaces_req(
-            f"https://places.googleapis.com/v1/places/{gid}",
-            field_mask="id,websiteUri,businessStatus,regularOpeningHours",
+            f"https://places.googleapis.com/v1/places/{gid}?languageCode=en",
+            field_mask=_GINFO_FIELDS,
         )
     else:
         if not query or len(ll) != 2:
@@ -1264,10 +1314,11 @@ def _fetch_google_place_info(place: dict, cached_gid: str = "") -> tuple[str, di
             method="POST",
             body={
                 "textQuery": query,
+                "languageCode": "en",
                 "locationBias": {"circle": {"center": {"latitude": ll[0], "longitude": ll[1]}, "radius": 3000.0}},
                 "maxResultCount": 1,
             },
-            field_mask="places.id,places.websiteUri,businessStatus,regularOpeningHours",
+            field_mask=",".join("places." + f for f in _GINFO_FIELDS.split(",")),
         )
         hits = res.get("places") or []
         if not hits:
@@ -1278,7 +1329,23 @@ def _fetch_google_place_info(place: dict, cached_gid: str = "") -> tuple[str, di
         "website": h.get("websiteUri") or "",
         "status": h.get("businessStatus") or "",
         "hours": h.get("regularOpeningHours") or {},
+        **_ginfo_match(place, h),
     }, False
+
+
+def _ginfo_out(entry: dict, *, enabled: bool, cached: bool) -> dict:
+    return {
+        "enabled": enabled,
+        "cached": cached,
+        "website": entry.get("website", ""),
+        "status": entry.get("status", ""),
+        "hours": entry.get("hours") or {},
+        # Older cache entries predate the match check: report them as unchecked (None), not as a match.
+        "match": entry.get("match"),
+        "name": entry.get("name", ""),
+        "area": entry.get("area", False),
+        "dist_m": entry.get("dist_m"),
+    }
 
 
 # ---------- Shared API Router (Mounted at `/` and `/t/{trip_slug}`) ----------
@@ -1571,32 +1638,24 @@ async def place_info(pid: str, trip_slug: str | None = None, x_access_code: str 
     if not place:
         raise HTTPException(404, "Unknown place")
 
+    def fresh(e: dict | None) -> bool:
+        # An entry from before the match check ("match" missing) is refetched once, by its saved id.
+        return bool(e) and "match" in e and time.time() - e.get("ts", 0) < _GINFO_TTL
+
     now = time.time()
     cache = _read_json(store.ginfo_cache_file, {})
     entry = cache.get(pid)
-    if entry and now - entry.get("ts", 0) < _GINFO_TTL:
-        return {
-            "enabled": bool(GOOGLE_PLACES_KEY),
-            "cached": True,
-            "website": entry.get("website", ""),
-            "status": entry.get("status", ""),
-            "hours": entry.get("hours") or {},
-        }
+    if fresh(entry):
+        return _ginfo_out(entry, enabled=bool(GOOGLE_PLACES_KEY), cached=True)
 
     if not GOOGLE_PLACES_KEY:
-        return {"enabled": False, "cached": False, "website": "", "status": "", "hours": {}}
+        return _ginfo_out({}, enabled=False, cached=False)
 
     async with store.gplaces_lock:
         cache = _read_json(store.ginfo_cache_file, {})
         entry = cache.get(pid)
-        if entry and now - entry.get("ts", 0) < _GINFO_TTL:
-            return {
-                "enabled": True,
-                "cached": True,
-                "website": entry.get("website", ""),
-                "status": entry.get("status", ""),
-                "hours": entry.get("hours") or {},
-            }
+        if fresh(entry):
+            return _ginfo_out(entry, enabled=True, cached=True)
         try:
             async with _gplaces_usage_lock:
                 gid, info, capped = await asyncio.to_thread(
@@ -1604,24 +1663,46 @@ async def place_info(pid: str, trip_slug: str | None = None, x_access_code: str 
                 )
         except Exception as e:
             print(f"[{store.slug}:ginfo] {pid} failed: {e}", flush=True)
-            return {
-                "enabled": True,
-                "cached": False,
-                "website": (entry or {}).get("website", ""),
-                "status": (entry or {}).get("status", ""),
-                "hours": (entry or {}).get("hours") or {},
-            }
+            return _ginfo_out(entry or {}, enabled=True, cached=False)
         if not capped and isinstance(info, dict):
             cache[pid] = {"gid": gid, "ts": now, **info}
             _write_json(store.ginfo_cache_file, cache)
-        out = cache.get(pid, info if isinstance(info, dict) else {})
-        return {
-            "enabled": True,
-            "cached": False,
-            "website": out.get("website", ""),
-            "status": out.get("status", ""),
-            "hours": out.get("hours") or {},
-        }
+            if info and not info.get("match"):
+                print(f"[{store.slug}:ginfo] {pid}: Google matched {info.get('name')!r} "
+                      f"{info.get('dist_m')} m away, not trusted", flush=True)
+        return _ginfo_out(cache.get(pid, info if isinstance(info, dict) else {}), enabled=True, cached=False)
+
+
+@app.get("/api/trips")
+async def list_trips():
+    """The public trip list for the bare page: slug, title, dates and countries of each trip on this
+    server, nothing else (the plan itself stays behind each trip's access code). A trip whose plan has
+    "hidden": true is left out."""
+    slugs = [DEFAULT_TRIP]
+    for base in (DATA / "trips", DOCS / "trips", DOCS / "static"):
+        if base.is_dir():
+            slugs += sorted(p.name for p in base.iterdir() if p.is_dir() and SLUG_RE.fullmatch(p.name))
+    out, seen = [], set()
+    for slug in slugs:
+        if slug in seen:
+            continue
+        seen.add(slug)
+        try:
+            t = get_store(slug).plan.trip
+        except Exception:
+            continue
+        if not isinstance(t, dict) or t.get("hidden"):
+            continue
+        cs = t.get("countries") or {}
+        out.append({
+            "slug": slug,
+            "title": t.get("title") or slug,
+            "titleEn": t.get("titleEn") or "",
+            "dates": {k: (t.get("dates") or {}).get(k, "") for k in ("start", "end")},
+            "countries": [{"zh": c.get("zh", ""), "en": c.get("en", "")} for c in cs.values() if isinstance(c, dict)],
+        })
+    out.sort(key=lambda x: x["dates"]["start"] or "9999")
+    return {"trips": out}
 
 
 app.include_router(router)
