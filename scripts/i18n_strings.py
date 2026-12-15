@@ -60,6 +60,11 @@ def main():
     found += strings([p.get("story", []) for p in trip.get("places", {}).values()])
     # the long deep-dive article ([heading, text] like story); its sources ([title, url]) need no English
     found += strings([p.get("guide", []) for p in trip.get("places", {}).values()])
+    # a place's card extras (timeline, things to look for, hook, house rules, notice, safety box) and a country's
+    # driving rules are ordinary text too
+    found += strings([[p.get(k) for k in ("era", "look", "hook", "rules", "notice", "safety") if p.get(k)]
+                      for p in trip.get("places", {}).values()])
+    found += strings([c.get("driveRules", []) for c in trip.get("countries", {}).values()])
     found = list(dict.fromkeys(found))
     have = json.loads(en_file.read_text()) if en_file.exists() else {}
     todo = [s for s in found if s not in have]

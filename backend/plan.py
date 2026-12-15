@@ -39,11 +39,20 @@ EXTRA = {
     },
     "/bookings/[]": {"booked": {"bool"}, "who": {"list"}, "opens": {"str"}, "badge": {"str"}, "hot": {"bool"}},
     "/days/[]": {"options": {"list"}, "tips": {"list"}, "hero": {"str"}, "pace": {"num"}, "paceNote": {"str"}, "bring": {"list"}, "wx": {"str"}, "stayNote": {"str"}},
-    "/days/[]/segs/[]": {"group": {"str"}, "geom": {"str"}, "km": {"num"}, "mins": {"num"}},
+    "/days/[]/segs/[]": {
+        "group": {"str"}, "geom": {"str"}, "km": {"num"}, "mins": {"num"},
+        # optional card extras (README: "Card extras"); lists and plain values only, so their insides aren't shape-checked
+        "era": {"list"}, "look": {"list"}, "hook": {"str"}, "rules": {"list"}, "notice": {"str"}, "safety": {"list"},
+        "roads": {"list"}, "gravel": {"num", "bool"}, "fuel": {"str", "bool"}, "toll": {"str", "bool"}, "wp": {"list"},
+        "line": {"str"}, "fare": {"str"}, "valid": {"num"}, "app": {"str"}, "alight": {"str"}, "board": {"list"}, "cabins": {"list"},
+        "slot": {"str"}, "checkin": {"str"}, "meet": {"str"}, "incl": {"list"}, "bring": {"list"}, "minAge": {"num"},
+        "dishes": {"list"}, "hours": {"list"}, "order": {"str"}, "say": {"list"}, "cps": {"list"},
+    },
     "/days/[]/options/[]": {"geom": {"str"}},
-    "/places/{}": {"story": {"list"}, "guide": {"list"}, "guideSrc": {"list"}, "gid": {"str"}, "isCity": {"bool"}, "utility": {"bool"}, "code": {"str"}, "c": {"str"}, "tagline": {"str"}},
+    "/places/{}": {"story": {"list"}, "guide": {"list"}, "guideSrc": {"list"}, "gid": {"str"}, "isCity": {"bool"}, "utility": {"bool"}, "code": {"str"}, "c": {"str"}, "tagline": {"str"},
+                    "era": {"list"}, "look": {"list"}, "hook": {"str"}, "rules": {"list"}, "notice": {"str"}, "safety": {"list"}},
     "/places/{}/photos/[]": {"license": {"str"}},
-    "/countries/{}": {"currency": {"str"}},
+    "/countries/{}": {"currency": {"str"}, "driveRules": {"list"}, "roadUrl": {"str"}},
     "/legs/[]": {"pay": {"list"}},
 }
 # fields that may be left out even where every record so far has them: a photo from Wikimedia Commons has a
@@ -67,6 +76,14 @@ FIELD = {
     "in": ("怎么过去", "Getting there"), "out": ("怎么回来", "Getting back"),
     "group": ("步行路线", "Walk"), "story": ("背景和小知识", "Background & fun facts"),
     "guide": ("深度专页", "Deep dive"), "guideSrc": ("深度专页资料来源", "Deep-dive sources"), "geom": ("轨迹", "Geometry"),
+    "era": ("一分钟时间线", "Timeline"), "look": ("现场看点", "What to look for"), "hook": ("一句话亮点", "Hook"),
+    "rules": ("规矩", "House rules"), "notice": ("出发前确认", "Check before going"), "safety": ("安全提示", "Safety"),
+    "roads": ("公路编号", "Roads"), "gravel": ("砂石路", "Gravel"), "fuel": ("加油", "Fuel"), "toll": ("收费", "Toll"), "wp": ("沿途点", "Waypoints"),
+    "line": ("线路", "Line"), "fare": ("票价", "Fare"), "valid": ("换乘时限", "Valid for"), "app": ("买票 app", "Ticket app"),
+    "alight": ("下车站", "Get off at"), "board": ("关键时间", "Key times"), "cabins": ("舱位", "Cabins"), "slot": ("场次", "Slot"),
+    "checkin": ("报到", "Check-in"), "meet": ("集合点", "Meeting point"), "incl": ("包含", "Included"), "bring": ("带上", "Bring"),
+    "minAge": ("最低年龄", "Minimum age"), "dishes": ("菜品", "Dishes"), "hours": ("营业时间", "Hours"), "order": ("怎么点", "How to order"),
+    "say": ("给店员看", "Phrase"), "cps": ("沿途节点", "Checkpoints"), "driveRules": ("开车规矩", "Driving rules"), "roadUrl": ("路况网站", "Road conditions"),
 }
 
 

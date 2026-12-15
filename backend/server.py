@@ -154,6 +154,33 @@ def render_trip(t: dict) -> str:
         seen_story.add(pid)
         return [f"{indent}{k} (places/{pid}/story): {tx(v)}" for k, v in places[pid]["story"]]
 
+    def flat(v) -> str:
+        if isinstance(v, list):  # keep the structure; drop a dish photo's links and credit
+            v = [{k: x for k, x in d.items() if k not in ("img", "page", "by", "lic")} if isinstance(d, dict) else d for d in v]
+            return tx(json.dumps(v, ensure_ascii=False))
+        return tx(v)
+
+    # the card extras (README "Card extras"), as short labelled lines
+    EXTRAS = [("notice", "Check before going"), ("safety", "Safety"), ("hook", "Hook"), ("era", "Timeline"), ("look", "Look for"),
+              ("rules", "House rules"), ("slot", "Slot"), ("checkin", "Check-in"), ("meet", "Meet at"), ("incl", "Included"),
+              ("bring", "Bring"), ("minAge", "Minimum age"), ("dishes", "Dishes"), ("hours", "Hours Mon-Sun (null closed)"),
+              ("order", "How to order"), ("say", "Phrase"), ("cps", "Checkpoints [label, km, min from start, note]"),
+              ("roads", "Roads"), ("gravel", "Gravel km"), ("fuel", "Fuel"), ("toll", "Toll"), ("wp", "Waypoints [km, label, note]"),
+              ("line", "Line"), ("fare", "Fare"), ("valid", "Ticket valid (min)"), ("app", "Ticket app"), ("alight", "Get off at"),
+              ("board", "Key times"), ("cabins", "Cabins")]
+
+    def extras(s: dict, indent: str = "    ") -> list[str]:
+        pl = places.get(s.get("place") or "", {}) if s.get("t") == "stop" else {}
+        out_ = []
+        for k, label in EXTRAS:
+            v = s.get(k)
+            where = ""
+            if v is None and k in ("notice", "safety", "hook", "era", "look", "rules") and pl.get(k) is not None:
+                v, where = pl[k], f" (places/{s['place']}/{k})"
+            if v is not None and v != "":
+                out_.append(f"{indent}{label}{where}: {flat(v)}")
+        return out_
+
     out += ["", "## Day by day (dates without an entry here are still being planned)"]
     for d in t.get("days", []):
         dt = datetime.strptime(d["date"], "%Y-%m-%d")
@@ -174,6 +201,7 @@ def render_trip(t: dict) -> str:
                 if s.get("note"):
                     line += f". {tx(s['note'])}"
                 out.append(line)
+                out += extras(s)
                 continue
             n += 1
             grp = f" [walk: {tx(s['group'])}]" if s.get("group") else ""
@@ -184,6 +212,7 @@ def render_trip(t: dict) -> str:
                 out.append(f"    {tx(s['body'])}")
             for tip in s.get("tips", []):
                 out.append(f"    Tip: {tx(tip)}")
+            out += extras(s)
             out += place_story(s["place"])
             if s.get("place") in places and places[s["place"]].get("ll"):
                 out.append(f"    Map: {_maps(places[s['place']]['ll'])}")
@@ -725,7 +754,7 @@ PLAN_TOOLS = [
                        "fields and formats the plan already uses (read the part first): text can use [[place_id]], **bold** "
                        "and [text](https://url); a new place goes in places first ({zh, local, en, ll: [lat, lng]}). For "
                        "every new or changed Chinese text, give its English in en, keyed by the exact Chinese, with the same "
-                       "[[place_id]] markers. Mark a booking booked for everyone with set bookings/<id>/booked true. Something worth doing that isn't in the day's plan (left out, or for spare time) goes in that day's options list, never in segs: {after: place id of the stop it follows, place, name, kind, start/end or mins, body, facts, tips, why (why it's not in the plan), in and out: {mode, mins, path: [from, to], note}}; the page shows them folded under 可选 after that stop. Stops a short walk apart, with the walk moves between them, can share a group name (e.g. group: 市中心步行一圈 on each of those consecutive segs): the page folds them into one walking-route row; keep the group's segs consecutive and give a new walk stop the same group. A place's history and fun facts go in places/<id>/story: [[label, text]] with label 历史, 冷知识 or 名字的来历; they show in that stop's details. A place's long deep-dive article (the 风物 guide page) is places/<id>/guide: [[heading, text]] with paragraphs separated by a blank line, and its sources places/<id>/guideSrc: [[title, url]]; it isn't in the plan text above, so read it with read_plan before answering in depth about a place or changing it. All "
+                       "[[place_id]] markers. Mark a booking booked for everyone with set bookings/<id>/booked true. Something worth doing that isn't in the day's plan (left out, or for spare time) goes in that day's options list, never in segs: {after: place id of the stop it follows, place, name, kind, start/end or mins, body, facts, tips, why (why it's not in the plan), in and out: {mode, mins, path: [from, to], note}}; the page shows them folded under 可选 after that stop. Stops a short walk apart, with the walk moves between them, can share a group name (e.g. group: 市中心步行一圈 on each of those consecutive segs): the page folds them into one walking-route row; keep the group's segs consecutive and give a new walk stop the same group. A place's history and fun facts go in places/<id>/story: [[label, text]] with label 历史, 冷知识 or 名字的来历; they show in that stop's details. A place's long deep-dive article (the 风物 guide page) is places/<id>/guide: [[heading, text]] with paragraphs separated by a blank line, and its sources places/<id>/guideSrc: [[title, url]]; it isn't in the plan text above, so read it with read_plan before answering in depth about a place or changing it. Optional card extras (add only when they help; lists and plain values, Chinese text with English like everything else): on a place or a stop, era [[year, label]] (a short timeline, for places with real history: a church, castle, an old market hall; most stops don't need one), look [[what, more]] (3-5 things to look for once there), hook (one line shown instead of the verb), rules [text] (services, photos, dress), notice (check before going, e.g. a closure), safety [[title], [g|y|r, label, text]..., [note]] (only for a real hazard with warning lights or signs, like Reynisfjara). On a stop with a booked time slot (tour, timed entry, sauna): slot HH:MM, checkin HH:MM, meet, incl [..], bring [..], minAge. On a food stop: dishes [{n, local, price, img, by, lic, page, must}] (img only a licensed Wikimedia Commons photo of the dish), hours [Mon..Sun as \"11:00-15:45\", null closed, \"\" unknown], order (how ordering works), say [local words, meaning]. On a hike: cps [[label, km from start, minutes from start, note, p|w|v]]. On a drive: roads [\"41\",\"1\"], gravel km, fuel (where to fill up), toll, wp [[km, label, note, fuel|gravel|warn]]. On a train/bus/ferry: line, fare, valid (minutes a ticket lasts), app, alight; on a ferry or long train also board [[time (\"09:30+1\" next day), label, note, cut|see]] and cabins [[name, price, note]]. Per country: countries/<id>/driveRules [text], roadUrl. All "
                        "changes are checked now and applied together on approval, or none are. summary: one short line in the asker's "
                        "language saying what changed, shown in the history.",
         "input_schema": {
