@@ -440,7 +440,7 @@ document.addEventListener("pointerdown",function(e){if(e.pointerType!=="touch")r
 document.addEventListener("scroll",function(){tip.hidden=true;},true);
 
 /* ---------- State ---------- */
-var T,DATES=[],BYDATE={},N={},GPID={},PACE={},TRIP_STATS=null;
+var T,DATES=[],BYDATE={},N={},GPID={},PACE={},TRIP_STATS=null,STAY_SET={},SCENIC_SET={};
 var state={view:"all",date:null,sel:null,itin:"cal",phFilter:"all",phUnique:true,bgtFocus:null,mobileMap:false,guideId:null,gdFilter:"all",gdFrom:null};
 var weather={};
 var VIEWS={all:1,guide:1,photos:1,prep:1,money:1};
@@ -516,13 +516,14 @@ function index(trip){
   T.bookings=T.bookings||[];T.prep=T.prep||[];T.sources=T.sources||[];
   if(T.airlines)Object.assign(AIRLINES,T.airlines);
   if(T.transitOps)Object.assign(TRANSIT_OPS,T.transitOps);
-  N={};GPID={};DATES=[];BYDATE={};PACE={};UTIL_CACHE=null;
+  N={};GPID={};DATES=[];BYDATE={};PACE={};UTIL_CACHE=null;STAY_SET={};SCENIC_SET={};
   Object.keys(T.places).forEach(function(k){N[k]=T.places[k].ll;if(T.places[k].gid)GPID[k]=T.places[k].gid;});
   for(var d=T.dates.start;d<=T.dates.end;d=addDays(d,1))DATES.push(d);
   T.days.forEach(function(D){
     BYDATE[D.date]=D;var n=0;
+    if(D.stay)STAY_SET[D.stay]=1;
     D.segs.forEach(function(s,i){
-      s.i=i;if(s.t==="stop")s.num=++n;
+      s.i=i;if(s.t==="stop"){s.num=++n;if(/^(visit|sight|hike|glacier|water|city)$/.test(s.kind||""))SCENIC_SET[s.place]=1;}
       s.pts=s.geom?decode(s.geom):(s.t==="move"?s.path.map(LL):null);
     });
     (D.options||[]).forEach(function(o){o.pts=o.geom?decode(o.geom):null;});
@@ -2793,12 +2794,29 @@ function flightCards(list){
   }).join("")+'</div>';
 }
 
+/* Photos for a stop's detail card: skip logistics rows (start, stay, shop), and on food rows only
+   show place photos when the place itself is a food/market venue rather than a city, stay town, or
+   scenic landmark (whose scenery photos don't match the meal). */
+function stopPhotos(s){
+  if(!s||s.t!=="stop"||!s.place)return [];
+  if(s.kind==="start"||s.kind==="stay"||s.kind==="shop")return [];
+  if(s.kind==="food"||s.kind==="meal"){
+    var pl=T.places[s.place];
+    if(!pl)return [];
+    var isVenue=/market|hall|torget|fisk/i.test(s.place)||(!isCityStoryPlace(pl)&&!STAY_SET[s.place]&&!SCENIC_SET[s.place]);
+    if(!isVenue)return [];
+  }
+  return photosOf(s.place);
+}
+
 function detail(s){
   var d=document.createElement("div");d.className="detail";
   var when=s.start?(s.end&&s.end!==s.start?s.start+"–"+s.end:s.start):"";
-  var phs=s.t==="stop"?photosOf(s.place):[],h="";
+  var phs=stopPhotos(s),h="";
 
-  var sto=s.t==="stop"&&T.places[s.place]&&T.places[s.place].story;
+  var pl=s.t==="stop"?T.places[s.place]:null;
+  var skipCityStory=pl&&isCityStoryPlace(pl)&&(s.kind==="food"||s.kind==="meal"||s.kind==="start"||s.kind==="stay"||s.kind==="shop");
+  var sto=pl&&!skipCityStory&&pl.story;
   /* Info-panel layout: photos and reading on the left, a panel with the quick facts and labelled
      buttons on the right. Below ~620px of card width it stacks: photos, panel, map slot, text, story. */
   var pri=sto&&sto.length?'<button type="button" class="btn-primary go-guide" data-guide-id="'+esc(s.place)+'">'+ICON.book+'<span>'+esc(U("阅读深度专页"))+'</span></button>':"";
@@ -2848,7 +2866,7 @@ function detail(s){
   d.innerHTML=h;
 
   function bindPhotos(){
-    var cur=s.t==="stop"?photosOf(s.place):[];
+    var cur=stopPhotos(s);
     d.querySelectorAll(".d-photo[data-k]").forEach(function(fig){
       fig.addEventListener("click",function(e){
         var ph=cur[+fig.dataset.k];if(!ph)return;
