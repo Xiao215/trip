@@ -58,7 +58,7 @@ EXTRA = {
 # fields that may be left out even where every record so far has them: a photo from Wikimedia Commons has a
 # license and no author_link (that one is Unsplash's photographer page)
 OPTIONAL = {"/places/{}/photos/[]": {"author_link"}}
-MODES = {"drive", "flight", "ferry", "train", "bus", "walk", "bike"}
+MODES = {"drive", "flight", "ferry", "train", "metro", "tram", "bus", "walk", "bike"}
 KEEP = 400  # snapshots kept for undo
 # field names in words, for the approval card
 FIELD = {

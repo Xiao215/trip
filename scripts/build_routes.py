@@ -187,7 +187,7 @@ def main():
             if s.get("t") != "move":
                 continue
             mode = s.get("mode")
-            if mode not in ("drive", "bus", "walk", "bike", "train"):
+            if mode not in ("drive", "bus", "walk", "bike", "train", "metro", "tram"):
                 continue
             if missing_only and s.get("geom"):
                 continue
@@ -206,7 +206,7 @@ def main():
                     except Exception:
                         pts, km, mins = osrm_route(pts_in, "driving")
                         src = f"{mode}->drive"
-                elif mode == "train":
+                elif mode in ("train", "metro", "tram"):
                     res = transit_route(pts_in)
                     if res:
                         pts, km, mins, tags = res

@@ -2505,6 +2505,8 @@ li.open > .row.move .mv-rt { display: inline; }
 .mv-li[data-m="flight"] { --mc: var(--sky); }
 .mv-li[data-m="ferry"] { --mc: var(--ice); }
 .mv-li[data-m="train"] { --mc: var(--emerald); }
+.mv-li[data-m="metro"] { --mc: var(--plum); }
+.mv-li[data-m="tram"] { --mc: var(--fjord); }
 .mv-li[data-m="bus"] { --mc: var(--amber); }
 :root[data-theme="dark"] .mv-li[data-m="drive"] { --mc: var(--text); }
 .mv-li.c-ride { --k: var(--mc); }

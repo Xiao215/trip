@@ -14,8 +14,8 @@ var SCENIC={visit:1,sight:1,hike:1,glacier:1,water:1,camp:1,city:1};
 var WK=["周日","周一","周二","周三","周四","周五","周六"],WKEN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 var MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 var MON_FULL=["January","February","March","April","May","June","July","August","September","October","November","December"];
-var MODE={drive:"开车",flight:"航班",ferry:"渡轮",train:"火车",bus:"巴士",walk:"步行",bike:"骑行"};
-var MODEEN={drive:"drive",flight:"flight",ferry:"ferry",train:"train",bus:"bus",walk:"walk",bike:"bike"};
+var MODE={drive:"开车",flight:"航班",ferry:"渡轮",train:"火车",metro:"地铁",tram:"电车",bus:"巴士",walk:"步行",bike:"骑行"};
+var MODEEN={drive:"drive",flight:"flight",ferry:"ferry",train:"train",metro:"metro",tram:"tram",bus:"bus",walk:"walk",bike:"bike"};
 
 /* Activity / stop kind colors (--k) */
 var KCOL={
@@ -183,7 +183,7 @@ var UIEN={
   "约 {n} 天有雨":"~{n} rainy days","风速 {n} m/s":"Wind {n} m/s","降水 {n}%":"{n}% rain","极昼":"Midnight sun","极夜":"Polar night",
   "注意":"HEADS-UP","带上":"BRING","提前几天订":"BOOK DAYS AHEAD","已订":"Booked","待订":"Open",
   "{n} 个节点":"{n} STOPS","现在":"NOW","直飞":"Nonstop","官网":"Official site","导航":"Directions","询问助手":"Ask assistant",
-  "背景与考据":"Background","小贴士":"Tips","营业时间":"Hours","问助手":"Ask","可选":"Optional","回到起点":"loop to start","步行路线":"Walking route","{n} 站":"{n} stops","步行 {t}":"{t} walk",
+  "背景与考据":"Background","小贴士":"Tips","营业时间":"Hours","问助手":"Ask","可选":"Optional","回到起点":"loop to start","步行路线":"Walking route","{n} 站":"{n} stops","步行 {t}":"{t} walk","地铁":"Metro","电车":"Tram",
   "第 {i} 天 / {n}":"Day {i} / {n}",
   "{d} 天 {n} 晚":"{d} days, {n} nights","天后出发":"days to go","天后出发 ":"day to go","旅途中 · 第几天":"on the road",
   "{d}起开放（{n} 天后）":"opens {d} (in {n} days)","下一件事":"Next up","另有 {n} 项预订还没完成。":"{n} more bookings still open.",
@@ -354,6 +354,8 @@ var ICON={
   flight:'<svg viewBox="0 0 20 20"><path d="M2.5 11.5l15-5.5-1-2-5.5 2.5L6 3.5 4.5 4l3 4-3.5 1.5L2.5 8l-1 .5zM4 16.5h12"/></svg>',
   ferry:'<svg viewBox="0 0 20 20"><path d="M3 12h14l-2 4H5zM6 12V8h8v4M9 8V5h2v3"/></svg>',
   train:'<svg viewBox="0 0 20 20"><rect x="5" y="3" width="10" height="11" rx="2"/><path d="M5 9h10M8 17l-2 1.5M12 17l2 1.5"/></svg>',
+  metro:'<svg viewBox="0 0 20 20"><path d="M3 14.5V9.5a7 7 0 0 1 14 0v5"/><rect x="6" y="7" width="8" height="7" rx="1.5"/><path d="M6 10.5h8M7.5 16.5L6 18M12.5 16.5L14 18"/></svg>',
+  tram:'<svg viewBox="0 0 20 20"><path d="M7 2.5h6M10 2.5V5"/><rect x="5" y="5" width="10" height="10" rx="2"/><path d="M5 10h10M7.5 17.5L6.5 19M12.5 17.5l1 1.5"/></svg>',
   bus:'<svg viewBox="0 0 20 20"><rect x="4" y="3" width="12" height="12" rx="2"/><path d="M4 10h12M6 15v2M14 15v2"/></svg>',
   bike:'<svg viewBox="0 0 20 20"><circle cx="5" cy="13.5" r="3"/><circle cx="15" cy="13.5" r="3"/><path d="M5 13.5l3-6h5l2 6"/></svg>',
   walk:'<svg viewBox="0 0 20 20"><circle cx="11" cy="3.8" r="1.6"/><path d="M8 18l2-5 2 2v3M10 13l1-5-3 2-1 3M11 8l2 3h2.5"/></svg>',
@@ -1716,7 +1718,7 @@ function trailOwn(s){return trailStats(s).filter(function(x){return shortVal(x.f
 
 /* ---- Ride: from → to as the title, the ride time on the stub with its price (or distance) ---- */
 function rideInfo(s){
-  var dt=state.date,info=s.mode==="flight"?flightFromMove(s,dt):(s.mode==="train"||s.mode==="ferry")?transitFromMove(s,dt):null;
+  var dt=state.date,info=s.mode==="flight"?flightFromMove(s,dt):(s.mode==="train"||s.mode==="metro"||s.mode==="tram"||s.mode==="ferry")?transitFromMove(s,dt):null;
   var e=ids(s.path),a=e[0],b=e[e.length-1];
   var r={from:a?plain("[["+a+"]]"):"",to:b?plain("[["+b+"]]"):"",dep:s.start||"",arr:(info&&info.arr)||s.end||"",next:!!(info&&info.nextDay),
     dur:info&&info.nextDay&&info.dur?info.dur:(dur(s)?hmS(dur(s)):""),km:s.km?s.km+" km":"",price:info&&info.price?money(info.price):"",op:"",via:e.slice(1,-1)};
@@ -1925,7 +1927,7 @@ function driveStrip(D){
    From the move's own fields (line, fare, valid in minutes, app, alight) or read out of its note
    ("DOT 2 区单程票 24 DKK，75 分钟内…免费换乘"). */
 function transitInfo(s){
-  if(s.t!=="move"||!/^(train|bus|ferry)$/.test(s.mode))return null;
+  if(s.t!=="move"||!/^(train|metro|tram|bus|ferry)$/.test(s.mode))return null;
   var n=String(s.note||""),o={line:s.line||"",fare:s.fare||"",valid:s.valid||0,app:s.app||"",alight:s.alight||""};
   if(!o.fare){var m=n.match(/单程票?[^，,；;。（(]*?((?:US\$|€|£)\s?[\d.,]+|[\d.,]+\s?(?:DKK|SEK|NOK|EUR|ISK|PLN))/);if(m)o.fare=m[1].trim();}
   if(!o.valid){var v=n.match(/(\d{2,3})\s*分钟内[^，,；;。]*?(?:换乘|有效)/);if(v)o.valid=+v[1];}
@@ -2682,12 +2684,14 @@ var TRANSIT_OPS={
   DSB:{name:"DSB 丹麦铁路",enName:"DSB Rail",badge:"DSB",color:"#B41730",tag:"城际/沿海线",enTag:"Rail",mode:"train",re:/kystbanen|dsb|沿海火车|沿海铁路|s-tog/i},
   PKP:{name:"PKP / SKM 波兰铁路",enName:"PKP / SKM Rail",badge:"PKP",color:"#1D4ED8",tag:"城铁/快车",enTag:"Rail",mode:"train",re:/pkm|skm|malbork|城际\/区域火车|火车回格但斯克/i},
   FLY:{name:"Flytoget 机场快线",enName:"Flytoget Airport Express",badge:"FLY",color:"#E85D04",tag:"机场快线",enTag:"Express",mode:"train",re:/flytoget|机场快线/i},
-  BYB:{name:"Bybanen 轻轨 1 号线",enName:"Bybanen Light Rail",badge:"BYB",color:"#C8102E",tag:"轻轨",enTag:"Light rail",mode:"train",re:/bybanen/i},
-  HSL:{name:"HSL 赫尔辛基电车",enName:"HSL Helsinki Tram",badge:"HSL",color:"#007AC9",tag:"电车",enTag:"Tram",mode:"train",re:/2\s*路电车|7\/9\s*路电车|hernesaari/i},
-  SL:{name:"SL 斯德哥尔摩地铁",enName:"SL Stockholm Metro",badge:"SL",color:"#0077C8",tag:"地铁",enTag:"Metro",mode:"train",re:/gärdet|zinkensdamm|地铁红线/i},
-  RUT:{name:"Ruter 奥斯陆电车",enName:"Ruter Oslo Tram",badge:"RUT",color:"#D90429",tag:"电车",enTag:"Tram",mode:"train",re:/ruter|12\s*路电车/i},
-  TLLT:{name:"塔林有轨电车",enName:"Tallinn Tram",badge:"TRM",color:"#007A5E",tag:"电车",enTag:"Tram",mode:"train",re:/kadriorg|linnahall|有轨电车/i},
-  METRO_CPH:{name:"哥本哈根地铁",enName:"Copenhagen Metro",badge:"M",color:"#0F766E",tag:"地铁",enTag:"Metro",mode:"train",re:/地铁\s*m[234]|frederiksberg|nordhavn/i},
+  BYB:{name:"Bybanen 轻轨 1 号线",enName:"Bybanen Light Rail",badge:"BYB",color:"#C8102E",tag:"轻轨",enTag:"Light rail",mode:"tram",re:/bybanen/i},
+  HSL:{name:"HSL 赫尔辛基电车",enName:"HSL Helsinki Tram",badge:"HSL",color:"#007AC9",tag:"电车",enTag:"Tram",mode:"tram",re:/2\s*路电车|7\/9\s*路电车|hernesaari/i},
+  SL_TRAM:{name:"SL 斯德哥尔摩电车",enName:"SL Stockholm Tram",badge:"SL",color:"#0077C8",tag:"电车",enTag:"Tram",mode:"tram",re:/7\s*路有轨电车|有轨电车/i},
+  SL:{name:"SL 斯德哥尔摩地铁",enName:"SL Stockholm Metro",badge:"SL",color:"#0077C8",tag:"地铁",enTag:"Metro",mode:"metro",re:/gärdet|zinkensdamm|地铁|蓝线|t-centralen|solna|rådhuset/i},
+  RUT:{name:"Ruter 奥斯陆电车",enName:"Ruter Oslo Tram",badge:"RUT",color:"#D90429",tag:"电车",enTag:"Tram",mode:"tram",re:/ruter|12\s*路电车/i},
+  TLLT:{name:"塔林有轨电车",enName:"Tallinn Tram",badge:"TRM",color:"#007A5E",tag:"电车",enTag:"Tram",mode:"tram",re:/kadriorg|linnahall|有轨电车|号电车|塔林机场/i},
+  FLOIBANEN:{name:"Fløibanen 登山缆车",enName:"Fløibanen Funicular",badge:"FLØ",color:"#C8102E",tag:"缆车",enTag:"Funicular",mode:"tram",re:/fløibanen|缆车/i},
+  METRO_CPH:{name:"哥本哈根地铁",enName:"Copenhagen Metro",badge:"M",color:"#0F766E",tag:"地铁",enTag:"Metro",mode:"metro",re:/地铁|m[234]|frederiksberg|nordhavn|kongens\s*nytorv|christianshavn|marmorkirken/i},
   JR:{name:"JR 新干线 / 特急",enName:"JR Shinkansen / Express",badge:"JR",color:"#0072BC",tag:"新干线/JR",enTag:"JR Rail",mode:"train",re:/shinkansen|新干线|\bjr\b|narita\s*express|haruka/i},
   TGV:{name:"SNCF / TGV 高铁",enName:"SNCF / TGV High-Speed",badge:"TGV",color:"#6D28D9",tag:"高铁",enTag:"High-speed",mode:"train",re:/\btgv\b|\bsncf\b|eurostar|欧洲之星/i},
   TREN:{name:"Trenitalia / Frecciarossa",enName:"Frecciarossa High-Speed",badge:"FR",color:"#B91C1C",tag:"高铁",enTag:"High-speed",mode:"train",re:/trenitalia|frecciarossa|italo/i},
@@ -2712,7 +2716,7 @@ function detectTransitOp(modeName,note){
   return hit;
 }
 function transitFromMove(s,dt){
-  if(!s||s.t!=="move"||(s.mode!=="train"&&s.mode!=="ferry")||!s.path||s.path.length<2)return null;
+  if(!s||s.t!=="move"||(s.mode!=="train"&&s.mode!=="metro"&&s.mode!=="tram"&&s.mode!=="ferry")||!s.path||s.path.length<2)return null;
   var note=s.note||"",opKey=s.op||detectTransitOp(s.mode,note),op=opKey&&TRANSIT_OPS[opKey];
   var p0=s.path[0],p1=s.path[s.path.length-1];
   var n0=typeof p0==="string"?plain("[["+p0+"]]"):"",n1=typeof p1==="string"?plain("[["+p1+"]]"):"";
@@ -2732,9 +2736,9 @@ function transitFromMove(s,dt){
   var mdStr=dt?md(dt):"",arrDate=nextDay&&dt?md(addDays(dt,1)):mdStr;
   return {
     kind:s.mode,
-    badge:op?op.badge:(s.badge||(s.mode==="ferry"?(en()?"FRY":"船"):(en()?"TRN":"轨"))),
-    color:op?op.color:(s.mode==="ferry"?"#0369A1":"#1A7F37"),
-    airline:op?(en()&&op.enName?op.enName:op.name):(s.carrier||(s.mode==="ferry"?U("渡轮"):U("火车"))),
+    badge:op?op.badge:(s.badge||(s.mode==="ferry"?(en()?"FRY":"船"):s.mode==="metro"?(en()?"M":"铁"):s.mode==="tram"?(en()?"TRM":"电"):(en()?"TRN":"轨"))),
+    color:op?op.color:(s.mode==="ferry"?"#0369A1":s.mode==="metro"?"#6f4e96":s.mode==="tram"?"#1f5678":"#1A7F37"),
+    airline:op?(en()&&op.enName?op.enName:op.name):(s.carrier||(s.mode==="ferry"?U("渡轮"):s.mode==="metro"?U("地铁"):s.mode==="tram"?U("电车"):U("火车"))),
     tag:op?(en()&&op.enTag?op.enTag:op.tag):(s.tag?L(s.tag):""),
     fromName:n0,toName:n1,
     dep:dep,arr:arr,dateDep:mdStr,dateArr:arrDate,nextDay:nextDay,
@@ -2746,7 +2750,7 @@ function extractFlights(s){
   var flights=[],rest=[];
   (s.facts||[]).forEach(function(f){var fl=parseFlightFact(f);if(fl)flights.push(fl);else rest.push(f);});
   if(!flights.length&&s.t==="move"&&s.mode==="flight"){var fm=flightFromMove(s,state.date);if(fm)flights.push(fm);}
-  if(!flights.length&&s.t==="move"&&(s.mode==="train"||s.mode==="ferry")){var tm=transitFromMove(s,state.date);if(tm)flights.push(tm);}
+  if(!flights.length&&s.t==="move"&&(s.mode==="train"||s.mode==="metro"||s.mode==="tram"||s.mode==="ferry")){var tm=transitFromMove(s,state.date);if(tm)flights.push(tm);}
   /* Only a departure or check-in stop (airport, terminal, the first stop after an overnight ferry) borrows the
      ticket of the ride next to it; a meal, sight or stay beside a ferry is not about the ferry. */
   if(!flights.length&&s.t==="stop"&&s.kind==="start"&&day()&&s.i!=null){
@@ -2776,7 +2780,7 @@ function flightCards(list){
   var ICON_TRAIN='<svg class="fl-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c-4 0-8 .5-8 4v9.5A3.5 3.5 0 0 0 7.5 19L6 20.5v.5h2.2l2-2h3.6l2 2H18v-.5L16.5 19a3.5 3.5 0 0 0 3.5-3.5V6c0-3.5-3.58-4-8-4zM7.5 17a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3.5-6H6V6h5v5zm2 0V6h5v5h-5zm3.5 6a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg>';
   var ICON_SHIP='<svg class="fl-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21c-1.39 0-2.78-.47-4-1.32-2.44 1.71-5.56 1.71-8 0C6.78 20.53 5.39 21 4 21H2v2h2c1.38 0 2.74-.35 4-.99 2.52 1.29 5.48 1.29 8 0 1.26.65 2.62.99 4 .99h2v-2h-2zM3.95 19H4c1.6 0 3.02-.88 4-2 .98 1.12 2.4 2 4 2s3.02-.88 4-2c.98 1.12 2.4 2 4 2h.05l1.89-6.68c.08-.26.06-.54-.06-.78s-.34-.42-.6-.5L20 10.62V6c0-1.1-.9-2-2-2h-3V1H9v3H6c-1.1 0-2 .9-2 2v4.62l-1.29.42c-.26.08-.48.26-.6.5s-.15.52-.06.78L3.95 19zM6 6h12v3.97L12 8 6 9.97V6z"/></svg>';
   return '<div class="fl-grid'+(list.length>1?" multi":"")+'">'+list.map(function(f){
-    var isTransit=f.kind==="train"||f.kind==="ferry";
+    var isTransit=f.kind==="train"||f.kind==="metro"||f.kind==="tram"||f.kind==="ferry";
     var codes=f.codes||[],alCol=f.color||(codes[0]&&AIRLINES[codes[0]]&&AIRLINES[codes[0]].color)||"#1f5678";
     var brand=f.airline||(codes.length?codes.map(function(c){return (AIRLINES[c]||{}).name||c;}).join(" / "):"Flight");
     var logos=isTransit
@@ -2788,7 +2792,7 @@ function flightCards(list){
     else if(!isTransit&&f.direct!==false)badges.push('<span class="fl-badge">'+esc(U("直飞"))+'</span>');
     if(f.price)badges.push('<span class="fl-badge price">'+esc(money(f.price))+'</span>');
     var midMeta=[f.dur,tzTxt(f.tz)].filter(Boolean).join(" · ");
-    var midIcon=f.kind==="train"?ICON_TRAIN:(f.kind==="ferry"?ICON_SHIP:ICON_PLANE);
+    var midIcon=(f.kind==="train"||f.kind==="metro"||f.kind==="tram")?ICON_TRAIN:(f.kind==="ferry"?ICON_SHIP:ICON_PLANE);
     var leftCode=isTransit?'<div class="fl-place">'+esc(f.fromName||"")+'</div>':'<div class="fl-iata">'+esc(f.from)+'</div>';
     var rightCode=isTransit?'<div class="fl-place">'+esc(f.toName||"")+'</div>':'<div class="fl-iata">'+esc(f.to)+'</div>';
     var fCity=isTransit?"":(f.fromCity||iataCity(f.from));
@@ -2832,7 +2836,7 @@ function detail(s){
   var pri=sto&&sto.length?'<button type="button" class="btn-primary go-guide" data-guide-id="'+esc(s.place)+'">'+ICON.book+'<span>'+esc(U("阅读深度专页"))+'</span></button>':"";
   var acts=[];
   if(s.t==="stop")acts.push('<a class="btn-secondary" target="_blank" rel="noopener" href="'+esc(gPlace(s.place))+'" title="'+esc(U("在 Google 地图打开"))+'">'+ICON.map+'<span>'+esc(U("地图"))+'</span></a>');
-  if(s.t==="move"&&(s.mode==="drive"||s.mode==="walk"||s.mode==="bike"||s.mode==="train"||s.mode==="bus")){
+  if(s.t==="move"&&(s.mode==="drive"||s.mode==="walk"||s.mode==="bike"||s.mode==="train"||s.mode==="metro"||s.mode==="tram"||s.mode==="bus")){
     var ends=[s.path[0],s.path[s.path.length-1]].filter(function(x){return typeof x==="string";});
     if(ends.length===2)acts.push('<a class="btn-secondary" target="_blank" rel="noopener" href="'+esc(gRoute(s.path.filter(function(x){return typeof x==="string";}),s.mode==="drive"?"driving":s.mode==="walk"?"walking":s.mode==="bike"?"bicycling":"transit"))+'">'+ICON.dir+'<span>'+esc(U("导航"))+'</span></a>');
   }
@@ -3763,7 +3767,7 @@ function goToPlace(id,date){
 }
 
 /* ---------- Pace, Bring & Day-at-a-Glance Card (#glance) ---------- */
-var PACEM={drive:1.15,bus:.6,train:.6,ferry:.5,flight:.6,walk:1.1,bike:1.1},PACEK={hike:1.1,glacier:.7,city:.4,visit:.25,sight:.25,water:.3};
+var PACEM={drive:1.15,bus:.6,train:.6,metro:.4,tram:.4,ferry:.5,flight:.6,walk:1.1,bike:1.1},PACEK={hike:1.1,glacier:.7,city:.4,visit:.25,sight:.25,water:.3};
 var PACEN=["","轻松","适中","很满"];
 function pace(D){
   var p={drive:0,ride:0,foot:0,a:null,b:null,sc:0};
