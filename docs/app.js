@@ -3584,6 +3584,15 @@ $("hero").addEventListener("click",function(e){
 
 /* ---------- View 2.5: City & Landmark Deep-Dive Guide (#guideView) ---------- */
 var GUIDE_CITIES=[];
+/* the places a timeline entry visits, each with its line of text: a stop's own place, or every pick of a free-time
+   walk (and the walk's own place) */
+function segVisits(s){
+  if(s.t==="stop")return s.place?[{place:s.place,body:s.body||"",kind:s.kind}]:[];
+  if(s.t!=="wander")return [];
+  var out=(s.picks||[]).filter(function(p){return p.place;}).map(function(p){return {place:p.place,body:p.why||"",kind:"walk"};});
+  if(s.place&&!out.some(function(p){return p.place===s.place;}))out.push({place:s.place,body:"",kind:"walk"});
+  return out;
+}
 function isCityStoryPlace(pl){
   if(!pl)return false;
   if(pl.isCity===true)return true;
@@ -3610,8 +3619,10 @@ function deriveGuideCities(){
     T.days.forEach(function(D){
       var hit=false;
       D.segs.forEach(function(s){
-        if(hit||s.t!=="stop"||s.kind==="start"||!s.place)return;
-        if(s.place===cid||(cityLL&&N[s.place]&&hav(N[s.place],cityLL)<=28))hit=true;
+        if(hit||s.kind==="start")return;
+        segVisits(s).forEach(function(v){
+          if(v.place===cid||(cityLL&&N[v.place]&&hav(N[v.place],cityLL)<=28))hit=true;
+        });
       });
       if(!hit){
         var st=stayOf(D),ship=/过夜邮轮|overnight\s*(cruise|ferry|ship)|silja\s*symphony/i.test(D.stayNote||"");
@@ -3653,10 +3664,11 @@ function guideMetaFor(id){
   var days=[],stops=[];
   T.days.forEach(function(D){
     D.segs.forEach(function(s){
-      if(s.t==="stop"&&s.place===id){
+      segVisits(s).forEach(function(v){
+        if(v.place!==id)return;
         if(days.indexOf(D.date)<0)days.push(D.date);
-        stops.push({date:D.date,s:s});
-      }
+        stops.push({date:D.date,s:v});
+      });
     });
     (D.options||[]).forEach(function(o){
       if(o.place===id&&days.indexOf(D.date)<0)days.push(D.date);
@@ -3676,9 +3688,11 @@ function allGuideItems(){
   });
   T.days.forEach(function(D){
     D.segs.forEach(function(s){
-      if(s.t==="stop"&&s.place&&!seen[s.place]&&T.places[s.place]&&guideCount(T.places[s.place])){
-        seen[s.place]=1;out.push({id:s.place,c:D.c,date:D.date,kind:s.kind,isCity:false});
-      }
+      segVisits(s).forEach(function(v){
+        if(!seen[v.place]&&T.places[v.place]&&guideCount(T.places[v.place])){
+          seen[v.place]=1;out.push({id:v.place,c:D.c,date:D.date,kind:v.kind,isCity:false});
+        }
+      });
     });
     (D.options||[]).forEach(function(o){
       if(o.place&&!seen[o.place]&&T.places[o.place]&&guideCount(T.places[o.place])){
@@ -3766,8 +3780,19 @@ function renderGuide(){
     /* Related landmarks when viewing a city */
     var relHtml="";
     if(m.cityMeta){
-      var multiCityInC=GUIDE_CITIES.filter(function(x){return x.c===m.c;}).length>1;
-      var rel=placeItems.filter(function(x){return x.c===m.c&&(!multiCityInC||(x.date>=m.cityMeta.from&&x.date<=addDays(m.cityMeta.to,1)));});
+      /* with several cities in one country, a place goes under the nearest city whose dates cover its day,
+         if it is within 75 km (a day's drive between two cities belongs to neither) */
+      var cInC=GUIDE_CITIES.filter(function(x){return x.c===m.c;});
+      var homeCity=function(x){
+        var best=null,bd=1e9;
+        cInC.forEach(function(cm){
+          if(x.date<cm.from||x.date>addDays(cm.to,1))return;
+          var d=N[x.id]&&N[cm.id]?hav(N[x.id],N[cm.id]):0;
+          if(d<=75&&d<bd){bd=d;best=cm.id;}
+        });
+        return best;
+      };
+      var rel=placeItems.filter(function(x){return x.c===m.c&&(cInC.length<2||homeCity(x)===id);});
       if(rel.length){
         relHtml='<section class="gd-sec"><div class="sec-head"><h3>'+esc(U("本城及周边深度专页"))+'</h3></div>'+
           '<div class="gd-place-grid">'+rel.map(guidePlaceCard).join("")+'</div></section>';
