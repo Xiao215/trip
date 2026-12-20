@@ -453,7 +453,7 @@ class TripStore:
         self.proposals: dict[str, dict] = {}
 
     def visibility(self) -> str:
-        """Return 'public-itinerary' or 'private' (default). Re-checked dynamically so CLI changes take effect immediately."""
+        """Return 'public-itinerary' (default) or 'private'. Re-checked dynamically so CLI changes take effect immediately."""
         env_key = "VISIBILITY_" + re.sub(r"[^A-Z0-9]", "_", self.slug.upper())
         for raw in (
             os.getenv(env_key, "").strip().lower(),
@@ -469,7 +469,7 @@ class TripStore:
         trip_vis = str((self.plan.trip or {}).get("visibility") or "").strip().lower()
         if trip_vis in VISIBILITIES:
             return trip_vis
-        return "private"
+        return "public-itinerary"
 
     def expected_code(self) -> str:
         env_key = "ACCESS_CODE_" + re.sub(r"[^A-Z0-9]", "_", self.slug.upper())

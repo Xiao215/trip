@@ -103,9 +103,9 @@ PY
     slug=${2:-$DEFAULT_SLUG}
     [[ "$slug" =~ ^[a-z0-9][a-z0-9_-]{0,39}$ ]] || { echo "usage: scripts/plan.sh get-visibility [slug]" >&2; exit 2; }
     if [ "$slug" = "$DEFAULT_SLUG" ] || [ "$slug" = "default" ]; then
-      ssh "$PI_HOST" "cat $S/data/visibility 2>/dev/null || echo private"
+      ssh "$PI_HOST" "cat $S/data/visibility 2>/dev/null || echo public-itinerary"
     else
-      ssh "$PI_HOST" "cat $S/data/trips/$slug/visibility 2>/dev/null || echo private"
+      ssh "$PI_HOST" "cat $S/data/trips/$slug/visibility 2>/dev/null || echo public-itinerary"
     fi
     ;;
   invite-link)
@@ -113,10 +113,10 @@ PY
     [[ "$slug" =~ ^[a-z0-9][a-z0-9_-]{0,39}$ ]] || { echo "usage: scripts/plan.sh invite-link [slug]" >&2; exit 2; }
     if [ "$slug" = "$DEFAULT_SLUG" ] || [ "$slug" = "default" ]; then
       code=$(ssh "$PI_HOST" "cat $S/data/access.code 2>/dev/null || grep -s '^ACCESS_CODE=' $S/.env | cut -d= -f2-" | tr -d '\r\n')
-      vis=$(ssh "$PI_HOST" "cat $S/data/visibility 2>/dev/null || echo private" | tr -d '\r\n')
+      vis=$(ssh "$PI_HOST" "cat $S/data/visibility 2>/dev/null || echo public-itinerary" | tr -d '\r\n')
     else
       code=$(ssh "$PI_HOST" "cat $S/data/trips/$slug/access.code" | tr -d '\r\n')
-      vis=$(ssh "$PI_HOST" "cat $S/data/trips/$slug/visibility 2>/dev/null || echo private" | tr -d '\r\n')
+      vis=$(ssh "$PI_HOST" "cat $S/data/trips/$slug/visibility 2>/dev/null || echo public-itinerary" | tr -d '\r\n')
     fi
     enc=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$code")
     base="${SITE_URL%/}/?trip=$slug"
