@@ -243,6 +243,10 @@ var UIEN={
   "解锁":"Unlock","公开行程 + 私密详情已解锁":"Public itinerary · full group details unlocked","私密行程已解锁":"Private trip unlocked",
   "复制公开行程链接":"Copy public itinerary link","复制同行人直达链接":"Copy one-tap group invite link",
   "锁定 / 预览访客视图":"Lock / Preview as guest","退出并锁定":"Lock this device",
+  "在新标签页预览访客视图 ↗":"Preview public view in new tab ↗",
+  "朋友点开公开链接即可直接看行程（无需密码）；同行人点开直达链接一次后永久记住，无需每次解锁。":"Friends open the public link directly (no password). Travel companions open the invite link once and stay unlocked automatically.",
+  "正在预览访客视图（你的同行人权限仍保留）。":"Previewing public view (your group access is still saved).",
+  "返回完整视图":"Return to full view",
   "已复制公开链接（不含预订、账本与个人准备）。":"Copied public link (itinerary only — no bookings, ledger, or prep).",
   "已复制同行人链接（对方点开即自动解锁，且网址会自动隐藏访问码）。":"Copied invite link (unlocks automatically and strips the key from the URL).",
   "复制失败，请手动复制地址栏。":"Could not copy — copy from the address bar instead.",
@@ -5244,9 +5248,11 @@ if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){
 /* ---------- Live Plan Loading & Two-Tier Access (Public Itinerary + Inner Circle) ---------- */
 var PLAN={rev:null,last:null,access:null,visibility:null},planTimer=null;
 var ACCESS={role:"member",visibility:"private"};
+var FORCE_PUBLIC=new URLSearchParams(location.search).get("view")==="public";
 function isGuest(){return ACCESS.role==="public";}
 function accessCode(){try{return (JSON.parse(localStorage.getItem(sk("nt-chat-v1")))||{}).code||"";}catch(e){return "";}}
 function authHeaders(overrideCode){
+  if(FORCE_PUBLIC&&overrideCode===undefined)return {};
   var c=overrideCode!==undefined?(overrideCode||""):accessCode();
   return c?{"X-Access-Code":c}:{};
 }
@@ -5272,8 +5278,11 @@ function applyAccessUI(){
   }
   if(guest&&(state.view==="prep"||state.view==="money")&&T)setView("all");
 }
-function shareUrl(withKey){
-  var base=location.origin+location.pathname+(location.search||"");
+function shareUrl(withKey,previewPublic){
+  var sp=new URLSearchParams(location.search);
+  if(previewPublic)sp.set("view","public");
+  else sp.delete("view");
+  var qs=sp.toString(),base=location.origin+location.pathname+(qs?"?"+qs:"");
   if(withKey){
     var c=accessCode();
     return base+"#key="+encodeURIComponent(c);
@@ -5299,7 +5308,15 @@ function openAccessModal(){
   modal.id="accessModal";modal.className="access-modal";modal.setAttribute("role","dialog");modal.setAttribute("aria-modal","true");
   var guest=isGuest(),isPubVis=ACCESS.visibility==="public-itinerary";
   var closeBtn='<button type="button" class="access-close" id="accessClose" aria-label="'+esc(U("关闭"))+'"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></button>';
-  if(guest){
+  if(guest&&FORCE_PUBLIC&&accessCode()){
+    modal.innerHTML='<div class="access-card">'+
+      '<div class="card-top"><span class="eyebrow">'+esc(U("访客视图").toUpperCase())+'</span>'+closeBtn+'</div>'+
+      '<h2>'+esc(U("访客视图"))+'</h2>'+
+      '<p class="access-desc">'+esc(U("正在预览访客视图（你的同行人权限仍保留）。"))+'</p>'+
+      '<div class="access-actions">'+
+        '<a class="btn-primary" style="justify-content:center;width:100%" href="'+esc(shareUrl(false,false))+'">'+esc(U("返回完整视图"))+'</a>'+
+      '</div></div>';
+  }else if(guest){
     modal.innerHTML='<form class="access-card" id="accessForm">'+
       '<div class="card-top"><span class="eyebrow">'+esc(U("访客视图").toUpperCase())+'</span>'+closeBtn+'</div>'+
       '<h2>'+esc(U("同行人解锁"))+'</h2>'+
@@ -5313,17 +5330,20 @@ function openAccessModal(){
     modal.innerHTML='<div class="access-card">'+
       '<div class="card-top"><span class="access-status">'+ICON.check+'<span>'+esc(isPubVis?U("公开行程 + 私密详情已解锁"):U("私密行程已解锁"))+'</span></span>'+closeBtn+'</div>'+
       '<h2>'+esc(U("同行人视图"))+'</h2>'+
+      '<p class="access-desc">'+esc(U("朋友点开公开链接即可直接看行程（无需密码）；同行人点开直达链接一次后永久记住，无需每次解锁。"))+'</p>'+
       '<div class="access-actions">'+
         (isPubVis?'<button type="button" class="btn-secondary" id="copyPubLink">'+esc(U("复制公开行程链接"))+'</button>':'')+
         (code?'<button type="button" class="btn-secondary" id="copyInvLink">'+esc(U("复制同行人直达链接"))+'</button>':'')+
-        '<button type="button" class="btn-secondary" id="lockDeviceBtn">'+esc(isPubVis?U("锁定 / 预览访客视图"):U("退出并锁定"))+'</button>'+
+        (isPubVis?'<a class="btn-secondary" target="_blank" rel="noopener" href="'+esc(shareUrl(false,true))+'">'+esc(U("在新标签页预览访客视图 ↗"))+'</a>':'')+
+        '<div class="access-sep"></div>'+
+        '<button type="button" class="btn-secondary access-lock-btn" id="lockDeviceBtn">'+esc(U("退出并锁定"))+'</button>'+
       '</div>'+
       '<p class="access-msg" id="accessMsg" role="status"></p></div>';
   }
   document.body.appendChild(modal);
   modal.addEventListener("click",function(e){if(e.target===modal)closeAccessModal();});
   $("accessClose").addEventListener("click",closeAccessModal);
-  if(guest){
+  if(guest&&!(FORCE_PUBLIC&&accessCode())){
     var inp=$("accessIn");inp.focus();
     $("accessForm").addEventListener("submit",function(e){
       e.preventDefault();
@@ -5399,6 +5419,7 @@ function keepPlan(p){
   PLAN={rev:p.rev,last:p.last,access:acc,visibility:vis};
   ACCESS={role:acc,visibility:vis};
   if(p.en){EN=p.en;ENREV=p.rev;}
+  if(FORCE_PUBLIC)return;
   storeKept({rev:p.rev,last:p.last,access:acc,visibility:vis,trip:p.trip,en:EN,enRev:ENREV},p.trip);
 }
 function keepEn(){
@@ -5664,7 +5685,7 @@ function fetchProgress(g,n){
   if(br&&n)br.style.width=Math.min(96,Math.max(20,Math.round(g/n*100)))+"%";
 }
 function loadFromBackend(inviteExpired){
-  var hadCode=!!accessCode();
+  var hadCode=!FORCE_PUBLIC&&!!accessCode();
   return fetchPlan(LOCALDEV?3500:0,fetchProgress).then(function(p){
     keepPlan(p);
     start(p);
@@ -5693,8 +5714,8 @@ function loadFromBackend(inviteExpired){
 
 var kept=null;try{kept=JSON.parse(localStorage.getItem(sk("nt-plan")));}catch(e){}
 var HAS_CUSTOM_PLAN=!!(LOCALDEV&&new URLSearchParams(location.search).get("plan"));
-var hasSavedCode=!!accessCode();
-var cacheMatchesTier=!!(kept&&kept.trip&&((hasSavedCode&&kept.access!=="public")||(!hasSavedCode&&kept.access==="public")));
+var hasSavedCode=!FORCE_PUBLIC&&!!accessCode();
+var cacheMatchesTier=!FORCE_PUBLIC&&!!(kept&&kept.trip&&((hasSavedCode&&kept.access!=="public")||(!hasSavedCode&&kept.access==="public")));
 
 if(!planApi()||(LOCALDEV&&!HAS_API_PARAM&&(!hasSavedCode&&!PENDING_KEY||HAS_CUSTOM_PLAN))){
   /* Standalone static JSON mode or local preview */
