@@ -1,14 +1,11 @@
-"""Multi-trip backend for the travel planner (chat assistant, live plans, shared expense ledgers).
+"""Backend for the trip planner: live plans, the chat assistant, shared expense ledgers and private booking files.
 
-Supports both:
-- Root endpoints (`/api/...`) backed by `DATA/` (100% backward-compatible with the original single-trip setup).
-- Multi-trip namespaced endpoints (`/t/{trip_slug}/api/...`) backed by `DATA/trips/{trip_slug}/`, each with its own
-  plan history, expense ledger, Google Places cache and member list.
+Every trip lives in its own folder, `DATA/trips/<slug>/` (plan history, ledger, vault, member list, place caches), and
+its API is under `/t/<slug>/api/...`. Two server-wide routes sit at the root: `/api/health` and `/api/trips`. Accounts
+and login sessions are shared by all trips (`DATA/auth/`, see auth.py).
 
-Access: anyone may read a `public-itinerary` trip's itinerary. Members sign in with Google (see auth.py) and are on
-the trip's member list as `owner` or `member`. The older shared access codes (`access.code` or
-`ACCESS_CODE_<SLUG>` in `.env`, `ACCESS_CODE` for the default trip) still unlock a trip while
-`LEGACY_ACCESS_CODES` is on.
+Access: anyone may read a `public-itinerary` trip's itinerary. Members sign in with Google and are on the trip's
+member list as `owner` or `member`; only they see bookings, files, the ledger and the assistant.
 """
 
 import asyncio
@@ -25,29 +22,30 @@ import time
 import unicodedata
 import urllib.parse
 import urllib.request
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 from zoneinfo import ZoneInfo
 
 import anthropic
 from dotenv import load_dotenv
-from fastapi import APIRouter, FastAPI, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from atomic import read_json, write_bytes, write_json
 from auth import Accounts, Members, bearer, norm_email, public_user, verify_google
 from plan import Plan, PlanError
 
-load_dotenv(Path(__file__).with_name(".env"), override=True)
+load_dotenv(Path(__file__).with_name(".env"))  # settings already in the environment (systemd, a launcher) win
 
 DOCS = Path(__file__).resolve().parent.parent / "docs"
-DATA = Path(os.getenv("DATA_DIR") or Path(__file__).parent).expanduser()
+DATA = Path(os.getenv("DATA_DIR") or Path(__file__).with_name("data")).expanduser()
 DATA.mkdir(parents=True, exist_ok=True)
 
-DEFAULT_TRIP = os.getenv("DEFAULT_TRIP", "nordic-2027").strip() or "nordic-2027"
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
 
 MODEL = os.getenv("MODEL", "claude-opus-5-5")
@@ -55,17 +53,11 @@ EFFORT = os.getenv("EFFORT", "low")
 BASE_URL = os.getenv("ANTHROPIC_BASE_URL", "")
 LOCAL_AI = bool(re.match(r"https?://(localhost|127\.0\.0\.1)(:|/|$)", BASE_URL))
 FALLBACKS = os.getenv("FALLBACKS", "off" if LOCAL_AI else "default")
-REQUIRE_CODE = True
-ACCESS_CODE = os.getenv("ACCESS_CODE", "").strip()
-if ACCESS_CODE == "change-me":
-    ACCESS_CODE = ""
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
-# The shared access codes from before accounts: on while people move over to Google sign-in, then turn off.
-LEGACY_ACCESS_CODES = os.getenv("LEGACY_ACCESS_CODES", "on").strip().lower() not in ("off", "0", "false", "no")
-# Local testing only: lets /api/auth/dev sign anyone in without Google, from a page on localhost. Never set on the Pi.
+# Local testing only: lets /api/auth/dev sign anyone in without Google, from a page on localhost. Never set on a server.
 AUTH_DEV_FAKE = os.getenv("AUTH_DEV_FAKE", "").strip() == "1"
-if not GOOGLE_CLIENT_ID and not (LEGACY_ACCESS_CODES and ACCESS_CODE) and not AUTH_DEV_FAKE:
-    raise SystemExit("Set GOOGLE_CLIENT_ID (Google sign-in) or ACCESS_CODE (shared code) in backend/.env.")
+if not GOOGLE_CLIENT_ID and not AUTH_DEV_FAKE:
+    raise SystemExit("Set GOOGLE_CLIENT_ID (the OAuth web client ID for Google sign-in) in backend/.env.")
 if AUTH_DEV_FAKE:
     print("AUTH_DEV_FAKE=1: fake sign-in is on for localhost. Never use this on the Pi.", flush=True)
 
@@ -74,10 +66,12 @@ DAILY_LIMIT = int(os.getenv("DAILY_LIMIT", "1000"))
 GOOGLE_PLACES_KEY = os.getenv("GOOGLE_PLACES_KEY", "").strip()
 GOOGLE_PLACES_MONTHLY_CAP = int(os.getenv("GOOGLE_PLACES_MONTHLY_CAP", "995"))
 GOOGLE_PLACES_MAX_PHOTOS = int(os.getenv("GOOGLE_PLACES_MAX_PHOTOS", "8"))
-HOME_TZ = ZoneInfo(os.getenv("HOME_TZ", "America/Toronto"))
+# The server's clock for the daily chat cap and the monthly Places cap. A trip's own "homeTz" sets the time the
+# assistant is told it is.
+SERVER_TZ = ZoneInfo(os.getenv("SERVER_TZ", "UTC"))
 
 if LOCAL_AI:
-    print(f"Using the local AI server at {BASE_URL} (personal use; access code required).", flush=True)
+    print(f"Using the local AI server at {BASE_URL}.", flush=True)
 elif not os.getenv("ANTHROPIC_API_KEY"):
     print("Warning: ANTHROPIC_API_KEY is not set in backend/.env; chat requests will fail.", flush=True)
 client = anthropic.AsyncAnthropic(api_key=os.getenv("ANTHROPIC_API_KEY") or ("unused" if LOCAL_AI else None))
@@ -85,9 +79,9 @@ client = anthropic.AsyncAnthropic(api_key=os.getenv("ANTHROPIC_API_KEY") or ("un
 app = FastAPI(title="Travel planner backend", docs_url=None, redoc_url=None)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=ALLOWED_ORIGINS or ["*"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", "X-Access-Code", "Authorization"],
+    allow_headers=["Content-Type", "Authorization"],
     expose_headers=["X-Raw-Length"],
 )
 
@@ -110,7 +104,7 @@ CAT_NAMES = {
 COUNTRY_CUR_MAP = {
     "is": "ISK", "fo": "DKK", "no": "NOK", "se": "SEK", "dk": "DKK", "fi": "EUR", "ee": "EUR", "lv": "EUR", "lt": "EUR",
     "pl": "PLN", "de": "EUR", "fr": "EUR", "it": "EUR", "es": "EUR", "pt": "EUR", "nl": "EUR", "at": "EUR", "gr": "EUR",
-    "ch": "CHF", "gb": "GBP", "uk": "GBP", "cz": "CZK", "hu": "HUF", "tr": "TRY", "us": "USD", "ca": "CAD", "mx": "MXN",
+    "ch": "CHF", "gb": "GBP", "cz": "CZK", "hu": "HUF", "tr": "TRY", "us": "USD", "ca": "CAD", "mx": "MXN",
     "jp": "JPY", "kr": "KRW", "cn": "CNY", "hk": "HKD", "tw": "TWD", "sg": "SGD", "th": "THB", "vn": "VND", "au": "AUD", "nz": "NZD",
 }
 
@@ -311,7 +305,7 @@ SYSTEM_TEMPLATE = """你是「{title}」{title_en_part}的行程助手。行程�
 - 大一点的改动（删掉或挪动景点、换住的地方、调整好几天的安排、改路线）提出之前，先用一两句话说清楚会影响什么；有几种改法时先问对方选哪种。
 - 改哪里、改成什么拿不准时，先简短问一句，给出最可能的一两个选项。只是问建议时先回答，对方说要改再提。
 - 提出后用一两句话说你提议了什么；之后对话里会写明对方确认了还是没采用。有人要撤销时，用 plan_history 找到那次改动，再用 undo_plan_change（也会出确认卡片）。
-- 行程数据（trip.json）会在“公开行程”模式下对访客展示路线、日期、景点与风物，所以绝不要用 edit_plan 把预订确认号、护照号、电话、住址、门禁密码或付款信息写进 trip.json；这类私密预订详情保存在“准备”页每项预订卡片下的“私密预订详情”（仅同行人输入访问码可见），需要查询已存的确认号、酒店地址、免费取消截止或凭证清单时，用 read_booking_details 读取。
+- 行程数据（trip.json）会在“公开行程”模式下对访客展示路线、日期、景点与风物，所以绝不要用 edit_plan 把预订确认号、护照号、电话、住址、门禁密码或付款信息写进 trip.json；这类私密预订详情保存在“准备”页每项预订卡片下的“私密预订详情”（只有登录的同行人看得到），需要查询已存的确认号、酒店地址、免费取消截止或凭证清单时，用 read_booking_details 读取。
 - 新加或改动的中文文字，要在 en 里给出英文（英文网页用），地名标记 [[id]] 原样保留。
 
 账本（网页上的“账本”页）你可以读、也可以记：
@@ -346,7 +340,8 @@ def build_system_prompt(t: dict) -> str:
         for k, c in countries.items()
         if c.get("currency") or COUNTRY_CUR_MAP.get(k.lower())
     ))
-    extra_road = "（冰岛路况以 road.is 和 safetravel.is 为准）" if "is" in countries else ""
+    roads = [c["roadUrl"] for c in countries.values() if isinstance(c, dict) and c.get("roadUrl")]
+    extra_road = f"（路况以 {'、'.join(roads)} 为准）" if roads else ""
     return SYSTEM_TEMPLATE.format(
         title=title,
         title_en_part=title_en_part,
@@ -370,8 +365,16 @@ def trip_dest_tz(t: dict) -> tuple[ZoneInfo, str]:
     return ZoneInfo("UTC"), "UTC"
 
 
+def trip_home_tz(t: dict) -> ZoneInfo:
+    """Where the group lives (the plan's "homeTz"), for telling the assistant what time it is at home."""
+    try:
+        return ZoneInfo(t.get("homeTz") or "")
+    except Exception:
+        return SERVER_TZ
+
+
 def trip_web_search_tool(t: dict) -> dict:
-    loc = {"type": "approximate", "country": "CA", "timezone": str(HOME_TZ)}
+    loc = None
     for cid, c in (t.get("countries") or {}).items():
         iso = cid.upper()
         if len(iso) == 2 and iso.isalpha() and c.get("tz"):
@@ -382,12 +385,8 @@ def trip_web_search_tool(t: dict) -> dict:
                 **({"city": c["en"]} if c.get("en") else {}),
             }
             break
-    return {
-        "type": "web_search_20260209",
-        "name": "web_search",
-        "max_uses": 4,
-        "user_location": loc,
-    }
+    tool = {"type": "web_search_20260209", "name": "web_search", "max_uses": 4}
+    return {**tool, "user_location": loc} if loc else tool
 
 
 # ---------- Multi-Trip Store Registry ----------
@@ -449,7 +448,7 @@ class TripStore:
         self.slug = slug
         self.data_dir = data_dir
         self.data_dir.mkdir(parents=True, exist_ok=True)
-        self.plan = plan_obj or Plan(data_dir, DOCS, seed_trip=seed_trip, seed_en=seed_en)
+        self.plan = plan_obj or Plan(data_dir, seed_trip=seed_trip, seed_en=seed_en)
         self.expenses_file = data_dir / "expenses.json"
         self.gphotos_cache_file = data_dir / "place_photos_cache.json"
         self.ginfo_cache_file = data_dir / "place_info_cache.json"
@@ -469,14 +468,8 @@ class TripStore:
         self.proposals: dict[str, dict] = {}
 
     def visibility(self) -> str:
-        """Return 'public-itinerary' (default) or 'private'. Re-checked dynamically so CLI changes take effect immediately."""
-        env_key = "VISIBILITY_" + re.sub(r"[^A-Z0-9]", "_", self.slug.upper())
-        for raw in (
-            os.getenv(env_key, "").strip().lower(),
-            os.getenv("DEFAULT_VISIBILITY", "").strip().lower() if self.slug == "default" else "",
-        ):
-            if raw in VISIBILITIES:
-                return raw
+        """'public-itinerary' (the default) or 'private'. The `visibility` file (scripts/plan.sh set-visibility) wins over
+        the plan's own "visibility"; read on every request, so a change takes effect at once."""
         vis_file = self.data_dir / "visibility"
         if vis_file.exists():
             val = vis_file.read_text(encoding="utf-8").strip().lower()
@@ -487,25 +480,10 @@ class TripStore:
             return trip_vis
         return "public-itinerary"
 
-    def expected_code(self) -> str:
-        env_key = "ACCESS_CODE_" + re.sub(r"[^A-Z0-9]", "_", self.slug.upper())
-        if os.getenv(env_key, "").strip():
-            return os.getenv(env_key, "").strip()
-        code_file = self.data_dir / "access.code"
-        if code_file.exists():
-            val = code_file.read_text(encoding="utf-8").strip()
-            if val:
-                return val
-        # Strict password isolation: only the root/default store uses ACCESS_CODE;
-        # every named sub-trip (`data/trips/<slug>/`) requires its own dedicated password.
-        return ACCESS_CODE if self.slug == "default" else ""
-
-    def principal(self, code: str | None, authorization: str | None = None, *, allow_public: bool = False) -> dict:
-        """Who is asking and what they may see:
-        {"access": "member" | "public", "role": "owner" | "member" | "legacy" | None, "user": account | None, "name": str}.
+    def principal(self, authorization: str | None, *, allow_public: bool = False) -> "Who":
+        """Who is asking and what they may see on this trip.
         - A valid login of someone on the member list -> member, with their role and display name.
         - An expired or unknown login -> 401 (the page drops it and signs out).
-        - The old shared access code (while LEGACY_ACCESS_CODES is on) -> member with role "legacy"; a wrong one -> 401.
         - Otherwise, a public-itinerary trip read with allow_public -> public (signed in or not).
         - Otherwise 403 for someone signed in but not on the list, 401 for no login at all."""
         user = None
@@ -516,27 +494,12 @@ class TripStore:
                 raise HTTPException(401, "登录已过期，请重新登录。")
             role = self.members.role_of(user)
             if role:
-                return {"access": "member", "role": role, "user": user, "name": self.members.display_name(user)}
-        provided = (code or "").strip()
-        if provided and LEGACY_ACCESS_CODES:
-            expected = self.expected_code()
-            if expected and hmac.compare_digest(provided.encode(), expected.encode()):
-                return {"access": "member", "role": "legacy", "user": user, "name": ""}
-            if not user:
-                raise HTTPException(401, "访问码不对。")
+                return Who("member", role, user, self.members.display_name(user))
         if allow_public and self.visibility() == "public-itinerary":
-            return {"access": "public", "role": None, "user": user, "name": ""}
+            return Who("public", None, user)
         if user:
             raise HTTPException(403, "你还不是这个行程的成员，请向行程管理员要邀请链接。")
         raise HTTPException(401, "请先登录。")
-
-    def resolve_role(self, code: str | None, *, allow_public: bool = False, authorization: str | None = None) -> str:
-        """The access tier only ('member' or 'public'); see principal()."""
-        return self.principal(code, authorization, allow_public=allow_public)["access"]
-
-    def check_code(self, code: str | None, authorization: str | None = None) -> dict:
-        """Members only: the principal, or 401/403."""
-        return self.principal(code, authorization, allow_public=False)
 
     def system_prompt(self) -> str:
         if self.sys_cache["rev"] != self.plan.rev:
@@ -544,38 +507,27 @@ class TripStore:
         return self.sys_cache["system"]
 
     def read_ledger(self) -> dict:
-        try:
-            data = json.loads(self.expenses_file.read_text(encoding="utf-8"))
-        except FileNotFoundError:
-            data = {}
+        data = read_json(self.expenses_file, {})
         return {"people": data.get("people", []), "items": data.get("items", [])}
 
     def write_ledger(self, data: dict) -> None:
-        tmp = self.expenses_file.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-        os.replace(tmp, self.expenses_file)
+        write_json(self.expenses_file, data)
 
     def read_vault(self) -> dict:
-        try:
-            data = json.loads(self.booking_details_file.read_text(encoding="utf-8"))
-        except FileNotFoundError:
-            data = {}
-        items = data.get("items")
+        items = read_json(self.booking_details_file, {}).get("items")
         return {"items": items if isinstance(items, dict) else {}}
 
+    def ensure_private_dir(self) -> None:
+        self.attachments_dir.mkdir(parents=True, exist_ok=True)
+        for d in (self.private_dir, self.attachments_dir):
+            try:
+                d.chmod(0o700)
+            except OSError:
+                pass
+
     def write_vault(self, data: dict) -> None:
-        self.private_dir.mkdir(parents=True, exist_ok=True)
-        try:
-            self.private_dir.chmod(0o700)
-        except OSError:
-            pass
-        tmp = self.booking_details_file.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"items": data.get("items", {})}, ensure_ascii=False, indent=1), encoding="utf-8")
-        try:
-            tmp.chmod(0o600)
-        except OSError:
-            pass
-        os.replace(tmp, self.booking_details_file)
+        self.ensure_private_dir()
+        write_json(self.booking_details_file, {"items": data.get("items", {})}, private=True)
 
     def find_vault_file(self, file_id: str) -> tuple[str, dict, Path] | None:
         if not FILE_ID_RE.fullmatch(file_id or ""):
@@ -664,13 +616,13 @@ class TripStore:
     def plan_response(self, kind: str, if_none_match: str | None, accept_encoding: str | None, role: str = "member") -> Response:
         etag = f'"{self.plan.rev}-{kind}-{role}-{self.visibility()}"'
         if if_none_match == etag:
-            return Response(status_code=304, headers={"ETag": etag, "Vary": "Accept-Encoding, X-Access-Code, Authorization"})
+            return Response(status_code=304, headers={"ETag": etag, "Vary": "Accept-Encoding, Authorization"})
         raw, gz = self.plan_body(kind, role)
         cache_ctrl = "private, no-cache" if role == "member" else "no-cache"
         headers = {
             "Cache-Control": cache_ctrl,
             "ETag": etag,
-            "Vary": "Accept-Encoding, X-Access-Code, Authorization",
+            "Vary": "Accept-Encoding, Authorization",
             "X-Raw-Length": str(len(raw)),
         }
         if "gzip" in (accept_encoding or ""):
@@ -688,37 +640,82 @@ class TripStore:
 
 
 STORES: dict[str, TripStore] = {}
-# Initialize the root/default trip store on startup (preserves existing Pi startup validation & behavior)
-STORES["default"] = TripStore("default", DATA)
 
 
-def _seed_paths_for_slug(slug: str) -> tuple[Path | None, Path | None]:
-    for base in (DOCS / "trips" / slug, DOCS / "static" / slug):
-        tp = base / "trip.json"
-        if tp.exists():
-            enp = (base / "i18n" / "en.json") if (base / "i18n" / "en.json").exists() else (base / "en.json")
-            return tp, enp
-    return None, None
+def _local_copy(slug: str) -> tuple[Path | None, Path | None]:
+    """A plan pulled to this laptop (docs/trips/<slug>/, never committed): a local run can start a trip from it."""
+    tp = DOCS / "trips" / slug / "trip.json"
+    return (tp, tp.parent / "i18n" / "en.json") if tp.exists() else (None, None)
 
 
-def get_store(trip_slug: str | None) -> TripStore:
-    if not trip_slug or trip_slug in ("default", DEFAULT_TRIP) and not (DATA / "trips" / (trip_slug or "") / "plan" / "trip.json").exists():
-        return STORES["default"]
-    slug = trip_slug.strip().lower()
+def get_store(slug: str) -> TripStore:
+    slug = slug.strip().lower()
     if not SLUG_RE.fullmatch(slug):
         raise HTTPException(404, "Invalid trip slug")
-    if slug in STORES:
-        return STORES[slug]
-    tdir = DATA / "trips" / slug
-    seed_t, seed_e = _seed_paths_for_slug(slug)
-    if not (tdir / "plan" / "trip.json").exists() and not seed_t:
-        raise HTTPException(404, f"Trip '{slug}' is not initialized on this server yet.")
-    STORES[slug] = TripStore(slug, tdir, seed_trip=seed_t, seed_en=seed_e)
+    if slug not in STORES:
+        tdir = DATA / "trips" / slug
+        seed_t, seed_e = _local_copy(slug)
+        if not (tdir / "plan" / "trip.json").exists() and not seed_t:
+            raise HTTPException(404, f"Trip '{slug}' is not on this server.")
+        STORES[slug] = TripStore(slug, tdir, seed_trip=seed_t, seed_en=seed_e)
     return STORES[slug]
 
 
+def trip_slugs() -> list[str]:
+    """Trips on this server, plus (on a laptop) any pulled into docs/trips/."""
+    found = set()
+    for base in (DATA / "trips", DOCS / "trips"):
+        if base.is_dir():
+            found |= {p.name for p in base.iterdir() if SLUG_RE.fullmatch(p.name) and
+                      ((p / "plan" / "trip.json").exists() or (p / "trip.json").exists())}
+    return sorted(found)
+
+
+@dataclass(frozen=True)
+class Who:
+    """Who is asking: access "member", "public", or "none" (signed in, but not a member of a private trip)."""
+    access: str
+    role: str | None = None  # "owner" | "member" for members
+    user: dict | None = None
+    name: str = ""
+
+
+def _store(trip_slug: str) -> TripStore:
+    return get_store(trip_slug)
+
+
+Store = Annotated[TripStore, Depends(_store)]
+OptHeader = Annotated[str | None, Header()]
+
+
+def _viewer(store: Store, authorization: OptHeader = None) -> Who:
+    return store.principal(authorization, allow_public=True)
+
+
+def _member(store: Store, authorization: OptHeader = None) -> Who:
+    return store.principal(authorization)
+
+
+def _owner(who: Annotated[Who, Depends(_member)]) -> Who:
+    if who.role != "owner":
+        raise HTTPException(403, "只有行程管理员可以管理成员。")
+    return who
+
+
+def _admin(x_admin_token: Annotated[str | None, Header()] = None) -> None:
+    """scripts/plan.sh runs on the server itself, with the admin token that never leaves it."""
+    if not x_admin_token or not hmac.compare_digest(x_admin_token.strip().encode(), ADMIN_TOKEN.encode()):
+        raise HTTPException(401, "admin token required")
+
+
+Viewer = Annotated[Who, Depends(_viewer)]
+Member = Annotated[Who, Depends(_member)]
+Owner = Annotated[Who, Depends(_owner)]
+AdminOnly = [Depends(_admin)]
+
+
 def daily_limit() -> None:
-    today = datetime.now(HOME_TZ).date()
+    today = datetime.now(SERVER_TZ).date()
     if _daily["day"] != today:
         _daily.update(day=today, count=0)
     if _daily["count"] >= DAILY_LIMIT:
@@ -749,7 +746,6 @@ def image_blocks(urls: list[str]) -> list[dict]:
 
 class ChatIn(BaseModel):
     messages: list[Msg] = Field(min_length=1, max_length=40)
-    name: str = Field(default="", max_length=40)
     context: dict | None = None
 
 
@@ -807,7 +803,6 @@ class ExpenseProposal(BaseModel):
 
 class DecideIn(BaseModel):
     approve: bool
-    name: str = Field(default="", max_length=40)
 
 
 BOOKING_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -966,7 +961,7 @@ PLAN_TOOLS = [
                        "fields and formats the plan already uses (read the part first): text can use [[place_id]], **bold** "
                        "and [text](https://url); a new place goes in places first ({zh, local, en, ll: [lat, lng]}). For "
                        "every new or changed Chinese text, give its English in en, keyed by the exact Chinese, with the same "
-                       "[[place_id]] markers. Mark a booking booked for everyone with set bookings/<id>/booked true. Something worth doing that isn't in the day's plan (left out, or for spare time) goes in that day's options list, never in segs: {after: place id of the stop it follows, place, name, kind, start/end or mins, body, facts, tips, why (why it's not in the plan), in and out: {mode, mins, path: [from, to], note}}; the page shows them folded under 可选 after that stop. Stops a short walk apart, with the walk moves between them, can share a group name (e.g. group: 市中心步行一圈 on each of those consecutive segs): the page folds them into one walking-route row; keep the group's segs consecutive and give a new walk stop the same group. A place's history and fun facts go in places/<id>/story: [[label, text]] with label 历史, 冷知识 or 名字的来历; they show in that stop's details. A place's long deep-dive article (the 风物 guide page) is places/<id>/guide: [[heading, text]] with paragraphs separated by a blank line, and its sources places/<id>/guideSrc: [[title, url]]; it isn't in the plan text above, so read it with read_plan before answering in depth about a place or changing it. Optional card extras (add only when they help; lists and plain values, Chinese text with English like everything else): on a place or a stop, era [[year, label]] (a short timeline, for places with real history: a church, castle, an old market hall; most stops don't need one), look [[what, more]] (3-5 things to look for once there), hook (one line shown instead of the verb), rules [text] (services, photos, dress), notice (check before going, e.g. a closure), safety [[title], [g|y|r, label, text]..., [note]] (only for a real hazard with warning lights or signs, like Reynisfjara). On a stop with a booked time slot (tour, timed entry, sauna): slot HH:MM, checkin HH:MM, meet, incl [..], bring [..], minAge. On a food stop: dishes [{n, local, price, img, by, lic, page, must}] (img only a licensed Wikimedia Commons photo of the dish), hours [Mon..Sun as \"11:00-15:45\", null closed, \"\" unknown], order (how ordering works), say [local words, meaning]. On a hike: cps [[label, km from start, minutes from start, note, p|w|v]]. On a drive: roads [\"41\",\"1\"], gravel km, fuel (where to fill up), toll, wp [[km, label, note, fuel|gravel|warn]]. On a train/bus/ferry: line, fare, valid (minutes a ticket lasts), app, alight; on a ferry or long train also board [[time (\"09:30+1\" next day), label, note, cut|see]] and cabins [[name, price, note]]. Per country: countries/<id>/driveRules [text], roadUrl. All "
+                       "[[place_id]] markers. Mark a booking booked for everyone with set bookings/<id>/booked true. Something worth doing that isn't in the day's plan (left out, or for spare time) goes in that day's options list, never in segs: {after: place id of the stop it follows, place, name, kind, start/end or mins, body, facts, tips, why (why it's not in the plan), in and out: {mode, mins, path: [from, to], note}}; the page shows them folded under 可选 after that stop. Stops a short walk apart, with the walk moves between them, can share a group name (e.g. group: 市中心步行一圈 on each of those consecutive segs): the page folds them into one walking-route row; keep the group's segs consecutive and give a new walk stop the same group. A place's history and fun facts go in places/<id>/story: [[label, text]] with label 历史, 冷知识 or 名字的来历; they show in that stop's details. A place's long deep-dive article (the 风物 guide page) is places/<id>/guide: [[heading, text]] with paragraphs separated by a blank line, and its sources places/<id>/guideSrc: [[title, url]]; it isn't in the plan text above, so read it with read_plan before answering in depth about a place or changing it. Optional card extras (add only when they help; lists and plain values, Chinese text with English like everything else): on a place or a stop, era [[year, label]] (a short timeline, for places with real history: a church, castle, an old market hall; most stops don't need one), look [[what, more]] (3-5 things to look for once there), hook (one line shown instead of the verb), rules [text] (services, photos, dress), notice (check before going, e.g. a closure), safety [[title], [g|y|r, label, text]..., [note]] (only for a real hazard with warning lights or signs, like a beach with sneaker waves). On a stop with a booked time slot (tour, timed entry, sauna): slot HH:MM, checkin HH:MM, meet, incl [..], bring [..], minAge. On a food stop: dishes [{n, local, price, img, by, lic, page, must}] (img only a licensed Wikimedia Commons photo of the dish), hours [Mon..Sun as \"11:00-15:45\", null closed, \"\" unknown], order (how ordering works), say [local words, meaning]. On a hike: cps [[label, km from start, minutes from start, note, p|w|v]]. On a drive: roads [\"41\",\"1\"], gravel km, fuel (where to fill up), toll, wp [[km, label, note, fuel|gravel|warn]]. On a train/bus/ferry: line, fare, valid (minutes a ticket lasts), app, alight; on a ferry or long train also board [[time (\"09:30+1\" next day), label, note, cut|see]] and cabins [[name, price, note]]. Per country: countries/<id>/driveRules [text], roadUrl. All "
                        "changes are checked now and applied together on approval, or none are. summary: one short line in the asker's "
                        "language saying what changed, shown in the history.",
         "input_schema": {
@@ -1088,7 +1083,9 @@ async def fx_rates() -> dict | None:
 
 async def expenses_text(store: TripStore, raw: dict) -> str:
     data = store.read_ledger()
-    sc = raw.get("currency") or store.plan.trip.get("defaultCurrency") or "CAD"
+    trip = store.plan.trip
+    # the page's rule (app.js homeCurrencies): the group's first currency, else US dollars
+    sc = raw.get("currency") or (trip.get("currencies") or ["USD"])[0]
     rates = await fx_rates()
     conv = (lambda v, c: v / rates[c] * rates[sc]) if rates and sc in rates else None
     items = data["items"]
@@ -1401,28 +1398,24 @@ async def answer(store: TripStore, messages: list[dict], lang_en: bool = False, 
 
 # ---------- Google Places Helpers (Shared Monthly Cap, Per-Trip Cache) ----------
 
-def _read_json(path: Path, default: dict) -> dict:
+def _read_cache(path: Path) -> dict:
+    """A place cache: safe to start over if the file is damaged, since everything in it can be fetched again."""
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except Exception:
-        return dict(default)
-
-
-def _write_json(path: Path, obj: dict) -> None:
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(obj, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(path)
+        return read_json(path, {})
+    except ValueError:
+        print(f"[places] {path.name} was damaged; starting it over", flush=True)
+        return {}
 
 
 def _gplaces_take_budget(n: int = 1) -> bool:
-    month = datetime.now(HOME_TZ).strftime("%Y-%m")
-    u = _read_json(_GPHOTOS_USAGE_FILE, {"month": month, "calls": 0})
+    month = datetime.now(SERVER_TZ).strftime("%Y-%m")
+    u = read_json(_GPHOTOS_USAGE_FILE, {"month": month, "calls": 0})
     if u.get("month") != month:
         u = {"month": month, "calls": 0}
     if u["calls"] + n > GOOGLE_PLACES_MONTHLY_CAP:
         return False
     u["calls"] += n
-    _write_json(_GPHOTOS_USAGE_FILE, u)
+    write_json(_GPHOTOS_USAGE_FILE, u, indent=None)
     return True
 
 
@@ -1605,36 +1598,19 @@ def _ginfo_out(entry: dict, *, enabled: bool, cached: bool) -> dict:
     }
 
 
-# ---------- Shared API Router (Mounted at `/` and `/t/{trip_slug}`) ----------
+# ---------- Trip API (mounted at /t/{trip_slug}) ----------
 
 router = APIRouter()
 
 
 @router.get("/api/health")
-async def health(trip_slug: str | None = None, x_access_code: str | None = Header(default=None), authorization: str | None = Header(default=None)):
-    store = get_store(trip_slug)
-    vis = store.visibility()
+async def trip_health(store: Store, authorization: OptHeader = None):
+    """What the page needs before it loads a trip: whether it's up, how to sign in, and what this visitor may see."""
     try:
-        access = store.resolve_role(x_access_code, allow_public=True, authorization=authorization)
+        access = store.principal(authorization, allow_public=True).access
     except HTTPException:
         access = "locked"
-    return {
-        "ok": True,
-        "model": MODEL,
-        "local": LOCAL_AI,
-        "code": REQUIRE_CODE,
-        "trip": trip_slug or DEFAULT_TRIP,
-        "visibility": vis,
-        "access": access,
-        "auth": _auth_options(),
-    }
-
-
-@router.post("/api/check")
-async def check_access(trip_slug: str | None = None, x_access_code: str | None = Header(default=None), authorization: str | None = Header(default=None)):
-    store = get_store(trip_slug)
-    who = store.check_code(x_access_code, authorization)
-    return {"ok": True, "role": who["access"], "visibility": store.visibility(), **_me_fields(store, who)}
+    return {"ok": True, "model": MODEL, "trip": store.slug, "visibility": store.visibility(), "access": access, "auth": _auth_options()}
 
 
 # ---------- Accounts, Sign-In & Trip Members ----------
@@ -1682,33 +1658,17 @@ class AdminMembersIn(BaseModel):
 
 
 def _auth_options() -> dict:
-    return {"google": GOOGLE_CLIENT_ID, "dev": AUTH_DEV_FAKE, "legacy": LEGACY_ACCESS_CODES}
+    return {"google": GOOGLE_CLIENT_ID, "dev": AUTH_DEV_FAKE}
 
 
-def _asker(who: dict, typed: str = "") -> str:
-    """The name to record for who asked, approved or logged something: the signed-in member's name, never one the
-    page sends; with the old shared code (no account), the name typed on the page."""
-    if who.get("user") and who.get("name"):
-        return who["name"][:24]
-    return (typed or "").strip()[:24]
-
-
-def _me_fields(store: TripStore, who: dict) -> dict:
-    user = who.get("user")
-    entry = store.members.entry(user) if user else None
+def _me_fields(store: TripStore, who: Who) -> dict:
+    entry = store.members.entry(who.user) if who.user else None
     return {
-        "user": public_user(user),
-        "tripRole": who.get("role"),
-        "name": who.get("name") or "",
+        "user": public_user(who.user),
+        "tripRole": who.role,
+        "name": who.name,
         "ledgerName": (entry or {}).get("ledgerName", ""),
     }
-
-
-def _require_owner(store: TripStore, code: str | None, authorization: str | None) -> dict:
-    who = store.check_code(code, authorization)
-    if who["role"] != "owner":
-        raise HTTPException(403, "只有行程管理员可以管理成员。")
-    return who
 
 
 def _signed_in(authorization: str | None) -> tuple[str, dict]:
@@ -1722,34 +1682,32 @@ def _signed_in(authorization: str | None) -> tuple[str, dict]:
 def _session_reply(store: TripStore, token: str, user: dict) -> dict:
     role = store.members.role_of(user)
     if role:
-        who = {"access": "member", "role": role, "user": user, "name": store.members.display_name(user)}
+        who = Who("member", role, user, store.members.display_name(user))
     else:
-        who = {"access": "public" if store.visibility() == "public-itinerary" else "none", "role": None, "user": user, "name": ""}
-    return {"token": token, "access": who["access"], "visibility": store.visibility(), **_me_fields(store, who)}
+        who = Who("public" if store.visibility() == "public-itinerary" else "none", None, user)
+    return {"token": token, "access": who.access, "visibility": store.visibility(), **_me_fields(store, who)}
 
 
-_auth_hits: dict[str, list[float]] = {}
+_auth_hits: list[float] = []
 
 
-def _auth_rate_limit(req: Request) -> None:
-    """At most 20 sign-in attempts a minute from one address (Funnel requests all come from localhost, so this is
-    mostly a cap on the whole server)."""
-    ip = req.headers.get("x-forwarded-for", "").split(",")[0].strip() or (req.client.host if req.client else "?")
+def _auth_rate_limit() -> None:
+    """At most 60 sign-ins a minute for the whole server. Behind a tunnel every request arrives from localhost and any
+    forwarded address can be made up, so there's no honest per-person key to use."""
     now = time.time()
-    hits = [t for t in _auth_hits.get(ip, []) if now - t < 60]
-    if len(hits) >= 20:
+    _auth_hits[:] = [t for t in _auth_hits if now - t < 60]
+    if len(_auth_hits) >= 60:
         raise HTTPException(429, "登录太频繁了，请稍后再试。")
-    hits.append(now)
-    _auth_hits[ip] = hits
+    _auth_hits.append(now)
 
 
 @router.post("/api/auth/google")
-async def auth_google(body: GoogleIn, req: Request, trip_slug: str | None = None):
-    """Sign in with a Google ID token from Google Identity Services. Returns this server's login token."""
-    store = get_store(trip_slug)
+async def auth_google(body: GoogleIn, store: Store):
+    """Sign in with a Google ID token from Google Identity Services. Returns this server's login token and what the
+    person may see on this trip."""
     if not GOOGLE_CLIENT_ID:
         raise HTTPException(503, "这个服务器还没有开启 Google 登录。")
-    _auth_rate_limit(req)
+    _auth_rate_limit()
     try:
         info = await asyncio.to_thread(verify_google, body.credential, GOOGLE_CLIENT_ID)
     except Exception as e:
@@ -1762,44 +1720,40 @@ async def auth_google(body: GoogleIn, req: Request, trip_slug: str | None = None
 
 
 @router.post("/api/auth/dev")
-async def auth_dev(body: DevSignInIn, req: Request, trip_slug: str | None = None):
+async def auth_dev(body: DevSignInIn, req: Request, store: Store):
     """Local testing only (AUTH_DEV_FAKE=1 and a localhost Host): sign in as any email without Google."""
     host = (req.headers.get("host") or "").split(":")[0]
     if not AUTH_DEV_FAKE or host not in ("localhost", "127.0.0.1") or req.headers.get("x-forwarded-for"):
         raise HTTPException(404, "Not Found")
-    store = get_store(trip_slug)
     email = norm_email(body.email)
     user = ACCOUNTS.upsert("dev:" + email, email, body.name or email.split("@")[0], (body.name or email.split("@")[0]).split(" ")[0])
     return _session_reply(store, ACCOUNTS.start_session(user["id"]), user)
 
 
 @router.post("/api/auth/logout")
-async def auth_logout(authorization: str | None = Header(default=None)):
+async def auth_logout(authorization: OptHeader = None):
     ACCOUNTS.end_session(bearer(authorization))
     return {"ok": True}
 
 
 @router.get("/api/me")
-async def me(trip_slug: str | None = None, x_access_code: str | None = Header(default=None), authorization: str | None = Header(default=None)):
+async def me(store: Store, authorization: OptHeader = None):
     """Who this page is signed in as, and what they may see on this trip. Never 403: someone signed in who isn't a
     member of a private trip gets access "none"."""
-    store = get_store(trip_slug)
     try:
-        who = store.principal(x_access_code, authorization, allow_public=True)
+        who = store.principal(authorization, allow_public=True)
     except HTTPException as e:
         if e.status_code != 403:
             raise
         _, user = _signed_in(authorization)
-        who = {"access": "none", "role": None, "user": user, "name": ""}
-    return {"access": who["access"], "visibility": store.visibility(), "auth": _auth_options(), **_me_fields(store, who)}
+        who = Who("none", None, user)
+    return {"access": who.access, "visibility": store.visibility(), "auth": _auth_options(), **_me_fields(store, who)}
 
 
 @router.get("/api/members")
-async def list_members(trip_slug: str | None = None, x_access_code: str | None = Header(default=None), authorization: str | None = Header(default=None)):
-    store = get_store(trip_slug)
-    who = store.check_code(x_access_code, authorization)
+async def list_members(store: Store, who: Member):
     out = store.members.listing(ACCOUNTS)
-    if who["role"] != "owner":
+    if who.role != "owner":
         # Members see who else is coming, not emails or invites.
         out = {"members": [{"name": m["name"] or ((m["account"] or {}).get("given") or ""), "role": m["role"], "joined": m["joined"],
                             "account": {"picture": (m["account"] or {}).get("picture", ""), "name": (m["account"] or {}).get("name", "")}}
@@ -1808,23 +1762,19 @@ async def list_members(trip_slug: str | None = None, x_access_code: str | None =
 
 
 @router.post("/api/members")
-async def add_member(body: MemberIn, trip_slug: str | None = None, x_access_code: str | None = Header(default=None), authorization: str | None = Header(default=None)):
-    store = get_store(trip_slug)
-    who = _require_owner(store, x_access_code, authorization)
+async def add_member(body: MemberIn, store: Store, who: Owner):
     try:
-        store.members.add(body.email, body.role, by=(who["user"] or {}).get("email", ""))
+        store.members.add(body.email, body.role, by=who.user["email"])
     except ValueError as e:
         raise HTTPException(400, str(e))
     return store.members.listing(ACCOUNTS)
 
 
 @router.post("/api/members/update")
-async def update_member(body: MemberUpdateIn, trip_slug: str | None = None, x_access_code: str | None = Header(default=None), authorization: str | None = Header(default=None)):
+async def update_member(body: MemberUpdateIn, store: Store, who: Member):
     """Owners can change anyone; a member can change only their own display name and ledger name."""
-    store = get_store(trip_slug)
-    who = store.check_code(x_access_code, authorization)
-    mine = who.get("user") and body.key in (who["user"]["id"], who["user"].get("email"))
-    if who["role"] != "owner" and (not mine or body.role is not None):
+    mine = body.key in (who.user["id"], who.user.get("email"))
+    if who.role != "owner" and (not mine or body.role is not None):
         raise HTTPException(403, "只有行程管理员可以管理成员。")
     try:
         store.members.update(body.key, role=body.role, name=body.name, ledger_name=body.ledgerName)
@@ -1832,13 +1782,13 @@ async def update_member(body: MemberUpdateIn, trip_slug: str | None = None, x_ac
         raise HTTPException(404, str(e))
     except ValueError as e:
         raise HTTPException(400, str(e))
-    return store.members.listing(ACCOUNTS) if who["role"] == "owner" else {"ok": True, **_me_fields(store, store.check_code(None, authorization))}
+    if who.role == "owner":
+        return store.members.listing(ACCOUNTS)
+    return {"ok": True, **_me_fields(store, Who("member", who.role, who.user, store.members.display_name(who.user)))}
 
 
 @router.post("/api/members/remove")
-async def remove_member(body: MemberKeyIn, trip_slug: str | None = None, x_access_code: str | None = Header(default=None), authorization: str | None = Header(default=None)):
-    store = get_store(trip_slug)
-    _require_owner(store, x_access_code, authorization)
+async def remove_member(body: MemberKeyIn, store: Store, who: Owner):
     try:
         store.members.remove(body.key)
     except LookupError as e:
@@ -1849,16 +1799,13 @@ async def remove_member(body: MemberKeyIn, trip_slug: str | None = None, x_acces
 
 
 @router.post("/api/invites")
-async def create_invite(body: InviteIn, trip_slug: str | None = None, x_access_code: str | None = Header(default=None), authorization: str | None = Header(default=None)):
-    store = get_store(trip_slug)
-    who = _require_owner(store, x_access_code, authorization)
-    token = store.members.create_invite(body.role, by=(who["user"] or {}).get("email", ""), days=body.days, uses=body.uses)
+async def create_invite(body: InviteIn, store: Store, who: Owner):
+    token = store.members.create_invite(body.role, by=who.user["email"], days=body.days, uses=body.uses)
     return {"token": token, "days": body.days, "uses": body.uses, "role": body.role}
 
 
 @router.post("/api/invites/accept")
-async def accept_invite(body: AcceptIn, trip_slug: str | None = None, authorization: str | None = Header(default=None)):
-    store = get_store(trip_slug)
+async def accept_invite(body: AcceptIn, store: Store, authorization: OptHeader = None):
     token, user = _signed_in(authorization)
     try:
         role = store.members.accept_invite(body.token, user)
@@ -1870,12 +1817,9 @@ async def accept_invite(body: AcceptIn, trip_slug: str | None = None, authorizat
     return _session_reply(store, token, user)
 
 
-@router.post("/api/admin/members")
-async def admin_members(body: AdminMembersIn, trip_slug: str | None = None, x_admin_token: str | None = Header(default=None)):
-    """For scripts/plan.sh on the Pi (admin token): list, add or remove members, or make an invite link."""
-    if not x_admin_token or not hmac.compare_digest(x_admin_token.strip().encode(), ADMIN_TOKEN.encode()):
-        raise HTTPException(401, "admin token required")
-    store = get_store(trip_slug)
+@router.post("/api/admin/members", dependencies=AdminOnly)
+async def admin_members(body: AdminMembersIn, store: Store):
+    """For scripts/plan.sh on the server (admin token): list, add or remove members, or make an invite link."""
     try:
         if body.op == "add":
             store.members.add(body.email, body.role, by="admin")
@@ -1891,9 +1835,7 @@ async def admin_members(body: AdminMembersIn, trip_slug: str | None = None, x_ad
 
 
 @router.post("/api/chat")
-async def chat(body: ChatIn, trip_slug: str | None = None, x_access_code: str | None = Header(default=None), authorization: str | None = Header(default=None)):
-    store = get_store(trip_slug)
-    who = store.check_code(x_access_code, authorization)
+async def chat(body: ChatIn, store: Store, who: Member):
     daily_limit()
 
     msgs = [m.model_dump() for m in body.messages][-20:]
@@ -1909,11 +1851,11 @@ async def chat(body: ChatIn, trip_slug: str | None = None, x_access_code: str | 
         else:
             merged.append(dict(m))
 
-    now = datetime.now(HOME_TZ).strftime("%A %B %-d, %Y, %H:%M")
+    now = datetime.now(trip_home_tz(store.plan.trip)).strftime("%A %B %-d, %Y, %H:%M")
     dest_tz, dest_label = trip_dest_tz(store.plan.trip)
     trip_now = datetime.now(dest_tz).strftime("%H:%M")
     ctx = [f"Right now it is {now} ({trip_now} in {dest_label})."]
-    asker = _asker(who, body.name)
+    asker = who.name
     if asker:
         ctx.append(f"Asked by {asker}.")
     if body.context:
@@ -1935,16 +1877,12 @@ async def chat(body: ChatIn, trip_slug: str | None = None, x_access_code: str | 
 
 
 @router.get("/api/expenses")
-async def expenses(trip_slug: str | None = None, x_access_code: str | None = Header(default=None), authorization: str | None = Header(default=None)):
-    store = get_store(trip_slug)
-    who = store.check_code(x_access_code, authorization)
+async def expenses(store: Store, who: Member):
     return store.read_ledger()
 
 
 @router.post("/api/expenses")
-async def add_expense(body: ExpenseIn, trip_slug: str | None = None, x_access_code: str | None = Header(default=None), authorization: str | None = Header(default=None)):
-    store = get_store(trip_slug)
-    who = store.check_code(x_access_code, authorization)
+async def add_expense(body: ExpenseIn, store: Store, who: Member):
     async with store.ledger_lock:
         data = store.read_ledger()
         if any(x["id"] == body.id for x in data["items"]):
@@ -1957,18 +1895,16 @@ async def add_expense(body: ExpenseIn, trip_slug: str | None = None, x_access_co
         item = body.model_dump()
         item["what"] = item["what"].strip()
         item["split"] = list(dict.fromkeys(item["split"]))
-        item["ts"] = int(datetime.now(HOME_TZ).timestamp() * 1000)
-        if who.get("name"):
-            item["addedBy"] = who["name"]
+        item["ts"] = int(time.time() * 1000)
+        if who.name:
+            item["addedBy"] = who.name
         data["items"].append(item)
         store.write_ledger(data)
         return data
 
 
 @router.post("/api/expenses/people")
-async def add_person(body: PersonIn, trip_slug: str | None = None, x_access_code: str | None = Header(default=None), authorization: str | None = Header(default=None)):
-    store = get_store(trip_slug)
-    who = store.check_code(x_access_code, authorization)
+async def add_person(body: PersonIn, store: Store, who: Member):
     name = body.name.strip()
     if not name:
         raise HTTPException(400, "名字不能是空的。")
@@ -1983,9 +1919,7 @@ async def add_person(body: PersonIn, trip_slug: str | None = None, x_access_code
 
 
 @router.post("/api/expenses/people/delete")
-async def delete_person(body: PersonIn, trip_slug: str | None = None, x_access_code: str | None = Header(default=None), authorization: str | None = Header(default=None)):
-    store = get_store(trip_slug)
-    who = store.check_code(x_access_code, authorization)
+async def delete_person(body: PersonIn, store: Store, who: Member):
     async with store.ledger_lock:
         data = store.read_ledger()
         if any(x["paidBy"] == body.name or body.name in x["split"] for x in data["items"]):
@@ -1996,9 +1930,7 @@ async def delete_person(body: PersonIn, trip_slug: str | None = None, x_access_c
 
 
 @router.post("/api/expenses/{item_id}/delete")
-async def delete_expense(item_id: str, trip_slug: str | None = None, x_access_code: str | None = Header(default=None), authorization: str | None = Header(default=None)):
-    store = get_store(trip_slug)
-    who = store.check_code(x_access_code, authorization)
+async def delete_expense(item_id: str, store: Store, who: Member):
     async with store.ledger_lock:
         data = store.read_ledger()
         data["items"] = [x for x in data["items"] if x["id"] != item_id]
@@ -2009,16 +1941,12 @@ async def delete_expense(item_id: str, trip_slug: str | None = None, x_access_co
 # ---------- Private Booking Vault (Member-Only Details & PDF/Image Vouchers) ----------
 
 @router.get("/api/bookings/details")
-async def get_booking_details(trip_slug: str | None = None, x_access_code: str | None = Header(default=None), authorization: str | None = Header(default=None)):
-    store = get_store(trip_slug)
-    who = store.check_code(x_access_code, authorization)
+async def get_booking_details(store: Store, who: Member):
     return Response(json.dumps(store.read_vault(), ensure_ascii=False), media_type="application/json", headers={"Cache-Control": "private, no-store"})
 
 
 @router.post("/api/bookings/{booking_id}/details")
-async def save_booking_details(booking_id: str, body: BookingDetailsIn, trip_slug: str | None = None, x_access_code: str | None = Header(default=None), authorization: str | None = Header(default=None)):
-    store = get_store(trip_slug)
-    who = store.check_code(x_access_code, authorization)
+async def save_booking_details(booking_id: str, body: BookingDetailsIn, store: Store, who: Member):
     if not BOOKING_ID_RE.fullmatch(booking_id):
         raise HTTPException(400, "Invalid booking id")
     async with store.vault_lock:
@@ -2038,9 +1966,7 @@ async def save_booking_details(booking_id: str, body: BookingDetailsIn, trip_slu
 
 
 @router.post("/api/bookings/{booking_id}/files")
-async def upload_booking_file(booking_id: str, body: VaultFileIn, trip_slug: str | None = None, x_access_code: str | None = Header(default=None), authorization: str | None = Header(default=None)):
-    store = get_store(trip_slug)
-    who = store.check_code(x_access_code, authorization)
+async def upload_booking_file(booking_id: str, body: VaultFileIn, store: Store, who: Member):
     if not BOOKING_ID_RE.fullmatch(booking_id):
         raise HTTPException(400, "Invalid booking id")
 
@@ -2079,20 +2005,8 @@ async def upload_booking_file(booking_id: str, body: VaultFileIn, trip_slug: str
         fid = "att_" + secrets.token_urlsafe(12)
         ext = VAULT_MIME_EXT[mime]
         store.private_dir.mkdir(parents=True, exist_ok=True)
-        store.attachments_dir.mkdir(parents=True, exist_ok=True)
-        try:
-            store.private_dir.chmod(0o700)
-            store.attachments_dir.chmod(0o700)
-        except OSError:
-            pass
-        dest = store.attachments_dir / f"{fid}{ext}"
-        tmp = dest.with_suffix(".tmp")
-        tmp.write_bytes(raw_bytes)
-        try:
-            tmp.chmod(0o600)
-        except OSError:
-            pass
-        os.replace(tmp, dest)
+        store.ensure_private_dir()
+        write_bytes(store.attachments_dir / f"{fid}{ext}", raw_bytes, private=True)
 
         meta = {
             "id": fid,
@@ -2110,9 +2024,7 @@ async def upload_booking_file(booking_id: str, body: VaultFileIn, trip_slug: str
 
 
 @router.get("/api/bookings/files/{file_id}")
-async def get_booking_file(file_id: str, trip_slug: str | None = None, x_access_code: str | None = Header(default=None), authorization: str | None = Header(default=None)):
-    store = get_store(trip_slug)
-    who = store.check_code(x_access_code, authorization)
+async def get_booking_file(file_id: str, store: Store, who: Member):
     found = store.find_vault_file(file_id)
     if not found:
         raise HTTPException(404, "凭证文件不存在。")
@@ -2130,9 +2042,7 @@ async def get_booking_file(file_id: str, trip_slug: str | None = None, x_access_
 
 
 @router.post("/api/bookings/{booking_id}/files/{file_id}/delete")
-async def delete_booking_file(booking_id: str, file_id: str, trip_slug: str | None = None, x_access_code: str | None = Header(default=None), authorization: str | None = Header(default=None)):
-    store = get_store(trip_slug)
-    who = store.check_code(x_access_code, authorization)
+async def delete_booking_file(booking_id: str, file_id: str, store: Store, who: Member):
     if not BOOKING_ID_RE.fullmatch(booking_id) or not FILE_ID_RE.fullmatch(file_id):
         raise HTTPException(400, "Invalid id")
     async with store.vault_lock:
@@ -2166,90 +2076,65 @@ async def delete_booking_file(booking_id: str, file_id: str, trip_slug: str | No
 
 
 @router.get("/api/plan/rev")
-async def plan_rev(trip_slug: str | None = None, x_access_code: str | None = Header(default=None), authorization: str | None = Header(default=None)):
-    store = get_store(trip_slug)
-    role = store.resolve_role(x_access_code, allow_public=True, authorization=authorization)
-    return Response(json.dumps(store.plan_meta(role), ensure_ascii=False), media_type="application/json", headers={"Cache-Control": "no-store", "Vary": "X-Access-Code, Authorization"})
+async def plan_rev(store: Store, who: Viewer):
+    role = who.access
+    return Response(json.dumps(store.plan_meta(role), ensure_ascii=False), media_type="application/json", headers={"Cache-Control": "no-store", "Vary": "Authorization"})
 
 
 @router.get("/api/plan")
-async def get_plan(en: int = 1, trip_slug: str | None = None, if_none_match: str | None = Header(default=None),
-                   accept_encoding: str | None = Header(default=None), x_access_code: str | None = Header(default=None), authorization: str | None = Header(default=None)):
-    store = get_store(trip_slug)
-    role = store.resolve_role(x_access_code, allow_public=True, authorization=authorization)
+async def get_plan(store: Store, who: Viewer, en: int = 1, if_none_match: OptHeader = None, accept_encoding: OptHeader = None):
+    role = who.access
     return store.plan_response("all" if en else "zh", if_none_match, accept_encoding, role=role)
 
 
 @router.get("/api/plan/en")
-async def get_plan_en(trip_slug: str | None = None, if_none_match: str | None = Header(default=None),
-                      accept_encoding: str | None = Header(default=None), x_access_code: str | None = Header(default=None), authorization: str | None = Header(default=None)):
-    store = get_store(trip_slug)
-    role = store.resolve_role(x_access_code, allow_public=True, authorization=authorization)
+async def get_plan_en(store: Store, who: Viewer, if_none_match: OptHeader = None, accept_encoding: OptHeader = None):
+    role = who.access
     return store.plan_response("en", if_none_match, accept_encoding, role=role)
 
 
 # One place's deep-dive article with its English. The URL carries the article's version (?v=, from guideV in the
 # plan), so the answer never changes for that URL: the page keeps it until the article changes.
 @router.get("/api/guide/{pid}")
-async def get_guide(pid: str, trip_slug: str | None = None, accept_encoding: str | None = Header(default=None),
-                    x_access_code: str | None = Header(default=None), authorization: str | None = Header(default=None)):
-    store = get_store(trip_slug)
-    store.resolve_role(x_access_code, allow_public=True, authorization=authorization)
+async def get_guide(pid: str, store: Store, who: Viewer, accept_encoding: OptHeader = None):
     raw = store.guide_body(pid)
-    headers = {"Cache-Control": "private, max-age=31536000, immutable", "Vary": "Accept-Encoding, X-Access-Code, Authorization"}
+    headers = {"Cache-Control": "private, max-age=31536000, immutable", "Vary": "Accept-Encoding, Authorization"}
     if "gzip" in (accept_encoding or ""):
         return Response(gzip.compress(raw, 6), media_type="application/json", headers={**headers, "Content-Encoding": "gzip"})
     return Response(raw, media_type="application/json", headers=headers)
 
 
-@router.post("/api/plan/replace")
-async def replace_plan(body: ReplaceIn, trip_slug: str | None = None, x_admin_token: str | None = Header(default=None)):
-    if not x_admin_token or not hmac.compare_digest(x_admin_token.strip().encode(), ADMIN_TOKEN.encode()):
-        raise HTTPException(401, "admin token required")
-    # Allow bootstrapping a brand-new trip slug on first push (with its own isolated access code)!
-    if trip_slug and trip_slug not in ("default", DEFAULT_TRIP):
-        slug = trip_slug.strip().lower()
-        if not SLUG_RE.fullmatch(slug):
-            raise HTTPException(400, "Invalid trip slug (use lowercase letters, digits, hyphens, underscores)")
-        tdir = DATA / "trips" / slug
-        env_key = "ACCESS_CODE_" + re.sub(r"[^A-Z0-9]", "_", slug.upper())
-        code_file = tdir / "access.code"
-        if slug not in STORES and not (tdir / "plan" / "trip.json").exists():
-            try:
-                boot_plan = Plan.bootstrap(tdir, DOCS, body.trip, body.en, body.summary.strip(), validate=render_trip)
-            except PlanError as e:
-                raise HTTPException(422, str(e))
-            gen_code = ""
-            if not os.getenv(env_key, "").strip() and not code_file.exists():
-                gen_code = secrets.token_urlsafe(9)
-                code_file.write_text(gen_code + "\n", encoding="utf-8")
-                code_file.chmod(0o600)
-            STORES[slug] = TripStore(slug, tdir, plan_obj=boot_plan)
-            return {
-                "change_id": "init",
-                "rev": boot_plan.rev,
-                "bootstrapped": True,
-                **({"access_code": gen_code} if gen_code else {}),
-            }
-    store = get_store(trip_slug)
-    async with store.plan_lock:
+@router.post("/api/plan/replace", dependencies=AdminOnly)
+async def replace_plan(body: ReplaceIn, trip_slug: str):
+    """A whole new version of the plan from a laptop (scripts/plan.sh push). The first push of a new slug creates
+    the trip; its members are added separately (scripts/plan.sh add-member)."""
+    slug = trip_slug.strip().lower()
+    if not SLUG_RE.fullmatch(slug):
+        raise HTTPException(400, "Invalid trip slug (use lowercase letters, digits, hyphens, underscores)")
+    tdir = DATA / "trips" / slug
+    if slug not in STORES and not (tdir / "plan" / "trip.json").exists():
         try:
-            out = store.plan.replace(body.trip, body.en, "laptop", body.summary.strip(), validate=render_trip)
+            plan = Plan.bootstrap(tdir, body.trip, body.en, body.summary.strip(), validate=render_trip)
         except PlanError as e:
             raise HTTPException(422, str(e))
-    return out
+        STORES[slug] = TripStore(slug, tdir, plan_obj=plan)
+        print(f"[{slug}] new trip created", flush=True)
+        return {"change_id": "init", "rev": plan.rev, "created": True}
+    store = get_store(slug)
+    async with store.plan_lock:
+        try:
+            return store.plan.replace(body.trip, body.en, "laptop", body.summary.strip(), validate=render_trip)
+        except PlanError as e:
+            raise HTTPException(422, str(e))
 
 
 @router.post("/api/plan/proposals/{pid}")
-async def decide(pid: str, body: DecideIn, trip_slug: str | None = None, x_access_code: str | None = Header(default=None), authorization: str | None = Header(default=None)):
-    store = get_store(trip_slug)
-    who = store.check_code(x_access_code, authorization)
+async def decide(pid: str, body: DecideIn, store: Store, who: Member):
     p = store.proposals.get(pid)
     if not p:
         raise HTTPException(410, "这个提议已经失效了（服务器重启过），请让助手再提一次。")
     if p["state"] == "waiting":
-        who = _asker(who, body.name)
-        p.update(decided=time.time(), decided_by=who)
+        p.update(decided=time.time(), decided_by=who.name)
         if not body.approve:
             p["state"] = "declined"
         elif p["kind"] == "expense":
@@ -2280,15 +2165,14 @@ async def decide(pid: str, body: DecideIn, trip_slug: str | None = None, x_acces
 
 
 @router.get("/api/place-photos/{pid}")
-async def place_photos(pid: str, trip_slug: str | None = None, x_access_code: str | None = Header(default=None), authorization: str | None = Header(default=None)):
-    store = get_store(trip_slug)
-    role = store.resolve_role(x_access_code, allow_public=True, authorization=authorization)
+async def place_photos(pid: str, store: Store, who: Viewer):
+    role = who.access
     place = store.plan.trip.get("places", {}).get(pid)
     if not place:
         raise HTTPException(404, "Unknown place")
 
     now = time.time()
-    cache = _read_json(store.gphotos_cache_file, {})
+    cache = _read_cache(store.gphotos_cache_file)
     entry = cache.get(pid)
     if entry and now - entry.get("ts", 0) < _GPHOTOS_TTL and entry.get("photos"):
         return {"enabled": bool(GOOGLE_PLACES_KEY), "cached": True, "capped": False, "photos": entry["photos"]}
@@ -2301,7 +2185,7 @@ async def place_photos(pid: str, trip_slug: str | None = None, x_access_code: st
         return {"enabled": False, "cached": False, "capped": False, "photos": []}
 
     async with store.gplaces_lock:
-        cache = _read_json(store.gphotos_cache_file, {})
+        cache = _read_cache(store.gphotos_cache_file)
         entry = cache.get(pid)
         if entry and now - entry.get("ts", 0) < _GPHOTOS_TTL and entry.get("photos"):
             return {"enabled": True, "cached": True, "capped": False, "photos": entry["photos"]}
@@ -2315,14 +2199,13 @@ async def place_photos(pid: str, trip_slug: str | None = None, x_access_code: st
             return {"enabled": True, "cached": False, "capped": False, "photos": (entry or {}).get("photos", [])}
         if photos or gid:
             cache[pid] = {"gid": gid, "ts": now if photos else 0, "photos": photos or (entry or {}).get("photos", [])}
-            _write_json(store.gphotos_cache_file, cache)
+            write_json(store.gphotos_cache_file, cache, indent=None)
         return {"enabled": True, "cached": False, "capped": capped, "photos": cache.get(pid, {}).get("photos", [])}
 
 
 @router.get("/api/place-info/{pid}")
-async def place_info(pid: str, trip_slug: str | None = None, x_access_code: str | None = Header(default=None), authorization: str | None = Header(default=None)):
-    store = get_store(trip_slug)
-    role = store.resolve_role(x_access_code, allow_public=True, authorization=authorization)
+async def place_info(pid: str, store: Store, who: Viewer):
+    role = who.access
     place = store.plan.trip.get("places", {}).get(pid)
     if not place:
         raise HTTPException(404, "Unknown place")
@@ -2332,7 +2215,7 @@ async def place_info(pid: str, trip_slug: str | None = None, x_access_code: str 
         return bool(e) and "match" in e and time.time() - e.get("ts", 0) < _GINFO_TTL
 
     now = time.time()
-    cache = _read_json(store.ginfo_cache_file, {})
+    cache = _read_cache(store.ginfo_cache_file)
     entry = cache.get(pid)
     if fresh(entry):
         return _ginfo_out(entry, enabled=bool(GOOGLE_PLACES_KEY), cached=True)
@@ -2345,7 +2228,7 @@ async def place_info(pid: str, trip_slug: str | None = None, x_access_code: str 
         return _ginfo_out({}, enabled=False, cached=False)
 
     async with store.gplaces_lock:
-        cache = _read_json(store.ginfo_cache_file, {})
+        cache = _read_cache(store.ginfo_cache_file)
         entry = cache.get(pid)
         if fresh(entry):
             return _ginfo_out(entry, enabled=True, cached=True)
@@ -2359,51 +2242,49 @@ async def place_info(pid: str, trip_slug: str | None = None, x_access_code: str 
             return _ginfo_out(entry or {}, enabled=True, cached=False)
         if not capped and isinstance(info, dict):
             cache[pid] = {"gid": gid, "ts": now, **info}
-            _write_json(store.ginfo_cache_file, cache)
+            write_json(store.ginfo_cache_file, cache, indent=None)
             if info and not info.get("match"):
                 print(f"[{store.slug}:ginfo] {pid}: Google matched {info.get('name')!r} "
                       f"{info.get('dist_m')} m away, not trusted", flush=True)
         return _ginfo_out(cache.get(pid, info if isinstance(info, dict) else {}), enabled=True, cached=False)
 
 
+@app.get("/api/health")
+async def health():
+    """Server-wide: is the backend up (for uptime checks)."""
+    return {"ok": True, "model": MODEL, "trips": len(trip_slugs())}
+
+
 @app.get("/api/trips")
-async def list_trips(authorization: str | None = Header(default=None)):
-    """The public trip list for the bare page: slug, title, dates and countries of each trip on this
-    server, nothing else (the plan itself stays behind each trip's access code). A trip whose plan has
-    "hidden": true is left out."""
+async def list_trips(authorization: OptHeader = None):
+    """The public trip list for the bare page: slug, title, dates and countries of each trip on this server, nothing
+    else (the plan itself is behind each trip's own access rules). A trip whose plan has "hidden": true is left out."""
     token = bearer(authorization)
     user = ACCOUNTS.session_user(token) if token else None
-    slugs = [DEFAULT_TRIP]
-    for base in (DATA / "trips", DOCS / "trips", DOCS / "static"):
-        if base.is_dir():
-            slugs += sorted(p.name for p in base.iterdir() if p.is_dir() and SLUG_RE.fullmatch(p.name))
-    out, seen = [], set()
-    for slug in slugs:
-        if slug in seen:
-            continue
-        seen.add(slug)
+    out = []
+    for slug in trip_slugs():
         try:
             st = get_store(slug)
-            t = st.plan.trip
-        except Exception:
+        except (HTTPException, SystemExit, ValueError, OSError) as e:
+            print(f"[{slug}] can't be listed: {e}", flush=True)
             continue
-        if not isinstance(t, dict) or t.get("hidden"):
+        t = st.plan.trip
+        if t.get("hidden"):
             continue
-        cs = t.get("countries") or {}
+        role = st.members.role_of(user) if user else None
         out.append({
             "slug": slug,
             "title": t.get("title") or slug,
             "titleEn": t.get("titleEn") or "",
             "dates": {k: (t.get("dates") or {}).get(k, "") for k in ("start", "end")},
-            "countries": [{"zh": c.get("zh", ""), "en": c.get("en", "")} for c in cs.values() if isinstance(c, dict)],
+            "countries": [{"zh": c.get("zh", ""), "en": c.get("en", "")} for c in (t.get("countries") or {}).values() if isinstance(c, dict)],
             "visibility": st.visibility(),
-            **({"role": st.members.role_of(user)} if user and st.members.role_of(user) else {}),
+            **({"role": role} if role else {}),
         })
     out.sort(key=lambda x: x["dates"]["start"] or "9999")
     return {"trips": out}
 
 
-app.include_router(router)
 app.include_router(router, prefix="/t/{trip_slug}")
 
 
@@ -2411,16 +2292,23 @@ app.include_router(router, prefix="/t/{trip_slug}")
 
 @app.get("/config.js", include_in_schema=False)
 async def config_js():
-    """When served directly from FastAPI, rewrite remote Funnel apiRoot/apiBase URLs to this server's origin
-    while keeping `apiBase: ""` intact for static archive trips."""
+    """Served by this backend, the site talks to this same server rather than the one config.js names."""
     js = (DOCS / "config.js").read_text(encoding="utf-8")
     js = re.sub(r'apiRoot:\s*"https?://[^"]+"', 'apiRoot: window.location.origin', js)
-    js = re.sub(r'apiBase:\s*"https?://[^"]*/t/([a-z0-9_-]+)"', r'apiBase: window.location.origin + "/t/\1"', js)
-    js = re.sub(r'apiBase:\s*"https?://[^"]+"', 'apiBase: window.location.origin', js)
     return Response(js, media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
 
-app.mount("/", StaticFiles(directory=DOCS, html=True), name="site")
+class SiteFiles(StaticFiles):
+    """The site's own files. A plan pulled to a laptop (docs/trips/<slug>/) is never served as a file: only the API
+    hands out plans, with the public/private split applied."""
+
+    async def get_response(self, path: str, scope):
+        if path.replace("\\", "/").lstrip("/").split("/", 1)[0] == "trips":
+            raise HTTPException(404, "Not Found")
+        return await super().get_response(path, scope)
+
+
+app.mount("/", SiteFiles(directory=DOCS, html=True), name="site")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,347 @@
+{
+ "title": "里斯本周末",
+ "titleEn": "Lisbon weekend",
+ "eyebrow": "葡萄牙 · 2027 年 5 月 14–15 日",
+ "lede": "两天走完里斯本老城和贝伦：坐电车上山看城堡和日落，第二天去贝伦吃刚出炉的蛋挞。",
+ "dates": {
+  "start": "2027-05-14",
+  "end": "2027-05-15"
+ },
+ "homeTz": "America/Toronto",
+ "currencies": [
+  "CAD",
+  "USD"
+ ],
+ "countries": {
+  "pt": {
+   "zh": "葡萄牙",
+   "local": "Portugal",
+   "en": "Portugal",
+   "color": "#2E7D5B",
+   "tz": "Europe/Lisbon",
+   "center": [
+    38.72,
+    -9.16
+   ],
+   "zoom": 12,
+   "climate": {
+    "hi": 22,
+    "lo": 14,
+    "rain": 6
+   }
+  }
+ },
+ "legs": [
+  {
+   "c": "pt",
+   "from": "2027-05-14",
+   "to": "2027-05-15",
+   "short": "里斯本",
+   "title": "[[pt]] · [[lisboa]]",
+   "wx": "lisboa",
+   "body": "周五早上落地，下午老城和城堡，傍晚上观景台看日落；周六去贝伦，晚上飞回。"
+  }
+ ],
+ "places": {
+  "lis": {
+   "zh": "里斯本机场",
+   "local": "Aeroporto Humberto Delgado",
+   "en": "Lisbon Airport",
+   "ll": [
+    38.7742,
+    -9.1342
+   ]
+  },
+  "lisboa": {
+   "zh": "里斯本",
+   "local": "Lisboa",
+   "en": "Lisbon",
+   "ll": [
+    38.7223,
+    -9.1393
+   ],
+   "isCity": true
+  },
+  "comercio": {
+   "zh": "商业广场",
+   "local": "Praça do Comércio",
+   "en": "Commerce Square",
+   "ll": [
+    38.7075,
+    -9.1364
+   ]
+  },
+  "castelo": {
+   "zh": "圣乔治城堡",
+   "local": "Castelo de São Jorge",
+   "en": "São Jorge Castle",
+   "ll": [
+    38.7139,
+    -9.1335
+   ],
+   "story": [
+    [
+     "历史",
+     "摩尔人在 11 世纪建起这座山顶城堡，1147 年被葡萄牙第一位国王攻下。"
+    ]
+   ]
+  },
+  "senhora_monte": {
+   "zh": "山顶圣母观景台",
+   "local": "Miradouro da Senhora do Monte",
+   "en": "Senhora do Monte viewpoint",
+   "ll": [
+    38.7194,
+    -9.1327
+   ]
+  },
+  "timeout": {
+   "zh": "时代广场美食市场",
+   "local": "Time Out Market",
+   "en": "Time Out Market",
+   "ll": [
+    38.7069,
+    -9.1459
+   ]
+  },
+  "jeronimos": {
+   "zh": "热罗尼莫斯修道院",
+   "local": "Mosteiro dos Jerónimos",
+   "en": "Jerónimos Monastery",
+   "ll": [
+    38.6979,
+    -9.2068
+   ]
+  },
+  "pasteis": {
+   "zh": "贝伦蛋挞店",
+   "local": "Pastéis de Belém",
+   "en": "Pastéis de Belém",
+   "ll": [
+    38.6975,
+    -9.2032
+   ]
+  },
+  "torre_belem": {
+   "zh": "贝伦塔",
+   "local": "Torre de Belém",
+   "en": "Belém Tower",
+   "ll": [
+    38.6916,
+    -9.216
+   ]
+  }
+ },
+ "kinds": {
+  "visit": "景点",
+  "food": "吃饭",
+  "view": "观景"
+ },
+ "days": [
+  {
+   "date": "2027-05-14",
+   "c": "pt",
+   "title": "[[lisboa]]：老城、城堡和日落",
+   "short": "老城",
+   "sub": "坐地铁进城，从商业广场走上城堡，傍晚在观景台看日落，晚饭去美食市场。",
+   "stay": "lisboa",
+   "segs": [
+    {
+     "t": "move",
+     "mode": "metro",
+     "path": [
+      "lis",
+      "comercio"
+     ],
+     "start": "10:30",
+     "end": "11:10",
+     "note": "机场坐地铁红线转蓝线到 Baixa-Chiado，单程票 €1.80，先放下行李。"
+    },
+    {
+     "t": "stop",
+     "place": "comercio",
+     "start": "11:30",
+     "end": "12:15",
+     "kind": "visit",
+     "name": "[[comercio]]",
+     "verb": "河边大广场",
+     "body": "1755 年大地震后重建的大广场，正对特茹河。"
+    },
+    {
+     "t": "move",
+     "mode": "walk",
+     "path": [
+      "comercio",
+      "castelo"
+     ],
+     "start": "12:15",
+     "end": "12:45",
+     "note": "一路上坡，穿过 Alfama 小巷"
+    },
+    {
+     "t": "stop",
+     "place": "castelo",
+     "start": "12:45",
+     "end": "14:30",
+     "kind": "visit",
+     "name": "[[castelo]]",
+     "verb": "城墙上看全城",
+     "body": "城墙和塔楼可以走上去，里斯本最好的全景之一。",
+     "facts": [
+      [
+       "门票",
+       "€15"
+      ]
+     ],
+     "tips": [
+      "网上先买票，不用排队。"
+     ]
+    },
+    {
+     "t": "stop",
+     "place": "senhora_monte",
+     "start": "19:30",
+     "end": "20:30",
+     "kind": "view",
+     "name": "[[senhora_monte]]",
+     "verb": "看日落",
+     "body": "城里最高的观景台，人比城堡少。"
+    },
+    {
+     "t": "stop",
+     "place": "timeout",
+     "start": "21:00",
+     "end": "22:30",
+     "kind": "food",
+     "name": "晚饭：[[timeout]]",
+     "verb": "一次尝遍本地小吃",
+     "body": "几十个摊位，海鲜饭、炸鳕鱼球都有。"
+    }
+   ]
+  },
+  {
+   "date": "2027-05-15",
+   "c": "pt",
+   "title": "[[jeronimos]]和贝伦",
+   "short": "贝伦",
+   "sub": "坐 15 路电车去贝伦，看修道院和贝伦塔，吃蛋挞，傍晚去机场。",
+   "stay": "lisboa",
+   "stayNote": "当晚飞回",
+   "segs": [
+    {
+     "t": "move",
+     "mode": "tram",
+     "path": [
+      "comercio",
+      "jeronimos"
+     ],
+     "start": "09:00",
+     "end": "09:30",
+     "note": "15 路电车，单程票 €3.10，上车刷卡。"
+    },
+    {
+     "t": "stop",
+     "place": "jeronimos",
+     "start": "09:30",
+     "end": "11:00",
+     "kind": "visit",
+     "name": "[[jeronimos]]",
+     "verb": "曼努埃尔式回廊",
+     "body": "大航海时代的修道院，回廊雕满绳结和海洋图案。",
+     "facts": [
+      [
+       "门票",
+       "€18"
+      ]
+     ]
+    },
+    {
+     "t": "move",
+     "mode": "walk",
+     "path": [
+      "jeronimos",
+      "pasteis"
+     ],
+     "start": "11:00",
+     "end": "11:05",
+     "note": "步行 3 分钟"
+    },
+    {
+     "t": "stop",
+     "place": "pasteis",
+     "start": "11:05",
+     "end": "11:45",
+     "kind": "food",
+     "name": "[[pasteis]]",
+     "verb": "刚出炉的蛋挞",
+     "body": "1837 年开始卖的原版蛋挞，撒上肉桂粉吃。"
+    },
+    {
+     "t": "move",
+     "mode": "walk",
+     "path": [
+      "pasteis",
+      "torre_belem"
+     ],
+     "start": "11:45",
+     "end": "12:05",
+     "note": "沿河走 15 分钟"
+    },
+    {
+     "t": "stop",
+     "place": "torre_belem",
+     "start": "12:05",
+     "end": "13:00",
+     "kind": "visit",
+     "name": "[[torre_belem]]",
+     "verb": "河口的白色堡垒",
+     "body": "16 世纪守护河口的小堡垒，外面看就很好。"
+    },
+    {
+     "t": "move",
+     "mode": "bus",
+     "path": [
+      "torre_belem",
+      "lis"
+     ],
+     "start": "17:00",
+     "end": "17:45",
+     "note": "打车或坐 Uber 去机场，约 €20。"
+    }
+   ]
+  }
+ ],
+ "bookings": [
+  {
+   "id": "castle-tickets",
+   "days": [
+    "2027-05-14"
+   ],
+   "what": "[[castelo]]门票",
+   "for": "5/14 下午",
+   "when": "提前几天",
+   "badge": "几天",
+   "cost": "€15",
+   "summary": "网上买带时段的票，到了直接进。",
+   "key": [
+    [
+     "开放",
+     "09:00–21:00"
+    ]
+   ]
+  }
+ ],
+ "prep": [
+  {
+   "id": "docs",
+   "title": "证件",
+   "items": [
+    {
+     "id": "docs-1",
+     "t": "护照",
+     "more": "申根区停留要求护照有效期还剩 3 个月以上。"
+    }
+   ]
+  }
+ ]
+}

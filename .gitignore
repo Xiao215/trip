@@ -2,15 +2,16 @@ backend/.env
 backend/.venv/
 __pycache__/
 .DS_Store
-.claude/
+# Claude Code: local settings stay private; the repo's skills are shared
+.claude/*
+!.claude/skills/
+trip.env
 *.log
 # internal planning notes and research, not part of the site
 plan/
-backend/expenses.json
-backend/expenses.tmp
-backend/drivers.json
-backend/drivers.tmp
-# the trip plan and its English live only on the Pi (scripts/plan.sh pull fetches a local copy)
+# trip plans live only on the server (scripts/plan.sh pull fetches a local copy into docs/trips/<slug>/)
+docs/trips/
+# local copies from before trips had their own folders
 docs/trip.json
 docs/i18n/
-docs/trips/
+backend/data/

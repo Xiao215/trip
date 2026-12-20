@@ -17,9 +17,9 @@ if(HAS_OVERRIDE){
 var LOCALDEV=/^(\[::1\]|::1|localhost|127\.0\.0\.1)$/.test(location.hostname);
 
 var KEY=PFX+"chat-v1",HISTORY=20;
-/* Credentials come from the page (app.js): the account's login token, or the old shared code. */
+/* The login comes from the page (app.js, window.tripSession). */
 function signedIn(){return !!(window.tripSession&&window.tripSession.token());}
-function hdrs(extra){var h=window.tripSession?window.tripSession.headers():{};if(!h.Authorization&&!h["X-Access-Code"]&&S.code)h["X-Access-Code"]=S.code;return Object.assign(h,extra||{});}
+function hdrs(extra){return Object.assign(window.tripSession?window.tripSession.headers():{},extra||{});}
 function isEn(){
   if(window.tripApp&&window.tripApp.lang)return window.tripApp.lang()==="en";
   try{return JSON.parse(localStorage.getItem("nt-names"))!=="zh";}catch(e){return true;}
@@ -56,12 +56,12 @@ function active(){var c=S.chats.filter(function(x){return x.id===S.at;})[0];
   if(!c){c=S.chats.slice().sort(function(a,b){return b.ts-a.ts;})[0];if(!c){c={id:uid(),msgs:[],ts:Date.now()};S.chats.unshift(c);}S.at=c.id;}return c;}
 function save(){S.chats.forEach(function(c){if(c.msgs.length>60)c.msgs=c.msgs.slice(-60);});
   var kept=S.chats.filter(function(c){return c.msgs.length||c.id===S.at;}).sort(function(a,b){return b.ts-a.ts;}).slice(0,30);
-  keep(KEY,{code:S.code,at:S.at,chats:kept});}
+  keep(KEY,{at:S.at,chats:kept});}
 
 var $=function(id){return document.getElementById(id);};
 var chat=$("chat"),log=$("chatLog"),form=$("chatForm"),text=$("chatText"),join=$("chatJoin"),sub=$("chatSub"),badge=$("chatBadge"),send=$("chatSend"),fab=$("askBtn"),scrim=$("chatScrim"),quoteBox=$("chatQuote");
-var cur=null,listing=false,busy=false,checked=false,needCode=false,pending=null,ctrl=null,queue=[],gen=0,stick=true,openSteps={};
-if(!/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent))$("chatKbd").textContent="Ctrl K";
+var cur=null,listing=false,busy=false,checked=false,pending=null,ctrl=null,queue=[],gen=0,stick=true,openSteps={};
+if(!/mac|iphone|ipad/i.test((navigator.userAgentData&&navigator.userAgentData.platform)||navigator.userAgent))$("chatKbd").textContent="Ctrl K";
 
 var IC={
   check:'<svg viewBox="0 0 20 20"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>',
@@ -349,15 +349,15 @@ $("chatList").addEventListener("click",function(e){var t;
 function canProbeHealth(){
   if(!API)return false;
   if(window.__NT_BACKEND_UP===false)return false;
-  if(LOCALDEV&&!HAS_OVERRIDE&&!S.code&&!signedIn())return false;
+  if(LOCALDEV&&!HAS_OVERRIDE&&!signedIn())return false;
   return true;
 }
-function showJoin(){join.hidden=!(needCode&&!S.code&&!signedIn());}
-var status={state:canProbeHealth()?"":"local",local:false};
+function showJoin(){join.hidden=signedIn();}
+var status={state:canProbeHealth()?"":"local"};
 function showStatus(){
   var st=status.state;
   $("chatDot").className="live-dot"+(st==="ok"?"":st==="down"?" bad":" off");
-  sub.textContent=st==="ok"?(status.local?Z("在线 · 本地","ONLINE · LOCAL"):Z("在线","ONLINE"))
+  sub.textContent=st==="ok"?Z("在线","ONLINE")
     :st==="local"?Z("本地预览","LOCAL PREVIEW")
     :st==="down"?Z("离线","OFFLINE")
     :Z("就绪","READY");
@@ -365,7 +365,7 @@ function showStatus(){
 function health(){
   if(!canProbeHealth()){status={state:"local"};showStatus();return;}
   fetch(API+"/api/health").then(function(r){return r.ok?r.json():Promise.reject();})
-    .then(function(j){checked=true;needCode=!!j.code;status={state:"ok",local:j.local};window.__NT_BACKEND_UP=true;showStatus();showJoin();})
+    .then(function(){checked=true;status={state:"ok"};window.__NT_BACKEND_UP=true;showStatus();showJoin();})
     .catch(function(){checked=true;window.__NT_BACKEND_UP=false;status={state:LOCALDEV?"local":"down"};showStatus();});
 }
 showStatus();render();
@@ -382,7 +382,7 @@ function decide(id,approve){
   var hit=findCard(id);if(!hit||hit.p.card.state!=="waiting")return;
   var c=hit.p.card;c.state="sending";repaint(hit.m);
   fetch(API+"/api/plan/proposals/"+encodeURIComponent(id),{method:"POST",headers:hdrs({"Content-Type":"application/json"}),
-    body:JSON.stringify({approve:approve,name:""})})
+    body:JSON.stringify({approve:approve})})
   .then(function(r){return r.json().catch(function(){return {};}).then(function(j){
     if(r.status===410){c.state="expired";c.error=j.detail;return;}
     if(!r.ok||!j.card)throw new Error(j.detail||Z("服务器返回错误（"+r.status+"）","Server error ("+r.status+")"));
@@ -411,7 +411,7 @@ join.addEventListener("click",function(e){
   if(e.target.closest("[data-join-signin]")&&window.tripSignIn)window.tripSignIn();
 });
 document.addEventListener("trip:auth",function(){
-  if(pending&&(signedIn()||S.code)){var w=pending;pending=null;join.hidden=true;ask(w.q,w.imgs,w.qte);}
+  if(pending&&signedIn()){var w=pending;pending=null;join.hidden=true;ask(w.q,w.imgs,w.qte);}
 });
 
 function history(C){
@@ -443,7 +443,7 @@ function ask(q,imgs,qte){
   var C=active();
   if(qte===undefined){qte=C.quote||null;if(C.quote){C.quote=null;save();paintQuote();}}
   if(busy){enqueue(q,imgs,qte);return;}
-  if(needCode&&!S.code&&!signedIn()){pending={q:q,imgs:imgs,qte:qte};showJoin();return;}
+  if(!signedIn()){pending={q:q,imgs:imgs,qte:qte};showJoin();return;}
   var my=gen;stick=true;
   var um={role:"user",content:q,ts:Date.now()};if(qte)um.quote=qte;if(imgs.length)um.thumbs=imgs.map(function(i){return i.thumb;});
   C.msgs.push(um);C.ts=Date.now();save();
@@ -468,9 +468,9 @@ function ask(q,imgs,qte){
     m.ts=Date.now();m.stopped=stopped||undefined;cur=null;C.msgs.push(m);C.ts=Date.now();save();paintBot(el,m,false);
   }
   fetch(API+"/api/chat",{method:"POST",signal:ctrl&&ctrl.signal,headers:hdrs({"Content-Type":"application/json"}),
-    body:JSON.stringify({name:"",messages:withPhotos(history(C),q,imgs,qte),context:ctx})})
+    body:JSON.stringify({messages:withPhotos(history(C),q,imgs,qte),context:ctx})})
   .then(function(r){
-    if(r.status===401){S.code=null;needCode=true;save();throw new Error(Z("请先登录后再提问。","Sign in to ask the assistant."));}
+    if(r.status===401)throw new Error(Z("登录已过期，请重新登录后再提问。","Your sign-in expired. Sign in again to ask."));
     if(!r.ok)return r.json().catch(function(){return {};}).then(function(j){throw new Error(j.detail||Z("服务器错误（"+r.status+"）","Server error ("+r.status+")"));});
     var reader=r.body.getReader(),dec=new TextDecoder(),buf="";
     function handle(ev){
@@ -500,7 +500,7 @@ function ask(q,imgs,qte){
     if(m.parts.length){finish(false,true);if(here())errLine(msg);}
     else{cur=null;el.remove();C.msgs.pop();save();
       if(!here())return;
-      if(needCode&&!S.code&&!signedIn()){uEl.remove();pending={q:q,imgs:imgs,qte:qte};showJoin();errLine(msg);}
+      if(!signedIn()){uEl.remove();pending={q:q,imgs:imgs,qte:qte};showJoin();errLine(msg);}
       else errLine(msg,function(){uEl.remove();ask(q,imgs,qte);});}
   })
   .then(function(){if(my!==gen)return;ctrl=null;setBusy(false);setBadge(true);scroll();next();});
@@ -545,14 +545,9 @@ $("chatPics").addEventListener("click",function(e){var b=e.target.closest("[data
 text.addEventListener("input",grow);
 
 document.addEventListener("trip:auth",function(){
-  var fresh=load(KEY)||{};
-  S.code=fresh.code||null;
   if(isGuestMode()){closeChat();return;}
-  if(S.code||signedIn()){window.__NT_BACKEND_UP=true;needCode=false;join.hidden=true;checked=false;}
+  if(signedIn()){window.__NT_BACKEND_UP=true;join.hidden=true;checked=false;}
 });
 
 window.tripChat={ask:function(q){if(isGuestMode())return;var C=active();if(C.quote&&!C.msgs.length){C.quote=null;save();paintQuote();}ask(q,null,null);},quote:function(a,b){if(isGuestMode())return;startQuote(a,b);},open:function(){openChat();}};
-/* code() is truthy whenever this device can call member-only endpoints (a login or the old shared code). */
-window.tripAuth={api:API,code:function(){return S.code||(signedIn()?"session":"");},
-  setCode:function(c){S.code=c||null;save();if(c){window.__NT_BACKEND_UP=true;needCode=false;join.hidden=true;}else{needCode=true;if(!isGuestMode())showJoin();}}};
 })();

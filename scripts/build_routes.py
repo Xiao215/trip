@@ -1,4 +1,4 @@
-"""Fill in real map geometry for docs/trip.json.
+"""Fill in real map geometry for a trip pulled to this laptop (docs/trips/<slug>/trip.json).
 
 - drive: OSRM driving (OpenStreetMap roads, F-roads included)
 - bus:   OSRM driving (real road & tunnel routes)
@@ -9,20 +9,20 @@
 
 Results are stored as Google encoded polylines (precision 5) in "geom", plus "km" for drives.
 
-Usage:
-  python3 scripts/build_routes.py                 # rebuild all non-flight/ferry moves
-  python3 scripts/build_routes.py --missing-only  # only fill moves currently missing geom
+Usage (then scripts/plan.sh push <slug> "map routes"):
+  python3 scripts/build_routes.py <slug>                 # rebuild all non-flight/ferry moves
+  python3 scripts/build_routes.py <slug> --missing-only  # only fill moves currently missing geom
 """
 
 import json
-import math
 import sys
 import time
 import urllib.parse
 import urllib.request
-from pathlib import Path
+from datetime import date, timedelta
 
-TRIP = Path(__file__).resolve().parent.parent / "docs" / "trip.json"
+from tripdata import decode, dist_km as dist, encode, load, save, slug_arg, trip_files
+
 UA = {"User-Agent": "trip-planner/1.0 (personal trip page)", "Accept": "application/json"}
 
 
@@ -30,47 +30,6 @@ def get(url, data=None, timeout=45):
     req = urllib.request.Request(url, data=data, headers=UA)
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.load(r)
-
-
-def encode(points):
-    """Google encoded polyline, precision 5."""
-    out, plat, plon = [], 0, 0
-    for lat, lon in points:
-        ilat, ilon = round(lat * 1e5), round(lon * 1e5)
-        for v in (ilat - plat, ilon - plon):
-            v = ~(v << 1) if v < 0 else v << 1
-            while v >= 0x20:
-                out.append(chr((0x20 | (v & 0x1F)) + 63))
-                v >>= 5
-            out.append(chr(v + 63))
-        plat, plon = ilat, ilon
-    return "".join(out)
-
-
-def decode(s, precision=5):
-    scale = 10 ** precision
-    pts, i, lat, lon = [], 0, 0, 0
-    while i < len(s):
-        vals = []
-        for _ in range(2):
-            shift = res = 0
-            while True:
-                b = ord(s[i]) - 63
-                i += 1
-                res |= (b & 0x1F) << shift
-                shift += 5
-                if b < 0x20:
-                    break
-            vals.append(~(res >> 1) if res & 1 else res >> 1)
-        lat += vals[0]
-        lon += vals[1]
-        pts.append((lat / scale, lon / scale))
-    return pts
-
-
-def dist(a, b):
-    k = math.cos(math.radians((a[0] + b[0]) / 2))
-    return math.hypot((a[0] - b[0]) * 111.2, (a[1] - b[1]) * 111.32 * k)
 
 
 def thin(pts, min_km):
@@ -118,7 +77,7 @@ def transit_route(points):
         url = (
             f"https://api.transitous.org/api/v1/plan?"
             f"fromPlace={lat1},{lon1}&toPlace={lat2},{lon2}"
-            f"&time=2026-12-01T10:00:00Z&numItineraries=3{extra}"
+            f"&time={transit_time()}&numItineraries=3{extra}"
         )
         try:
             j = get(url, timeout=30)
@@ -162,22 +121,17 @@ def transit_route(points):
     return None
 
 
-def resolve_trip_file(args: list[str]) -> Path:
-    root = Path(__file__).resolve().parent.parent
-    slug_args = [a for a in args if not a.startswith("-")]
-    if not slug_args:
-        return root / "docs" / "trip.json"
-    arg = slug_args[0]
-    for cand in (Path(arg), root / "docs" / "trips" / arg / "trip.json", root / "docs" / "static" / arg / "trip.json"):
-        if cand.is_file():
-            return cand
-    return root / "docs" / "trips" / arg / "trip.json"
+def transit_time() -> str:
+    """Transitous only knows timetables near today, and a line's track is the same any day: ask about next Tuesday
+    at 10:00 UTC rather than the trip's own date."""
+    d = date.today() + timedelta(days=(1 - date.today().weekday()) % 7 or 7)
+    return f"{d.isoformat()}T10:00:00Z"
 
 
 def main():
     missing_only = "--missing-only" in sys.argv[1:]
-    trip_path = resolve_trip_file(sys.argv[1:])
-    trip = json.loads(trip_path.read_text(encoding="utf-8"))
+    trip_path, _ = trip_files(slug_arg("usage: python3 scripts/build_routes.py <slug> [--missing-only]"))
+    trip = load(trip_path)
     places = trip["places"]
     ll = lambda x: tuple(places[x]["ll"]) if isinstance(x, str) else tuple(x)
 
@@ -223,7 +177,7 @@ def main():
             print(f"{day['date']} [{mode:5}] {s['path'][0]:>18} → {s['path'][-1]:<18} {km:6.1f} km  {len(pts):4d} pts  {src}")
             time.sleep(0.35)
 
-    trip_path.write_text(json.dumps(trip, indent=2, ensure_ascii=False), encoding="utf-8")
+    save(trip_path, trip)
     print(f"\nUpdated {updated} move geometries -> {trip_path}")
 
 

@@ -1,13 +1,10 @@
 """The live trip plan: the copy the page shows and the chat assistant can change.
 
-The plan lives only in the data folder on the Pi (data/plan/trip.json and en.json), never in the public repo: the
-page fetches it with the access code. An edit made in the chat shows up on everyone's page at once. Every change keeps
-the version before it, so any change can be undone. A whole new version (edited on a laptop, see scripts/plan.sh)
-comes in through replace(), checked the same way and undoable too. scripts/pi-backup-plan.sh keeps a git history of
-the data folder on the Pi itself.
-
-On a fresh data folder the plan starts from docs/trip.json and docs/i18n/en.json if they exist (a local copy, never
-committed), and the server refuses to start without either.
+Each trip's plan lives only in its folder on the server (DATA/trips/<slug>/plan/trip.json and en.json), never in the
+public repo. An edit made in the chat shows up on everyone's page at once. Every change keeps the version before it,
+so any change can be undone. A whole new version (edited on a laptop, see scripts/plan.sh) comes in through replace(),
+checked the same way and undoable too; the first one for a new trip comes in through bootstrap().
+scripts/pi-backup-plan.sh keeps a git history of the data folder on the server itself.
 
 Edits are small operations on paths such as "bookings/odda-stay/cost" or "days/2027-07-19/segs/3/body": a segment
 picks a list item by its "id" or "date", or by its position. Before anything is saved the new plan is checked against
@@ -19,21 +16,24 @@ import copy
 import gzip
 import hashlib
 import json
-import os
 import re
 import secrets
 import time
 from pathlib import Path
 
+from atomic import write_bytes
+
 PLACE = re.compile(r"\[\[([\w-]+)\]\]")
 CJK = re.compile(r"[㐀-鿿]")
+REQUIRED = ("title", "dates", "countries", "places", "days")  # top-level fields every plan has
 MAPS = {"/places", "/countries", "/kinds"}  # objects keyed by id rather than records with fixed fields
 # Chinese/CJK text the page doesn't look up in en.json (place and country names carry their own `en` field)
 NO_EN = {"/places/{}/zh", "/places/{}/local", "/countries/{}/zh", "/countries/{}/local"}
 # fields the page understands that the plan may not use yet: pattern -> {field: kinds}
 EXTRA = {
     "": {
-        "brand": {"str"}, "brandEn": {"str"}, "homeTz": {"str"}, "defaultCurrency": {"str"},
+        "brand": {"str"}, "brandEn": {"str"}, "homeTz": {"str"}, "currencies": {"list"},
+        "airlines": {"dict"}, "transitOps": {"dict"}, "airports": {"dict"},
         "highlights": {"list"}, "guideCities": {"list"}, "chatSuggestions": {"dict", "list"},
         "budget": {"dict"}, "conditions": {"list"}, "entry": {"dict"}, "fx": {"dict"},
         "visibility": {"str"}, "hidden": {"bool"}, "private": {"dict"},
@@ -41,15 +41,15 @@ EXTRA = {
     "/bookings/[]": {"booked": {"bool"}, "who": {"list"}, "opens": {"str"}, "badge": {"str"}, "hot": {"bool"}, "private": {"dict"}},
     "/days/[]": {"options": {"list"}, "tips": {"list"}, "hero": {"str"}, "pace": {"num"}, "paceNote": {"str"}, "bring": {"list"}, "wx": {"str"}, "stayNote": {"str"}, "private": {"dict"}},
     "/days/[]/segs/[]": {
-        "group": {"str"}, "geom": {"str"}, "km": {"num"}, "mins": {"num"}, "private": {"dict"},
+        "group": {"str"}, "geom": {"str"}, "trail": {"list"}, "km": {"num"}, "mins": {"num"}, "private": {"dict"},
         # optional card extras (README: "Card extras"); lists and plain values only, so their insides aren't shape-checked
         "era": {"list"}, "look": {"list"}, "hook": {"str"}, "rules": {"list"}, "notice": {"str"}, "safety": {"list"},
         "roads": {"list"}, "gravel": {"num", "bool"}, "fuel": {"str", "bool"}, "toll": {"str", "bool"}, "wp": {"list"},
-        "line": {"str"}, "fare": {"str"}, "valid": {"num"}, "app": {"str"}, "alight": {"str"}, "board": {"list"}, "cabins": {"list"},
+        "line": {"str"}, "op": {"str"}, "fare": {"str"}, "valid": {"num"}, "app": {"str"}, "alight": {"str"}, "board": {"list"}, "cabins": {"list"},
         "slot": {"str"}, "checkin": {"str"}, "meet": {"str"}, "incl": {"list"}, "bring": {"list"}, "minAge": {"num"},
         "dishes": {"list"}, "hours": {"list"}, "order": {"str"}, "say": {"list"}, "cps": {"list"},
     },
-    "/days/[]/options/[]": {"geom": {"str"}, "private": {"dict"}},
+    "/days/[]/options/[]": {"geom": {"str"}, "trail": {"list"}, "private": {"dict"}},
     "/places/{}": {"story": {"list"}, "guide": {"list"}, "guideSrc": {"list"}, "gid": {"str"}, "isCity": {"bool"}, "utility": {"bool"}, "code": {"str"}, "c": {"str"}, "tagline": {"str"},
                     "era": {"list"}, "look": {"list"}, "hook": {"str"}, "rules": {"list"}, "notice": {"str"}, "safety": {"list"}, "private": {"dict"}},
     "/places/{}/photos/[]": {"license": {"str"}},
@@ -302,23 +302,24 @@ def apply_op(root: dict, op: str, path: str, value=None) -> None:
 # ---------- the store ----------
 
 class Plan:
-    def __init__(self, data_dir: Path, docs: Path, seed_trip: Path | None = None, seed_en: Path | None = None):
+    def __init__(self, data_dir: Path, seed_trip: Path | None = None, seed_en: Path | None = None):
+        """The plan in `data_dir`/plan. A trip that has none yet starts from `seed_trip`/`seed_en` (a copy pulled to a
+        laptop, for a local run)."""
         self.dir = data_dir / "plan"
         (self.dir / "snapshots").mkdir(parents=True, exist_ok=True)
         self.trip_file, self.en_file = self.dir / "trip.json", self.dir / "en.json"
-        self.repo_trip = seed_trip or (docs / "trip.json")
-        self.repo_en = seed_en or (docs / "i18n" / "en.json")
+        self.seed_trip, self.seed_en = seed_trip, seed_en
         self.log_file = self.dir / "history.jsonl"
         self._seed()
         self._load()
         self.shape = derive_shape(self.trip)
 
     @classmethod
-    def bootstrap(cls, data_dir: Path, docs: Path, trip: dict, en: dict, summary: str = "", validate=None) -> "Plan":
+    def bootstrap(cls, data_dir: Path, trip: dict, en: dict, summary: str = "", validate=None) -> "Plan":
         """Validate and initialize a brand-new trip folder from uploaded JSON (`scripts/plan.sh push ... <slug>`)."""
         if not isinstance(trip, dict) or not isinstance(en, dict):
             raise PlanError("trip and en must both be objects")
-        for req in ("title", "dates", "countries", "places", "days"):
+        for req in REQUIRED:
             if req not in trip:
                 raise PlanError(f"missing required top-level field: {req}")
         shape = derive_shape(trip)
@@ -335,15 +336,13 @@ class Plan:
             raise PlanError("Cannot initialize plan:\n- " + "\n- ".join(errors[:25]))
         plan_dir = data_dir / "plan"
         (plan_dir / "snapshots").mkdir(parents=True, exist_ok=True)
-        for path, raw in ((plan_dir / "trip.json", dumps(trip).encode()), (plan_dir / "en.json", dumps(en).encode())):
-            tmp = path.with_suffix(".tmp")
-            tmp.write_bytes(raw)
-            os.replace(tmp, path)
+        write_bytes(plan_dir / "trip.json", dumps(trip).encode())
+        write_bytes(plan_dir / "en.json", dumps(en).encode())
         cid = f"{int(time.time()):x}{secrets.token_hex(2)}"
         with (plan_dir / "history.jsonl").open("a") as f:
             f.write(json.dumps({"id": cid, "ts": time.time(), "by": "laptop", "kind": "start",
                                 "summary": summary or "Initialized plan"}, ensure_ascii=False) + "\n")
-        return cls(data_dir, docs)
+        return cls(data_dir)
 
     # files
     @staticmethod
@@ -354,10 +353,8 @@ class Plan:
         return self.trip_file.read_bytes(), self.en_file.read_bytes()
 
     def _write(self, trip: bytes, en: bytes) -> None:
-        for path, data in ((self.trip_file, trip), (self.en_file, en)):
-            tmp = path.with_suffix(".tmp")
-            tmp.write_bytes(data)
-            os.replace(tmp, path)
+        write_bytes(self.trip_file, trip)
+        write_bytes(self.en_file, en)
 
     def _load(self) -> None:
         t, e = self._live_bytes()
@@ -367,9 +364,9 @@ class Plan:
     def _seed(self) -> None:
         if self.trip_file.exists() and self.en_file.exists():
             return
-        if not self.repo_trip.exists():
-            raise SystemExit(f"No plan in {self.dir}: copy trip.json and en.json there (or into docs/ for a local run).")
-        self._write(self.repo_trip.read_bytes(), self.repo_en.read_bytes() if self.repo_en.exists() else b"{}")
+        if not (self.seed_trip and self.seed_trip.exists()):
+            raise FileNotFoundError(f"No plan in {self.dir}")
+        self._write(self.seed_trip.read_bytes(), self.seed_en.read_bytes() if self.seed_en and self.seed_en.exists() else b"{}")
         self._log({"id": self._id(), "ts": time.time(), "by": "", "kind": "start", "summary": "Started from a local copy of the plan"})
 
     def _id(self) -> str:
@@ -622,10 +619,11 @@ class Plan:
         v = resolve(self.trip, path)
         if not path.strip("/"):  # an outline instead of the whole plan
             v = {k: (f"{len(x)} items" if isinstance(x, (list, dict)) else x) for k, x in self.trip.items()}
-            v["days"] = [d["date"] for d in self.trip["days"]]
-            v["bookings"] = [b["id"] for b in self.trip["bookings"]]
-            v["places"] = {k: p.get("zh") or p.get("en") for k, p in self.trip["places"].items()}
-            v["prep"] = [c.get("id") for c in self.trip["prep"]]
-            v["legs"] = [(i, l.get("title")) for i, l in enumerate(self.trip["legs"])]
+            t = self.trip
+            v["days"] = [d["date"] for d in t["days"]]
+            v["bookings"] = [b["id"] for b in t.get("bookings", [])]
+            v["places"] = {k: p.get("zh") or p.get("en") for k, p in t["places"].items()}
+            v["prep"] = [c.get("id") for c in t.get("prep", [])]
+            v["legs"] = [(i, leg.get("title")) for i, leg in enumerate(t.get("legs", []))]
         en = {s: self.en[s] for s in sorted(zh_strings(v)) if s in self.en}
         return {"path": path, "value": v, "en": en}

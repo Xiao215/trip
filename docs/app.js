@@ -3,7 +3,7 @@
 /* Editorial Travel & Route Planner — Data-Driven Frontend
  * Views: Overview (#all), Itinerary / Day (#YYYY-MM-DD), Guide (#guide), Photos (#photos), Prep (#prep), Ledger (#money).
  * Zero trip-specific hardcoding: every route, place, highlight, city portrait, visa profile,
- * currency set, climate label, and assistant prompt derives from docs/trip.json (+ docs/i18n/en.json).
+ * currency set, climate label, and assistant prompt derives from the trip's plan (trip.json + its English, en.json).
  */
 
 var CFG=window.TRIP_CONFIG||{};
@@ -78,7 +78,7 @@ function along(pts,f){
 function nowIn(tz){var p={};new Intl.DateTimeFormat("en-CA",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date()).forEach(function(x){p[x.type]=x.value;});
   return {date:p.year+"-"+p.month+"-"+p.day,mins:+p.hour*60+ +p.minute};}
 function browserTz(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";}catch(e){return "UTC";}}
-function homeToday(){var tz=CFG.homeTz||(T&&T.homeTz)||browserTz();try{return nowIn(tz).date;}catch(e){return new Date().toISOString().slice(0,10);}}
+function homeToday(){var tz=(T&&T.homeTz)||browserTz();try{return nowIn(tz).date;}catch(e){return new Date().toISOString().slice(0,10);}}
 function daysBetween(a,b){return Math.round((Date.parse(b+"T12:00:00Z")-Date.parse(a+"T12:00:00Z"))/864e5);}
 function addDays(d,n){return new Date(Date.parse(d+"T12:00:00Z")+n*864e5).toISOString().slice(0,10);}
 function wkday(d){return new Date(d+"T12:00:00Z").getUTCDay();}
@@ -120,15 +120,12 @@ function normEnPunct(s){return en()?String(s).replace(/、/g,", "):String(s);}
 function L(s){if(s==null)return "";var r=en()&&EN[s]!=null?EN[s]:en()&&GEN[s]!=null?GEN[s]:s;return normEnPunct(r);}
 
 var UIEN={
-  "私享行程链接":"PRIVATE ITINERARY","打开专属行程":"Open your itinerary",
-  "请打开同行人分享的专属行程链接，或输入行程代号进入。":"Open the direct link shared with your group, or enter your trip ID below.",
-  "我们的旅行":"Our trips","全部行程":"All trips","载入中…":"Loading…","请打开同行人分享的行程链接。":"Open the trip link your group shared.","暂时还没有行程。":"No trips yet.","已结束":"Finished","进行中":"Happening now","还有 {n} 天":"in {n} days","{n} 天":"{n} days","行程代号":"Trip ID","前往":"Open","找不到该行程，请检查链接或行程代号。":"Trip not found. Check your link or trip ID.",
-  "该行程尚未配置独立访问码。":"Access code has not been configured for this trip yet.",
+  "我们的旅行":"Our trips","全部行程":"All trips","载入中…":"Loading…","请打开同行人分享的行程链接。":"Open the trip link your group shared.","暂时还没有行程。":"No trips yet.","已结束":"Finished","进行中":"Happening now","还有 {n} 天":"in {n} days","{n} 天":"{n} days","行程代号":"Trip ID","找不到该行程，请检查链接或行程代号。":"Trip not found. Check your link or trip ID.",
   "总览":"Overview","行程":"Itinerary","风物":"Guide","影像":"Photos","准备":"Prep","账本":"Ledger",
   "城市与风物志":"CITIES & DEEP-DIVES","沿途城市与风物深读":"Cities, History & Stories","沿途风物与人文深读":"Landmarks, History & Stories",
   "01 / 沿途城市志":"01 / CITIES ALONG THE ROUTE","沿途 {c} 座城市画像":"{c} Cities Along the Route",
   "01 / 地标与自然专页":"01 / LANDMARK STORIES","02 / 地标与自然专页":"02 / LANDMARK STORIES","重点地标 · 历史与人文故事":"Landmarks, History & Local Lore",
-  "阅读城市专页 →":"Read city guide →","阅读深度专页 →":"Read full story →","阅读深度专页":"Read full story","深度专页":"Full story",
+  "阅读城市专页 →":"Read city guide →","阅读深度专页":"Read full story","深度专页":"Full story",
   "{n} 篇专题":"{n} chapters","正在下载…":"Downloading…","目录":"Contents","全文需联网载入一次；这里先显示简介。":"The full story needs a connection once; showing the summary for now.","已缓存 {a} / {b} 篇深度专页":"{a} / {b} full stories saved offline","下载全部深度专页":"Save all full stories","资料来源 · {n}":"Sources · {n}","约 {n} 分钟读完":"{n} min read","← 返回风物志":"← All guides","← 返回 {d} 行程":"← Back to {d}",
   "在本趟行程中":"IN YOUR ITINERARY","本城及周边深度专页":"Deep-Dive Stops in This Region",
   "上一篇":"Previous","下一篇":"Next","{c} 座城市 · {n} 处深度考据与人文故事":"{c} cities · {n} deep-dive place stories","{n} 处深度考据与人文故事":"{n} deep-dive place stories",
@@ -152,40 +149,39 @@ var UIEN={
   "地图":"Map","行程地图":"Trip map","地图控制":"Map controls","看全天 / 全程":"Reset map view","在 Google 地图打开":"Open in Google Maps",
   "照片查看":"Photo viewer","关闭":"Close","上一张":"Previous","下一张":"Next",
   "行程助手":"Trip assistant","所有对话":"All chats","新对话":"New chat","关闭（Esc）":"Close (Esc)",
-  "访问码":"Access code","验证":"Verify","输入访问码":"Enter access code",
   "添加收据或图片":"Attach receipt or photo","添加收据或截图":"Attach receipt or screenshot",
   "提问或发张小票记账…":"Ask about the itinerary, or attach a receipt…","输入问题":"Message trip assistant",
   "浏览每日行程":"Explore itinerary","查看今日行程":"Open today's schedule",
-  "全部预订":"Bookings","影像 · {n}":"Photos · {n}","距离出发 {n} 天":"{n}d to go","明天出发":"Departs tomorrow","旅途第 {n} 天":"Day {n} on the road",
+  "全部预订":"Bookings",
   "行程跨度":"Trip span","{d} 天 · {c} 国":"{d}d · {c} countries","{d} 天":"{d} days","{n} 晚 · {u} 种货币":"{n} nights · {u} currencies",
   "公路自驾":"Road trip","城际交通":"Transit legs","约 {h} 小时车程 · {s} 段":"~{h}h · {s} drives","{s} 段大交通":"{s} transit legs",
   "航海与铁道":"Air, sea & rail","{f} 航班 · {b} 渡轮":"{f} flights · {b} ferries","{f} 趟航班":"{f} flights","{t} 趟火车 · 1 晚过夜邮轮":"{t} rail legs · 1n ship","{t} 趟火车":"{t} rail legs",
-  "徒步与冰川":"Trails & ice","户外与奇观":"Trails & nature","{h} 段徒步":"{h} hikes","{n} 处自然风物":"{n} outdoor stops","{w} 座瀑布 · {g} 处冰川":"{w} waterfalls · {g} glaciers",
+  "徒步与冰川":"Trails & ice","{n} 改了行程":"{n} updated the plan","行程已更新":"Plan updated","户外与奇观":"Trails & nature","{h} 段徒步":"{h} hikes","{n} 处自然风物":"{n} outdoor stops","徒步与户外":"Trails & outdoors","{w} 座瀑布":"{w} waterfalls","{g} 处冰川":"{g} glaciers",
   "最北纬度":"Northernmost","最南纬度":"Southernmost","纬度跨度":"Latitude span",
   "{p} · 距北极圈 {k} km":"{p} · {k} km to 66.6°N","{p} · 北极圈以北 {k} km":"{p} · {k} km N of 66.6°N",
   "盛夏日照":"Summer daylight","沿途日照":"Daylight hours","最长白昼 {t}（{d}）":"Peak {t} ({d})",
   "{d} 天 · {n} 晚（{s} 晚住宿 + 1 晚过夜邮轮） · 自驾 {k} km · {f} 趟航班 · {b} 趟渡轮":"{d} days · {n} nights ({s} stays + 1 overnight ferry) · {k} km driving · {f} flights · {b} ferries",
   "{d} 天 · {n} 晚 · 自驾 {k} km · {f} 趟航班":"{d} days · {n} nights · {k} km driving · {f} flights",
   "{d} 天 · {n} 晚 · {f} 趟航班 · {t} 趟火车":"{d} days · {n} nights · {f} flights · {t} rail legs",
-  "进入该段 →":"Open leg →","吃饭付钱":"Eating out & paying","展开详情":"Details","规划中":"Being planned","草案":"Draft","当日返程":"Fly home",
-  "住 ":"Stay: ","不挪地方":"Local day","无自驾":"No driving","{n} 处站点":"{n} stops",
+  "进入该段 →":"Open leg →","吃饭付钱":"Eating out & paying","展开详情":"Details","规划中":"Being planned","当日返程":"Fly home",
+  "住 ":"Stay: ","不挪地方":"Local day",
   "节奏":"PACE","轻松":"Easy","适中":"Moderate","很满":"Full",
   "开车 {t}":"{t} drive","走路 {t}":"{t} walk","在路上 {t}":"{t} transit","{t} 出发":"dep {t}","{t} 结束":"ends {t}",
   "连续 {n} 天高强度（{a}–{b}）":"{n} consecutive full days ({a}–{b})",
   "预订与截止日":"Bookings & deadlines","已订 {a} / {b}":"{a} / {b} booked","查看全部预订与清单 →":"All bookings & checklists →",
-  "{h} 项抢手 · {l} 项待开放":"{h} priority · {l} opening later","点击色条查看分项占比":"Click a color bar to inspect share",
-  "开放预订":"Open now","尽早":"ASAP","{n} 天后开放":"Opens in {n}d","明天开放":"Opens tomorrow","今天开放":"Opens today",
+  "{h} 项抢手 · {l} 项待开放":"{h} priority · {l} opening later",
+  "开放预订":"Open now","尽早":"ASAP","今天开放":"Opens today",
   "人均费用估算":"Estimated cost per person","{n}人":"{n}p","约 {a}–{b} / 天 · {c}":"~{a}–{b}/day · {c}",
   "机票与邮轮":"Flights & ferry","机票与长途交通":"Flights & transit","{n} 晚住宿（另 1 晚邮轮）":"{n}n stays (+1n ferry)","{n} 晚住宿":"{n}n stays",
   "租车与油费 ÷{n}":"Car & fuel ÷{n}","城际与市内交通":"Local & rail transit","餐饮与超市":"Food & groceries","门票与活动":"Tours & activities",
   "打开共享账本 →":"Open shared ledger →","已记 {n} 笔 · 共 {t}":"{n} logged · {t}",
-  "第 {i} / {n} 天":"DAY {i} OF {n}","天气":"Weather","日照":"Daylight","交通":"Transit","户外":"Outdoors","住宿":"Stay",
+  "天气":"Weather","日照":"Daylight","交通":"Transit","户外":"Outdoors","住宿":"Stay",
   "约 {n} 天有雨":"~{n} rainy days","风速 {n} m/s":"Wind {n} m/s","降水 {n}%":"{n}% rain","极昼":"Midnight sun","极夜":"Polar night",
   "注意":"HEADS-UP","带上":"BRING","提前几天订":"BOOK DAYS AHEAD","已订":"Booked","待订":"Open",
   "{n} 个节点":"{n} STOPS","现在":"NOW","直飞":"Nonstop","官网":"Official site","导航":"Directions","询问助手":"Ask assistant",
   "背景与考据":"Background","小贴士":"Tips","营业时间":"Hours","问助手":"Ask","可选":"Optional","回到起点":"loop to start","步行路线":"Walking route","{n} 站":"{n} stops","步行 {t}":"{t} walk","地铁":"Metro","电车":"Tram",
   "第 {i} 天 / {n}":"Day {i} / {n}",
-  "{d} 天 {n} 晚":"{d} days, {n} nights","天后出发":"days to go","天后出发 ":"day to go","旅途中 · 第几天":"on the road",
+  "{d} 天 {n} 晚":"{d} days, {n} nights","{d} 天 1 晚":"{d} days, 1 night","天后出发":"days to go","天后出发 ":"day to go","旅途中 · 第几天":"on the road",
   "{d}起开放（{n} 天后）":"opens {d} (in {n} days)","下一件事":"Next up","另有 {n} 项预订还没完成。":"{n} more bookings still open.",
   "全部 {n} 项预订已完成":"All {n} bookings done","打开准备清单":"Open prep list","{n} 张":"{n} photos","沿途风物影像志":"Photo archive","住":"Stay in","连住第 {i} 晚":"night {i} here","连住 {n} 晚":"{n} nights here",
   "{d} 开放":"Opens {d}","何时订":"When to book","全程":"Whole trip","还有 {n} 天":"in {n} days","明天":"tomorrow","今天":"today",
@@ -200,9 +196,8 @@ var UIEN={
   "选择护照以查看对应的签证与入境步骤":"Choose your passport for visa & entry steps",
   "选护照":"Pick passport",
   "查看对应预订 →":"Open booking →",
-  "现在可订":"Do now","稍后开放":"Opens later","已完成":"Booked",
+  "现在可订":"Do now","已完成":"Booked",
   "打开 {w}":"Open {w}","标记已订":"Mark booked","取消已订":"Unmark booked","全员已订":"Booked (shared)","展开步骤":"All steps",
-  "暂无该分类下的预订项目。":"No bookings in this filter.","显示全部预订 →":"Show all bookings →",
   "当地":"LOCAL","当地货币":"Local currency","按原价显示，不换算":"Original currencies as written","汇率约数 · {d}":"Approx. rates · {d}","汇率为约数":"Approximate rates",
   "已缓存 {a} / {b} 张高清照片":"{a} / {b} offline photos cached","正在下载 {a} / {b}…":"Downloading {a} / {b}…","下载离线照片（约 {m} MB）":"Cache photos offline (~{m} MB)",
   "{n} 张下载失败，联网后可重试":"{n} failed; retry with a stronger connection",
@@ -210,8 +205,7 @@ var UIEN={
   "地图底图与行程助手需联网；出发前建议在 Google Maps 下载沿途离线地图":"Interactive map tiles and assistant need signal; download offline maps along the route in Google Maps before departure",
   "资料来源：":"Sources: ","天气数据：Open-Meteo":"Weather: Open-Meteo",
   "按 {c} 折算结算":"Settled in {c}",
-  "共享账本需要行程访问码才能同步团队账目。":"Shared group ledger requires your trip access code to sync expenses.",
-  "解锁账本":"Unlock ledger","验证中…":"Checking…","访问码不正确。":"Incorrect access code.","无法连接行程服务器。":"Cannot reach the trip server.",
+  "无法连接行程服务器。":"Cannot reach the trip server.",
   "离线模式：显示上次同步记录；新记账目将在联网后自动同步。":"Offline: showing last synced ledger; new entries queue locally and sync when online.",
   "{n} 笔改动等待同步":"{n} change(s) waiting to sync",
   "同行成员":"Travelers","+ 添加成员":"+ Add name","添加":"Add",
@@ -238,14 +232,12 @@ var UIEN={
   "{d}营业时间待查":"{d} hours unknown","休息":"closed","营业时间 · 你 {t} 到":"Hours · you arrive {t}","招牌":"Signature","菜品示意照片":"Photos show the dish, not this restaurant",
   "给店员看":"Show the staff","怎么点":"How to order","沿途节点":"Along the way","最晚折返":"Turn back by","这时还没到最远点就往回走，{t} 能回到起点":"Not at the farthest point by then? Head back to make {t}",
   "时间不够":"Not enough time","按计划时间走不到 {p} 再回来":"The planned time isn't enough to reach {p} and back",
-  "同行人解锁":"Group access","分享与权限":"Share & access","同行人":"Group","公开视图":"Public",
-  "公开链接":"Public link","仅行程 · 免密码":"Itinerary only, no password",
-  "同行人链接":"Group link","点开自动解锁":"Auto-unlocks all details",
-  "已复制":"Copied","清除本机密码":"Forget access code","解锁":"Unlock",
+  "同行人":"Group","公开视图":"Public",
+  "公开链接":"Public link",
+  "已复制":"Copied","清除本机密码":"Forget access code",
   "登录":"Sign in","同行人登录":"Group sign-in","账号与分享":"Account & sharing","我":"Me","管理员":"Owner","访客":"Guest",
   "你还不是这个行程的成员。请向行程管理员要一个邀请链接。":"You're not on this trip's member list yet. Ask the trip owner for an invite link.",
-  "这台设备用访问码解锁。改用 Google 登录，记账和改行程时会记下你的名字。":"This device is unlocked with the shared code. Sign in with Google so expenses and plan changes carry your name.",
-  "用 Google 登录":"Sign in with Google","只看行程 · 不用登录":"Itinerary only, no sign-in","邀请同行人":"Invite someone",
+  "只看行程 · 不用登录":"Itinerary only, no sign-in","邀请同行人":"Invite someone",
   "复制邀请链接 · 14 天内有效":"Copies an invite link, valid 14 days","成员":"Members","查看、添加或移除":"View, add or remove",
   "退出登录":"Sign out","链接":"Link","还没登录过":"hasn't signed in yet","移除":"Remove","加邮箱（Gmail）":"Add an email (Gmail)",
   "邮箱":"Email","添加":"Add","载入中…":"Loading…","生成中…":"Creating…","已复制 · 14 天内、最多 10 人可用":"Copied · valid 14 days, up to 10 people",
@@ -261,23 +253,23 @@ var UIEN={
   "网络可能不稳定，换个网络或稍后再试。":"The network is unstable. Try another network, or try again later.",
   "离线":"Offline","你现在没有联网":"You're offline","这台设备上还没有保存过这个行程。联网后页面会自动重新载入。":"This trip hasn't been saved on this device yet. The page will reload by itself once you're back online.",
   "找不到行程":"Not found","找不到这个行程":"We couldn't find this trip","链接可能不完整，或者行程已经改名。请检查链接，或向发链接的人要一个新的。":"The link may be incomplete, or the trip was renamed. Check the link, or ask whoever sent it for a new one.",
-  "查看全部行程":"See all trips","重试":"Try again","隐私说明":"Privacy","复制下面的链接":"Copy the link below","测试登录":"Test sign-in","有访问码？":"Have an access code?","进入":"Enter",
+  "查看全部行程":"See all trips","重试":"Try again","隐私说明":"Privacy","复制下面的链接":"Copy the link below","测试登录":"Test sign-in","进入":"Enter",
   "先看看公开行程":"Just look at the itinerary","先不登录":"Not now","这个服务器还没有开启 Google 登录。":"Google sign-in isn't set up on this server yet.",
   "无法载入 Google 登录，请检查网络后重试。":"Couldn't load Google sign-in. Check your connection and try again.",
   "邀请链接已失效，请向行程管理员要新的。":"This invite link has expired. Ask the trip owner for a new one.",
   "你还不是这个行程的成员，请向行程管理员要邀请链接。":"You're not a member of this trip yet. Ask the trip owner for an invite link.",
   "欢迎，{n}":"Welcome, {n}","已登录。你还不是这个行程的成员，需要邀请链接。":"Signed in. You're not on this trip yet; you'll need an invite link.",
-  "登录已过期，请重新登录。":"Your sign-in expired. Please sign in again.","请先登录后再提问。":"Sign in to ask the assistant.",
+  "登录已过期，请重新登录。":"Your sign-in expired. Please sign in again.",
   "登录后才能用行程助手。":"Sign in to use the trip assistant.","公开行程":"Shared itinerary","这是分享给大家看的行程":"This is the itinerary we're sharing",
   "路线、每天的安排、攻略和照片都在这里。预订、账本和行程助手只给同行人看。":"The route, each day's plan, guides and photos are all here. Bookings, the expense log and the trip assistant are for the people on the trip.",
-  "已解锁完整行程":"Group details unlocked","邀请链接已失效，当前以访客视图浏览":"Invite link expired — showing public itinerary",
+  "邀请链接已失效，当前以访客视图浏览":"Invite link expired — showing public itinerary",
   "私密预订详情":"Private booking details","仅同行人可见":"Group only","编辑":"Edit","完成":"Done",
   "+ 添加确认号 / 凭证":"+ Add confirmation / voucher","确认号 / PNR":"Confirmation / PNR",
   "预订平台 / 供应商":"Provider / Hotel / Airline","实付金额":"Exact paid",
   "免费取消截止":"Cancellation deadline","准确地址":"Exact address",
   "入住 / 取车 / 门禁说明":"Check-in / Pickup / Access","私密备注":"Private notes",
   "保存":"Save","保存中…":"Saving…","取消":"Cancel","上传 PDF / 截图":"Upload PDF / photo",
-  "上传中…":"Uploading…","凭证附件":"Attached vouchers","私密预订凭证":"Private voucher",
+  "上传中…":"Uploading…","私密预订凭证":"Private voucher",
   "复制":"Copy","已复制确认号":"Confirmation number copied","已保存私密预订详情":"Saved private booking details",
   "文件不能超过 10 MB。":"File must be 10 MB or smaller.","仅支持 PDF 或图片文件。":"Only PDF or image files are supported.",
   "上传失败，请稍后重试。":"Upload failed. Please try again.","保存失败，请检查网络连接。":"Save failed. Check your connection.",
@@ -334,7 +326,7 @@ function tripCurrencies(){
   return out;
 }
 
-var CUR=["CAD","CNY","USD","EUR"].indexOf(store("nt-cur"))>=0?store("nt-cur"):"local";
+var CUR=/^[A-Z]{3}$/.test(store("nt-cur")||"")?store("nt-cur"):"local";
 var FX=null,FXAT=null;
 var CSYM={CAD:"C$",CNY:"¥",USD:"US$",EUR:"€",GBP:"£",JPY:"JP¥",AUD:"A$",NZD:"NZ$",CHF:"CHF ",HKD:"HK$",SGD:"S$"};
 var MSYM={CAD:"C$",USD:"US$",CNY:"¥",EUR:"€",GBP:"£",JPY:"JP¥",AUD:"A$",NZD:"NZ$",HKD:"HK$",SGD:"S$"};
@@ -375,7 +367,7 @@ function curContext(){
   }).join(", ")+")";
 }
 function loadFx(){
-  var fallback=Object.assign({USD:1,EUR:0.9,CAD:1.4,CNY:7.1,GBP:0.78,JPY:150,PLN:3.92},(T.fx||{}).rates||{});
+  var fallback=Object.assign({USD:1,EUR:0.9,CAD:1.4,CNY:7.1,GBP:0.78,JPY:150},(T.fx||{}).rates||{});
   var c=store("nt-fx");if(c&&Date.now()-c.t<12*36e5){FX=Object.assign({},fallback,c.rates);FXAT=c.t;return;}
   FX=fallback;FXAT=T.fx&&T.fx.date?Date.parse(T.fx.date+"T12:00:00Z"):null;
   fetch("https://open.er-api.com/v6/latest/USD").then(function(r){return r.ok?r.json():Promise.reject();}).then(function(j){
@@ -562,8 +554,8 @@ function index(trip){
   T=trip;
   T.places=T.places||{};T.countries=T.countries||{};T.legs=T.legs||[];T.days=T.days||[];
   T.bookings=T.bookings||[];T.prep=T.prep||[];T.sources=T.sources||[];
-  if(T.airlines)Object.assign(AIRLINES,T.airlines);
-  if(T.transitOps)Object.assign(TRANSIT_OPS,T.transitOps);
+  AIRLINES=Object.assign({},AIRLINES_BUILTIN,T.airlines);
+  TRANSIT_OPS=Object.assign({},TRANSIT_OPS_BUILTIN,T.transitOps);
   N={};GPID={};DATES=[];BYDATE={};PACE={};UTIL_CACHE=null;STAY_SET={};SCENIC_SET={};
   Object.keys(T.places).forEach(function(k){N[k]=T.places[k].ll;if(T.places[k].gid)GPID[k]=T.places[k].gid;});
   for(var d=T.dates.start;d<=T.dates.end;d=addDays(d,1))DATES.push(d);
@@ -595,7 +587,7 @@ function boot(trip){
   setView(view,date);
   loadMap();
   if(!isGuest()&&backendAvailable()&&hasCreds())loadVault();
-  if(OUT.length&&auth().code())flush();
+  if(OUT.length&&hasCreds())flush();
   paintOnline();
   setInterval(function(){if(state.view==="day"&&liveDate()===state.date)renderGlance();},60000);
   window.addEventListener("hashchange",function(){
@@ -773,7 +765,7 @@ function renderHeader(){
   $("eyebrow").hidden=!multi||!ttl;
   $("title").textContent=multi?cNames.join("\u00a0· "):(ttl||cNames[0]||"");
   var d0=T.dates.start,d1=T.dates.end;
-  $("ovDates").textContent=cnDate(d0)+" – "+cnDate(d1)+(en()?", "+d1.slice(0,4):"")+" · "+U("{d} 天 {n} 晚",{d:S.days,n:S.nights});
+  $("ovDates").textContent=cnDate(d0)+" – "+cnDate(d1)+(en()?", "+d1.slice(0,4):"")+" · "+U(S.nights===1?"{d} 天 1 晚":"{d} 天 {n} 晚",{d:S.days,n:S.nights});
   $("lede").innerHTML=tx(T.lede);
   $("lede").hidden=!T.lede;
 
@@ -836,15 +828,16 @@ function renderFunNums(){
   }
 
   var mStart=+T.dates.start.slice(5,7)||7;
-  var isSummer=(S.maxLat>=0&&mStart>=5&&mStart<=8)||(S.minLat<0&&(mStart>=11||mStart<=2));
+  var isSummer=(S.maxLat>=0&&mStart>=6&&mStart<=8)||(S.minLat<0&&(mStart===12||mStart<=2));
   var roadTile=S.driveCnt>0
     ?{cls:"ice",ic:ICON.drive,act:'data-scroll="routeSec"',lbl:U("公路自驾"),val:S.driveKm.toLocaleString("en-US")+" km",sub:U("约 {h} 小时车程 · {s} 段",{h:S.driveHrs,s:S.driveCnt})}
     :{cls:"ice",ic:ICON.train,act:'data-scroll="routeSec"',lbl:U("城际交通"),val:(S.flights+S.ferries+S.trains+S.buses)+"",sub:U("{s} 段大交通",{s:S.flights+S.ferries+S.trains+S.buses})};
   var seaVal=S.ferries>0?U("{f} 航班 · {b} 渡轮",{f:S.flights,b:S.ferries}):U("{f} 趟航班",{f:S.flights});
   var seaSub=S.overnightCruise?U("{t} 趟火车 · 1 晚过夜邮轮",{t:S.trains}):U("{t} 趟火车",{t:S.trains});
-  var natureSub=(S.falls||S.glaciers)?U("{w} 座瀑布 · {g} 处冰川",{w:S.falls,g:S.glaciers}):U("{n} 处自然风物",{n:S.outdoorStops});
+  var natureBits=[S.falls?U("{w} 座瀑布",{w:S.falls}):"",S.glaciers?U("{g} 处冰川",{g:S.glaciers}):""].filter(Boolean);
+  var natureSub=natureBits.length?natureBits.join(" · "):U("{n} 处自然风物",{n:S.outdoorStops});
   var natureTile=(S.hikes||S.falls||S.glaciers)
-    ?{cls:"moss",ic:ICON.peak,act:'data-scroll="jewelsSec"',lbl:U("徒步与冰川"),val:U("{h} 段徒步",{h:S.hikes}),sub:natureSub}
+    ?{cls:"moss",ic:ICON.peak,act:'data-scroll="jewelsSec"',lbl:S.glaciers?U("徒步与冰川"):U("徒步与户外"),val:U("{h} 段徒步",{h:S.hikes}),sub:natureSub}
     :{cls:"moss",ic:ICON.peak,act:'data-scroll="jewelsSec"',lbl:U("户外与奇观"),val:U("{n} 处自然风物",{n:S.outdoorStops}),sub:""};
 
   var nPh=archivePhotos(false).length;
@@ -1621,7 +1614,7 @@ function segBookings(s){
   });
 }
 function bkOwner(w,stops){
-  function grams(t){t=String(L(t)).replace(/\[\[[\w-]+\]\]/g," ").toLowerCase();var g={};for(var i=0;i<t.length-1;i++){var p=t.substr(i,2);if(!/\s|[（）()·,，、]/.test(p))g[p]=1;}return g;}
+  function grams(t){t=String(L(t)).replace(/\[\[[\w-]+\]\]/g," ").toLowerCase();var g={};for(var i=0;i<t.length-1;i++){var p=t.slice(i,i+2);if(!/\s|[（）()·,，、]/.test(p))g[p]=1;}return g;}
   var bg=grams(w),best=stops[0],top=0;
   stops.forEach(function(x){var g=grams(x.name||""),n=0;for(var k in g)if(bg[k])n++;if(n>top){top=n;best=x;}});
   return best;
@@ -1778,7 +1771,7 @@ function rideInfo(s){
   if(s.mode==="flight"){
     var al=detectAirlines(s.note||"");
     if(al.length)r.op='<span class="mv-al">'+al.map(function(c){return airlineBadge(c,"","mv-logo");}).join("")+esc(al.map(function(c){return AIRLINES[c].name;}).join(" / "))+'</span>';
-  }else if(info&&(s.op||detectTransitOp(s.mode,s.note))){
+  }else if(info&&(s.op||detectTransitOp(s))){
     r.op='<span class="mv-al"><span class="mv-logo code" style="--al:'+esc(info.color)+'">'+esc(info.badge)+'</span>'+esc(info.airline)+'</span>';
   }
   return r;
@@ -1982,9 +1975,9 @@ function driveStrip(D){
 function transitInfo(s){
   if(s.t!=="move"||!/^(train|metro|tram|bus|ferry)$/.test(s.mode))return null;
   var n=String(s.note||""),o={line:s.line||"",fare:s.fare||"",valid:s.valid||0,app:s.app||"",alight:s.alight||""};
-  if(!o.fare){var m=n.match(/单程票?[^，,；;。（(]*?((?:US\$|€|£)\s?[\d.,]+|[\d.,]+\s?(?:DKK|SEK|NOK|EUR|ISK|PLN))/);if(m)o.fare=m[1].trim();}
+  if(!o.fare){var m=n.match(FARE_RE);if(m)o.fare=m[1].replace(/^~/,"").trim();}
   if(!o.valid){var v=n.match(/(\d{2,3})\s*分钟内[^，,；;。]*?(?:换乘|有效)/);if(v)o.valid=+v[1];}
-  if(!o.line){var l=n.match(/\b(M\d)\b/);if(l)o.line=l[1];}
+  if(!o.line){var l=n.match(/\b(M\d{1,2})\b/);if(l)o.line=l[1];}
   return o.fare||o.valid||o.line||o.app||o.alight?o:null;
 }
 function farePill(o){
@@ -2632,7 +2625,7 @@ function placeMap(anchor,home){
 if(wide.addEventListener)wide.addEventListener("change",function(){placeMap();if(lMap)setTimeout(function(){lMap.invalidateSize();fitView();},50);});
 
 /* ---------- Airlines, Transit Operators & Boarding-Pass Cards ---------- */
-var AIRLINES={
+var AIRLINES_BUILTIN={
   FI:{name:"Icelandair",logo:"img/airlines/FI.png",color:"#00468B",re:/icelandair|冰岛航空/i},
   BA:{name:"British Airways",logo:"img/airlines/BA.png",color:"#C8102E",re:/british\s*airways|英航/i},
   SK:{name:"SAS",logo:"img/airlines/SK.png",color:"#00205B",re:/\bsas\b|斯堪的纳维亚/i},
@@ -2698,7 +2691,7 @@ function iataCity(code){
 }
 function airlineBadge(code,alt,cls){
   var al=AIRLINES[code],c=cls||"fl-logo";
-  if(al&&al.logo)return '<span class="'+c+(al.full?" full":"")+'"><img src="'+al.logo+'" alt="'+esc(alt||al.name)+'" loading="lazy"></span>';
+  if(al&&al.logo)return '<span class="'+c+(al.full?" full":"")+'"><img src="'+esc(al.logo)+'" alt="'+esc(alt||al.name)+'" loading="lazy"></span>';
   if(al&&al.badge)return '<span class="'+c+' code" style="--al:'+esc(al.color||"#1f5678")+'">'+esc(al.badge)+'</span>';
   return "";
 }
@@ -2712,6 +2705,8 @@ function detectAirlines(str){
   return out;
 }
 var FL_PRICE_RE=new RegExp("~?(?:(?:"+SYM_PRE+"|(?:"+ISO_PRE+")\\s+)\\s*\\d[\\d.,]*|\\d[\\d,]*(?:\\s*[–-]\\s*\\d[\\d,]*)?\\s*(?:"+ISO_PRE+"))","i");
+/* A single fare in a transit note: "单程票 … 42 DKK" (the price in the same clause). */
+var FARE_RE=new RegExp("单程票?[^，,；;。（(]*?("+FL_PRICE_RE.source+")","i");
 function parseFlightFact(f){
   var val=String(f[1]||""),m=val.match(/(?:^|\s)(?:(\d+\/\d+)\s+)?(\d{1,2}:\d{2})\s+([A-Z]{2,3})\s*(?:→|->)\s*(?:(\d+\/\d+)\s+)?(\d{1,2}:\d{2})\s+([A-Z]{2,3})/);
   if(!m)return null;
@@ -2732,45 +2727,57 @@ function flightFromMove(s,dt){
   return {codes:codes,airline:aname,tag:"",from:p0,fromCity:iataCity(p0),to:p1,toCity:iataCity(p1),
     dep:s.start||"",arr:s.end||"",dateDep:mdStr,dateArr:mdStr,dur:dr,tz:tm?tm[1].replace(/\s+/g,""):"",price:pm?pm[0]:"",direct:/直飞|nonstop|direct/i.test(note)};
 }
-var TRANSIT_OPS={
-  SJ:{name:"SJ 高速铁路 · X2000",enName:"SJ High-Speed · X2000",badge:"SJ",color:"#1A7F37",tag:"高铁",enTag:"High-speed",mode:"train",re:/\bsj\b|x2000/i},
-  DSB:{name:"DSB 丹麦铁路",enName:"DSB Rail",badge:"DSB",color:"#B41730",tag:"城际/沿海线",enTag:"Rail",mode:"train",re:/kystbanen|dsb|沿海火车|沿海铁路|s-tog/i},
-  PKP:{name:"PKP / SKM 波兰铁路",enName:"PKP / SKM Rail",badge:"PKP",color:"#1D4ED8",tag:"城铁/快车",enTag:"Rail",mode:"train",re:/pkm|skm|malbork|城际\/区域火车|火车回格但斯克/i},
-  FLY:{name:"Flytoget 机场快线",enName:"Flytoget Airport Express",badge:"FLY",color:"#E85D04",tag:"机场快线",enTag:"Express",mode:"train",re:/flytoget|机场快线/i},
-  BYB:{name:"Bybanen 轻轨 1 号线",enName:"Bybanen Light Rail",badge:"BYB",color:"#C8102E",tag:"轻轨",enTag:"Light rail",mode:"tram",re:/bybanen/i},
-  HSL:{name:"HSL 赫尔辛基电车",enName:"HSL Helsinki Tram",badge:"HSL",color:"#007AC9",tag:"电车",enTag:"Tram",mode:"tram",re:/2\s*路电车|7\/9\s*路电车|hernesaari/i},
-  SL_TRAM:{name:"SL 斯德哥尔摩电车",enName:"SL Stockholm Tram",badge:"SL",color:"#0077C8",tag:"电车",enTag:"Tram",mode:"tram",re:/7\s*路有轨电车|有轨电车/i},
-  SL:{name:"SL 斯德哥尔摩地铁",enName:"SL Stockholm Metro",badge:"SL",color:"#0077C8",tag:"地铁",enTag:"Metro",mode:"metro",re:/gärdet|zinkensdamm|地铁|蓝线|t-centralen|solna|rådhuset/i},
-  RUT:{name:"Ruter 奥斯陆电车",enName:"Ruter Oslo Tram",badge:"RUT",color:"#D90429",tag:"电车",enTag:"Tram",mode:"tram",re:/ruter|12\s*路电车/i},
-  TLLT:{name:"塔林有轨电车",enName:"Tallinn Tram",badge:"TRM",color:"#007A5E",tag:"电车",enTag:"Tram",mode:"tram",re:/kadriorg|linnahall|有轨电车|号电车|塔林机场/i},
-  FLOIBANEN:{name:"Fløibanen 登山缆车",enName:"Fløibanen Funicular",badge:"FLØ",color:"#C8102E",tag:"缆车",enTag:"Funicular",mode:"tram",re:/fløibanen|缆车/i},
-  METRO_CPH:{name:"哥本哈根地铁",enName:"Copenhagen Metro",badge:"M",color:"#0F766E",tag:"地铁",enTag:"Metro",mode:"metro",re:/地铁|m[234]|frederiksberg|nordhavn|kongens\s*nytorv|christianshavn|marmorkirken/i},
-  JR:{name:"JR 新干线 / 特急",enName:"JR Shinkansen / Express",badge:"JR",color:"#0072BC",tag:"新干线/JR",enTag:"JR Rail",mode:"train",re:/shinkansen|新干线|\bjr\b|narita\s*express|haruka/i},
-  TGV:{name:"SNCF / TGV 高铁",enName:"SNCF / TGV High-Speed",badge:"TGV",color:"#6D28D9",tag:"高铁",enTag:"High-speed",mode:"train",re:/\btgv\b|\bsncf\b|eurostar|欧洲之星/i},
-  TREN:{name:"Trenitalia / Frecciarossa",enName:"Frecciarossa High-Speed",badge:"FR",color:"#B91C1C",tag:"高铁",enTag:"High-speed",mode:"train",re:/trenitalia|frecciarossa|italo/i},
-  SBB:{name:"SBB 瑞士联邦铁路",enName:"SBB Swiss Rail",badge:"SBB",color:"#DC2626",tag:"城际/观光",enTag:"Swiss Rail",mode:"train",re:/\bsbb\b|glacier\s*express|bernina/i},
-  DB:{name:"DB ICE 高铁",enName:"DB ICE High-Speed",badge:"ICE",color:"#BE123C",tag:"ICE",enTag:"High-speed",mode:"train",re:/\bice\b|deutsche\s*bahn|\bdb\b/i},
-  TALLINK_SHIP:{name:"Tallink Silja · Silja Symphony",enName:"Tallink Silja · Silja Symphony",badge:"TS",color:"#003B71",tag:"旗舰过夜邮轮",enTag:"Overnight cruise",mode:"ferry",re:/silja\s*symphony|过夜邮轮|baltic\s*queen/i},
-  TALLINK_FAST:{name:"Tallink Shuttle · Megastar",enName:"Tallink Shuttle · Megastar",badge:"TS",color:"#0055A4",tag:"高速快船",enTag:"Fast ferry",mode:"ferry",re:/megastar|mystar|tallink\s*shuttle|快船/i},
-  FJORDS:{name:"The Fjords 全电动游船",enName:"The Fjords Electric Cruise",badge:"FJ",color:"#0F766E",tag:"峡湾观光船",enTag:"Fjord cruise",mode:"ferry",re:/the\s*fjords|电动|纳柔依/i},
-  WAX:{name:"Waxholmsbolaget 群岛船",enName:"Waxholmsbolaget",badge:"WAX",color:"#0369A1",tag:"群岛渡轮",enTag:"Archipelago ferry",mode:"ferry",re:/waxholm/i},
-  DJU:{name:"Djurgårdsfärjan 渡轮",enName:"Djurgårdsfärjan Ferry",badge:"SL",color:"#0077C8",tag:"市内渡轮",enTag:"City ferry",mode:"ferry",re:/djurgård/i},
-  BYG:{name:"Bygdøy 博物馆渡轮",enName:"Bygdøy Museum Ferry",badge:"BYG",color:"#1E40AF",tag:"博物馆渡轮",enTag:"Museum ferry",mode:"ferry",re:/bygdø|博物馆渡轮/i}
-};
-function detectTransitOp(modeName,note){
-  var s=String(note||""),hit=null;
-  Object.keys(TRANSIT_OPS).forEach(function(k){
-    if(hit)return;
+/* Rail, metro, tram and ferry operators the page knows by name. Each one only counts where it runs ("box": one or more
+   [south, west, north, east] areas, checked against the move's own points), so a word like 地铁 (metro) becomes the
+   metro of the city the trip is in, never another city's. A trip adds its own in "transitOps" (same fields; one with
+   no box counts anywhere), and a move can name its operator outright with "op". */
+var TRANSIT_OPS_BUILTIN={
+  SJ:{name:"SJ 高速铁路 · X2000",enName:"SJ High-Speed · X2000",badge:"SJ",color:"#1A7F37",tag:"高铁",enTag:"High-speed",mode:"train",re:/\bsj\b|x2000/i,box:[[55.3,10.9,69.1,24.2]]},
+  DSB:{name:"DSB 丹麦铁路",enName:"DSB Rail",badge:"DSB",color:"#B41730",tag:"城际/沿海线",enTag:"Rail",mode:"train",re:/kystbanen|\bdsb\b|s-tog|s-train|火车|沿海铁路/i,box:[[54.5,8.0,57.8,15.2]]},
+  PKP:{name:"PKP / SKM 波兰铁路",enName:"PKP / SKM Rail",badge:"PKP",color:"#1D4ED8",tag:"城铁/快车",enTag:"Rail",mode:"train",re:/\bpkp\b|\bskm\b|\bpkm\b|polregio|火车/i,box:[[49.0,14.1,54.9,24.2]]},
+  FLY:{name:"Flytoget 机场快线",enName:"Flytoget Airport Express",badge:"FLY",color:"#E85D04",tag:"机场快线",enTag:"Express",mode:"train",re:/flytoget|机场快线/i,box:[[59.7,10.4,60.25,11.3]]},
+  BYB:{name:"Bybanen 轻轨 1 号线",enName:"Bybanen Light Rail",badge:"BYB",color:"#C8102E",tag:"轻轨",enTag:"Light rail",mode:"tram",re:/bybanen|轻轨/i,box:[[60.25,5.1,60.5,5.5]]},
+  HSL:{name:"HSL 赫尔辛基电车",enName:"HSL Helsinki Tram",badge:"HSL",color:"#007AC9",tag:"电车",enTag:"Tram",mode:"tram",re:/\bhsl\b|电车/i,box:[[60.1,24.7,60.3,25.2]]},
+  SL_TRAM:{name:"SL 斯德哥尔摩电车",enName:"SL Stockholm Tram",badge:"SL",color:"#0077C8",tag:"电车",enTag:"Tram",mode:"tram",re:/\bsl\b|电车/i,box:[[59.2,17.8,59.5,18.4]]},
+  SL:{name:"SL 斯德哥尔摩地铁",enName:"SL Stockholm Metro",badge:"SL",color:"#0077C8",tag:"地铁",enTag:"Metro",mode:"metro",re:/\bsl\b|tunnelbana|地铁|蓝线|绿线|红线/i,box:[[59.2,17.8,59.5,18.4]]},
+  RUT:{name:"Ruter 奥斯陆电车",enName:"Ruter Oslo Tram",badge:"RUT",color:"#D90429",tag:"电车",enTag:"Tram",mode:"tram",re:/ruter|电车/i,box:[[59.7,10.4,60.25,11.3]]},
+  TLLT:{name:"塔林有轨电车",enName:"Tallinn Tram",badge:"TRM",color:"#007A5E",tag:"电车",enTag:"Tram",mode:"tram",re:/电车|\btram\b/i,box:[[59.35,24.55,59.5,24.95]]},
+  FLOIBANEN:{name:"Fløibanen 登山缆车",enName:"Fløibanen Funicular",badge:"FLØ",color:"#C8102E",tag:"缆车",enTag:"Funicular",mode:"tram",re:/fløibanen|缆车/i,box:[[60.25,5.1,60.5,5.5]]},
+  METRO_CPH:{name:"哥本哈根地铁",enName:"Copenhagen Metro",badge:"M",color:"#0F766E",tag:"地铁",enTag:"Metro",mode:"metro",re:/metro|地铁|\bm[1-4]\b/i,box:[[55.55,12.4,55.75,12.7]]},
+  JR:{name:"JR 新干线 / 特急",enName:"JR Shinkansen / Express",badge:"JR",color:"#0072BC",tag:"新干线/JR",enTag:"JR Rail",mode:"train",re:/shinkansen|新干线|\bjr\b|narita\s*express|haruka/i,box:[[24,122,46,146]]},
+  TGV:{name:"SNCF / TGV 高铁",enName:"SNCF / TGV High-Speed",badge:"TGV",color:"#6D28D9",tag:"高铁",enTag:"High-speed",mode:"train",re:/\btgv\b|\bsncf\b|eurostar|欧洲之星/i,box:[[42.3,-5.2,51.6,8.3],[49.9,-8.2,58.7,1.8]]},
+  TREN:{name:"Trenitalia / Frecciarossa",enName:"Frecciarossa High-Speed",badge:"FR",color:"#B91C1C",tag:"高铁",enTag:"High-speed",mode:"train",re:/trenitalia|frecciarossa|italo/i,box:[[36.6,6.6,47.1,18.6]]},
+  SBB:{name:"SBB 瑞士联邦铁路",enName:"SBB Swiss Rail",badge:"SBB",color:"#DC2626",tag:"城际/观光",enTag:"Swiss Rail",mode:"train",re:/\bsbb\b|glacier\s*express|bernina/i,box:[[45.8,5.9,47.8,10.5]]},
+  DB:{name:"DB ICE 高铁",enName:"DB ICE High-Speed",badge:"ICE",color:"#BE123C",tag:"ICE",enTag:"High-speed",mode:"train",re:/\bice\b|deutsche\s*bahn|\bdb\b/i,box:[[47.3,5.9,55.1,15.0]]},
+  TALLINK_SHIP:{name:"Tallink Silja · Silja Symphony",enName:"Tallink Silja · Silja Symphony",badge:"TS",color:"#003B71",tag:"旗舰过夜邮轮",enTag:"Overnight cruise",mode:"ferry",re:/silja\s*(symphony|serenade)|baltic\s*queen/i,box:[[56.9,17.5,60.6,25.5]]},
+  TALLINK_FAST:{name:"Tallink Shuttle · Megastar",enName:"Tallink Shuttle · Megastar",badge:"TS",color:"#0055A4",tag:"高速快船",enTag:"Fast ferry",mode:"ferry",re:/megastar|mystar|tallink\s*shuttle/i,box:[[56.9,17.5,60.6,25.5]]},
+  FJORDS:{name:"The Fjords 全电动游船",enName:"The Fjords Electric Cruise",badge:"FJ",color:"#0F766E",tag:"峡湾观光船",enTag:"Fjord cruise",mode:"ferry",re:/the\s*fjords|电动/i,box:[[60.75,6.7,61.0,7.25]]},
+  WAX:{name:"Waxholmsbolaget 群岛船",enName:"Waxholmsbolaget",badge:"WAX",color:"#0369A1",tag:"群岛渡轮",enTag:"Archipelago ferry",mode:"ferry",re:/waxholm|群岛/i,box:[[59.2,17.8,59.8,19.2]]},
+  DJU:{name:"Djurgårdsfärjan 渡轮",enName:"Djurgårdsfärjan Ferry",badge:"SL",color:"#0077C8",tag:"市内渡轮",enTag:"City ferry",mode:"ferry",re:/djurgård/i,box:[[59.2,17.8,59.5,18.4]]},
+  BYG:{name:"Bygdøy 博物馆渡轮",enName:"Bygdøy Museum Ferry",badge:"BYG",color:"#1E40AF",tag:"博物馆渡轮",enTag:"Museum ferry",mode:"ferry",re:/bygdø|博物馆渡轮/i,box:[[59.7,10.4,60.25,11.3]]}
+};var AIRLINES=AIRLINES_BUILTIN,TRANSIT_OPS=TRANSIT_OPS_BUILTIN;
+
+function moveLLs(s){
+  return (s.path||[]).map(function(x){return typeof x==="string"?((T.places||{})[x]||{}).ll:x;}).filter(function(ll){return ll&&ll.length===2;});
+}
+function opRunsHere(op,lls){
+  if(!op.box)return true;
+  return lls.some(function(ll){return op.box.some(function(b){return ll[0]>=b[0]&&ll[0]<=b[2]&&ll[1]>=b[1]&&ll[1]<=b[3];});});
+}
+function detectTransitOp(s){
+  var note=String(s.note||""),lls=moveLLs(s),hit=null;
+  Object.keys(TRANSIT_OPS).some(function(k){
     var op=TRANSIT_OPS[k];
-    if(op.mode&&op.mode!==modeName)return;
+    if(op.mode&&op.mode!==s.mode)return false;
     var rx=op.re||(op.pattern?new RegExp(op.pattern,"i"):null);
-    if(rx&&rx.test(s))hit=k;
+    if(rx&&rx.test(note)&&opRunsHere(op,lls))hit=k;
+    return !!hit;
   });
   return hit;
 }
 function transitFromMove(s,dt){
   if(!s||s.t!=="move"||(s.mode!=="train"&&s.mode!=="metro"&&s.mode!=="tram"&&s.mode!=="ferry")||!s.path||s.path.length<2)return null;
-  var note=s.note||"",opKey=s.op||detectTransitOp(s.mode,note),op=opKey&&TRANSIT_OPS[opKey];
+  var note=s.note||"",opKey=s.op||detectTransitOp(s),op=opKey&&TRANSIT_OPS[opKey];
   var p0=s.path[0],p1=s.path[s.path.length-1];
   var n0=typeof p0==="string"?plain("[["+p0+"]]"):"",n1=typeof p1==="string"?plain("[["+p1+"]]"):"";
   var dep=s.start||"",arr=s.end||"",nextDay=false;
@@ -4171,12 +4178,12 @@ function bkGroups(shown,today){
 var OPEN_BK_ID="";
 var VAULT=store("nt-bk-vault")||{},VAULT_EDIT="",VAULT_BUSY={},VAULT_ERR={},vaultLoaded=false;
 var VAULT_FIELDS=[
-  ["ref","确认号 / PNR","text","SK-AB12CD"],
-  ["provider","预订平台 / 供应商","text","Booking.com / SAS"],
-  ["paid","实付金额","text","CA$1,240"],
-  ["cancel","免费取消截止","text","2027-06-25"],
-  ["address","准确地址","text","Bryggen 12, Bergen"],
-  ["checkin","入住 / 取车 / 门禁说明","text","15:00 · 4821#"]
+  ["ref","确认号 / PNR","text","ABC123"],
+  ["provider","预订平台 / 供应商","text","Booking.com"],
+  ["paid","实付金额","text","€240"],
+  ["cancel","免费取消截止","text","YYYY-MM-DD"],
+  ["address","准确地址","text","1 Main Street, City"],
+  ["checkin","入住 / 取车 / 门禁说明","text","15:00 · 1234#"]
 ];
 function vaultHasContent(v){
   if(!v)return false;
@@ -4940,13 +4947,25 @@ function rerender(lang){
   if(lang){redrawMap();caption();document.dispatchEvent(new CustomEvent("trip:lang"));}
 }
 
-var CURS=[["local","LOC","当地货币","Local currency"],["CAD","C$","加元","Canadian dollar"],["CNY","¥","人民币","Chinese yuan"],["USD","US$","美元","US dollar"],["EUR","€","欧元","Euro"]];
+var CUR_NAMES={CAD:["加元","Canadian dollar"],CNY:["人民币","Chinese yuan"],USD:["美元","US dollar"],EUR:["欧元","Euro"],
+  GBP:["英镑","British pound"],JPY:["日元","Japanese yen"],AUD:["澳元","Australian dollar"],NZD:["新西兰元","New Zealand dollar"],
+  CHF:["瑞士法郎","Swiss franc"],HKD:["港币","Hong Kong dollar"],SGD:["新加坡元","Singapore dollar"],KRW:["韩元","Korean won"],TWD:["新台币","New Taiwan dollar"]};
+/* The currencies the group thinks in (the plan's "currencies"), then US dollars and euros:
+   the choices for showing prices converted, and for settling the shared ledger. */
+function homeCurrencies(){
+  var out=[];
+  ((T&&T.currencies)||[]).concat(["USD","EUR"]).forEach(function(c){if(/^[A-Z]{3}$/.test(c)&&out.indexOf(c)<0)out.push(c);});
+  return out;
+}
+function curChoices(){
+  return [["local","LOC","当地货币","Local currency"]].concat(homeCurrencies().map(function(c){var n=CUR_NAMES[c]||[c,c];return [c,(CSYM[c]||c+" ").trim(),n[0],n[1]];}));
+}
 function renderCur(){
   $("curLabel").textContent=CUR==="local"?"":CUR;
   $("curBtn").title=U("价格换算")+" · "+(CUR==="local"?U("当地货币"):CUR);
   var tcs=tripCurrencies();
   var localBadge=tcs.length===1?tcs[0]:"LOC";
-  var h=CURS.map(function(c){
+  var h=curChoices().map(function(c){
     var code=c[0],badge=code==="local"?localBadge:c[1];
     var refCur=tcs.filter(function(k){return k!==code&&FX&&FX[k];})[0];
     var sub="";
@@ -4989,15 +5008,13 @@ var MCAT=[
 ];
 function ledgerCurrencies(){
   var out=[],seen={};
-  tripCurrencies().concat([settleCur(),"CAD","USD","EUR","CNY","GBP","JPY"]).forEach(function(c){
+  tripCurrencies().concat([settleCur()],homeCurrencies()).forEach(function(c){
     if(c&&!seen[c]){seen[c]=1;out.push(c);}
   });
   return out;
 }
 var MNY=store("nt-money")||{people:[],items:[]},OUT=store("nt-money-out")||[],mState={status:"",err:""},mTimer=null,flushing=null,formKey=null;
-/* chat.js defines window.tripAuth; until it has loaded, answer from this page's own credentials. */
-function auth(){return window.tripAuth||{api:planApi(),code:function(){return hasCreds()?"session":"";},setCode:setAccessCode};}
-function settleCur(){return CUR==="local"?(CFG.defaultCurrency||(T&&T.defaultCurrency)||"CAD"):CUR;}
+function settleCur(){return CUR==="local"?homeCurrencies()[0]:CUR;}
 function fxTo(v,from,to){return FX&&FX[from]&&FX[to]?v/FX[from]*FX[to]:null;}
 function fmtC(v,code,typed){
   var dec=ZERO_DEC[code]?0:typed?(Math.round(v*100)%100?2:0):Math.abs(v)<1000?2:0;
@@ -5032,22 +5049,22 @@ function settleUp(ppl){
 }
 
 function mApi(path,opts){
-  var A=auth();opts=opts||{};var h=authHeaders();if(opts.body)h["Content-Type"]="application/json";
-  return fetch(A.api+path,{method:opts.body||opts.post?"POST":"GET",headers:h,body:opts.body?JSON.stringify(opts.body):undefined}).then(function(r){
+  opts=opts||{};var h=authHeaders();if(opts.body)h["Content-Type"]="application/json";
+  return fetch(planApi()+path,{method:opts.body||opts.post?"POST":"GET",headers:h,body:opts.body?JSON.stringify(opts.body):undefined}).then(function(r){
     return r.json().catch(function(){return {};}).then(function(j){
       if(r.ok)return j;
-      if(r.status===401)A.setCode(null);
+      if(r.status===401){setSession(null);applyAccessUI();}
       var e=new Error(j.detail||String(r.status));e.code=r.status;throw e;
     });
   });
 }
 function gotLedger(j){MNY={people:j.people||[],items:j.items||[]};store("nt-money",MNY);}
-function offlineLedger(e){mState.status=e&&e.code===401?"code":"off";}
+function offlineLedger(e){mState.status=e&&e.code===401?"signin":"off";}
 
 function loadMoney(){
   clearInterval(mTimer);
   mTimer=setInterval(function(){if(state.view==="money"&&document.visibilityState==="visible"&&backendAvailable())loadMoney();},60000);
-  if(!auth().code()){mState.status="code";renderMoney();return;}
+  if(!hasCreds()){mState.status="signin";renderMoney();return;}
   if(!backendAvailable()){mState.status="off";renderMoney();return;}
   if(mState.status!=="ok")mState.status="loading";renderMoney();
   mApi("/api/expenses").then(function(j){gotLedger(j);mState.status="ok";return flush();}).catch(offlineLedger).then(renderMoney);
@@ -5064,13 +5081,13 @@ function flush(){
   })().then(function(){mState.status="ok";},offlineLedger).then(function(){flushing=null;renderMoney();});
   return flushing;
 }
-document.addEventListener("trip:money",function(){if(auth().code())loadMoney();});
+document.addEventListener("trip:money",function(){if(hasCreds())loadMoney();});
 
-function addExpense(item){mState.err="";OUT.push({op:"add",item:item});store("nt-money-out",OUT);renderMoney();if(auth().code())flush();}
+function addExpense(item){mState.err="";OUT.push({op:"add",item:item});store("nt-money-out",OUT);renderMoney();if(hasCreds())flush();}
 function delExpense(id){
   mState.err="";var i=-1;OUT.forEach(function(o,k){if(o.op==="add"&&o.item.id===id)i=k;});
   if(i>=0)OUT.splice(i,1);else OUT.push({op:"del",id:id});
-  store("nt-money-out",OUT);renderMoney();if(auth().code())flush();
+  store("nt-money-out",OUT);renderMoney();if(hasCreds())flush();
 }
 function personOp(path,name){
   mState.err="";
@@ -5087,22 +5104,18 @@ function renderMoney(){
   $("moneyHint").textContent=U("按 {c} 折算结算",{c:sc});
 
   var g="";
-  if(st==="code"){
-    g='<form class="mny-gate" id="mnyCode">'+
-      '<p style="color:var(--text-dim);font-size:13.5px">'+esc(U("共享账本需要行程访问码才能同步团队账目。"))+'</p>'+
-      '<div class="mny-row">'+
-        '<input class="field" type="text" id="mnyCodeIn" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="'+esc(U("输入访问码"))+'" aria-label="'+esc(U("访问码"))+'" style="flex:1 1 150px;min-width:0;max-width:240px">'+
-        '<button class="btn-primary" type="submit">'+esc(U("解锁账本"))+'</button>'+
-      '</div>'+
-      '<span class="mny-err" id="mnyCodeErr" role="alert"></span></form>';
+  if(st==="signin"){
+    g='<div class="mny-gate">'+
+      '<p style="color:var(--text-dim);font-size:13.5px">'+esc(U("共享账本只给同行人看。登录后就能看到和记下大家的开销。"))+'</p>'+
+      '<div class="mny-row"><button class="btn-primary" type="button" data-mny-signin>'+esc(U("登录"))+'</button></div></div>';
   }else if(st==="off"){
     g='<p class="mny-note warn" style="margin-bottom:12px">'+esc(U("离线模式：显示上次同步记录；新记账目将在联网后自动同步。"))+'</p>';
   }
-  if(pend&&st!=="code")g+='<p class="mny-note" style="margin-bottom:10px">'+esc(U("{n} 笔改动等待同步",{n:pend}))+'</p>';
+  if(pend&&st!=="signin")g+='<p class="mny-note" style="margin-bottom:10px">'+esc(U("{n} 笔改动等待同步",{n:pend}))+'</p>';
   if(mState.err)g+='<p class="mny-note warn" style="margin-bottom:10px">'+esc(mState.err)+'</p>';
   $("moneyGate").innerHTML=g;
 
-  var locked=st==="code"&&!P.length;
+  var locked=st==="signin"&&!P.length;
   $("moneySum").hidden=locked;
   $("moneyAdd").hidden=locked||!P.length;
   $("moneyList").hidden=locked;
@@ -5180,17 +5193,9 @@ $("moneyAdd").addEventListener("submit",function(e){
 });
 $("moneyView").addEventListener("submit",function(e){
   if(e.target.id==="mnyPerson"){e.preventDefault();var v=$("mnyPersonIn").value.trim();if(v)personOp("/api/expenses/people",v);}
-  else if(e.target.id==="mnyCode"){
-    e.preventDefault();var code=$("mnyCodeIn").value.trim(),er=$("mnyCodeErr"),A=auth();if(!code)return;
-    er.textContent=U("验证中…");
-    fetch(A.api+"/api/check",{method:"POST",headers:{"X-Access-Code":code}}).then(function(r){
-      if(r.status===401){er.textContent=U("访问码不正确。");return;}
-      if(!r.ok){er.textContent=U("无法连接行程服务器。");return;}
-      window.__NT_BACKEND_UP=true;A.setCode(code);loadMoney();
-    },function(){er.textContent=U("无法连接行程服务器。");});
-  }
 });
 $("moneyView").addEventListener("click",function(e){
+  if(e.target.closest("[data-mny-signin]")){window.tripSignIn();return;}
   var bn=e.target.closest("[data-bgt-n]");if(bn){store("nt-bgt-n",+bn.dataset.bgtN);renderBudget();return;}
   var bc=e.target.closest("[data-bgt-cat]");if(bc){state.bgtFocus=state.bgtFocus===bc.dataset.bgtCat?null:bc.dataset.bgtCat;renderBudget();return;}
   var d=e.target.closest("[data-del]");if(d){var x=mItems().filter(function(i){return i.id===d.dataset.del;})[0];if(x&&confirm(U("确定删除「{w}」？",{w:x.what})))delExpense(x.id);return;}
@@ -5275,12 +5280,10 @@ var PLAN={rev:null,last:null,access:null,visibility:null},planTimer=null;
 var ACCESS={role:"member",visibility:"private"};
 var PREVIEW_GUEST=new URLSearchParams(location.search).get("view")==="public";
 function isGuest(){return ACCESS.role==="public"||PREVIEW_GUEST;}
-function accessCode(){try{return (JSON.parse(localStorage.getItem(sk("nt-chat-v1")))||{}).code||"";}catch(e){return "";}}
 /* ---------- Accounts (Google Sign-In) ----------
    One login for every trip on the server: the backend's login token and the account it belongs to are kept in
    "nt-session" (a global key, not per trip) and sent as `Authorization: Bearer …`. ME is what the server says about
-   this trip: {access, tripRole, name, ledgerName, user}. The old shared code (`X-Access-Code`) still works while the
-   server allows it. */
+   this trip: {access, tripRole, name, ledgerName, user}. */
 var ME=null,AUTHOPT=null,PENDING_INVITE="";
 function sessionTok(){var s=store("nt-session");return (s&&s.token)||"";}
 function sessionUser(){var s=store("nt-session");return (s&&s.user)||null;}
@@ -5289,22 +5292,11 @@ function setSession(tok,user){
   try{localStorage.removeItem("nt-session");}catch(e){}
   ME=null;
 }
-function hasCreds(){return !!(sessionTok()||accessCode());}
-/* overrideCode "" asks without any credentials (the guest retry after a refused login). */
-function authHeaders(overrideCode){
-  var h={};
-  if(overrideCode==="")return h;
-  var t=sessionTok();if(t)h.Authorization="Bearer "+t;
-  var c=overrideCode!==undefined?overrideCode:accessCode();
-  if(c)h["X-Access-Code"]=c;
-  return h;
-}
+function hasCreds(){return !!sessionTok();}
+/* anon asks without the login (the guest retry after a refused one). */
+function authHeaders(anon){var t=!anon&&sessionTok();return t?{Authorization:"Bearer "+t}:{};}
 /* For chat.js, which sends the same credentials. */
 window.tripSession={token:sessionTok,user:sessionUser,headers:function(){return authHeaders();},me:function(){return ME;}};
-function setAccessCode(c){
-  if(window.tripAuth){window.tripAuth.setCode(c);return;}
-  try{var s=JSON.parse(localStorage.getItem(sk("nt-chat-v1")))||{};s.code=c||null;localStorage.setItem(sk("nt-chat-v1"),JSON.stringify(s));}catch(e){}
-}
 function firstName(){
   var u=sessionUser()||{};
   return (ME&&ME.name)||u.given||String(u.name||"").split(" ")[0]||String(u.email||"").split("@")[0]||"";
@@ -5337,11 +5329,10 @@ function applyAccessUI(){
   var box=$("accessBox"),ab=$("accessBtn");
   if(box&&ab){
     box.hidden=!(planApi()&&CFG.mode!=="gate");
-    var u=sessionUser(),legacy=!u&&!!accessCode(),tip;
-    ab.classList.toggle("signed",!!u||legacy);
+    var u=sessionUser(),tip;
+    ab.classList.toggle("signed",!!u);
     ab.classList.toggle("previewing",preview);
     if(u){ab.innerHTML=avatarHtml(u)+'<span class="acc-name">'+esc(firstName()||U("我"))+'</span>'+(preview?ACC_SVG.eye:"");tip=U("账号与分享");}
-    else if(legacy){ab.innerHTML='<span class="acc-name">'+esc(U("同行人"))+'</span>'+(preview?ACC_SVG.eye:"");tip=U("分享与权限");}
     else{ab.innerHTML='<span class="acc-name">'+esc(U("登录"))+'</span>';tip=U("同行人登录");}
     ab.title=tip;ab.setAttribute("aria-label",tip);
   }
@@ -5354,15 +5345,10 @@ function shareUrl(){
   return location.origin+location.pathname+(qs?"?"+qs:"")+"#all";
 }
 function inviteUrl(tok){return shareUrl().replace(/#all$/,"")+"#invite="+encodeURIComponent(tok);}
+/* cb(false) when the browser refuses (no permission, not a secure page): callers then show the text to copy by hand. */
 function copyText(txt,cb){
-  if(navigator.clipboard&&navigator.clipboard.writeText){
-    navigator.clipboard.writeText(txt).then(function(){cb(true);},function(){cb(false);});
-    return;
-  }
-  try{
-    var ta=document.createElement("textarea");ta.value=txt;ta.style.position="fixed";ta.style.opacity="0";
-    document.body.appendChild(ta);ta.select();var ok=document.execCommand("copy");ta.remove();cb(!!ok);
-  }catch(e){cb(false);}
+  if(!navigator.clipboard){cb(false);return;}
+  navigator.clipboard.writeText(txt).then(function(){cb(true);},function(){cb(false);});
 }
 function setGuestPreview(on){
   if(ACCESS.role!=="member"||PREVIEW_GUEST===!!on)return;
@@ -5396,9 +5382,6 @@ function renderAccessMenu(){
     h+='<div class="acc-who">'+avatarHtml(u,"acc-av lg")+'<span class="acc-txt"><b>'+esc(u.name||firstName())+'</b><small>'+esc(u.email||"")+'</small></span>'+
       '<span class="acc-role'+(member?"":" off")+'">'+esc(owner?U("管理员"):member?U("同行人"):U("访客"))+'</span></div>';
     if(!member)h+='<p class="acc-note">'+esc(U("你还不是这个行程的成员。请向行程管理员要一个邀请链接。"))+'</p>';
-  }else if(accessCode()){
-    h+='<p class="acc-note">'+esc(U("这台设备用访问码解锁。改用 Google 登录，记账和改行程时会记下你的名字。"))+'</p>'+
-      '<button type="button" class="btn-primary acc-signin" data-acc-signin="1">'+esc(U("用 Google 登录"))+'</button>';
   }
   if(member&&isPubVis){
     h+='<div class="acc-seg" role="radiogroup">'+
@@ -5493,7 +5476,6 @@ if($("accessMenu"))$("accessMenu").addEventListener("click",function(e){
     apiJson("/api/members/remove",{key:rm.dataset.accRm}).then(renderMembers,function(er){var x=$("accErr");if(x)x.textContent=er.detail||U("无法连接行程服务器。");});
     return;
   }
-  if(e.target.closest("[data-acc-signin]")){accOpen(false);showSignIn({dismissable:true});return;}
   if(e.target.closest("[data-acc-signout]")){accOpen(false);signOut();return;}
   if(e.target.closest("[data-acc-lock]")){accOpen(false);lockOut();}
 });
@@ -5535,7 +5517,7 @@ function showSignIn(o){
   var box=$("lock");if(!box){box=document.createElement("div");box.id="lock";document.body.appendChild(box);}
   box.className="lock signin"+(o.dismissable&&T?" overlay":"");
   if(!(o.dismissable&&T))document.documentElement.classList.add("locked");
-  var ttl=(T&&(en()&&T.titleEn?T.titleEn:T.title))||CFG.lockTitle||(CFG.activeSlug?CFG.activeSlug.toUpperCase():U("私享行程"));
+  var ttl=(T&&(en()&&T.titleEn?T.titleEn:T.title))||(CFG.activeSlug?CFG.activeSlug.toUpperCase():U("私享行程"));
   var u=sessionUser();
   box.innerHTML='<div class="lock-card sign-card" id="signCard" role="dialog" aria-modal="true" aria-labelledby="signTtl">'+
     '<div class="card-top"><span class="eyebrow">'+esc(invite?U("同行人邀请"):U("同行人登录"))+'</span>'+cardLang()+'</div>'+
@@ -5546,9 +5528,6 @@ function showSignIn(o){
       '<button type="button" class="btn-secondary" data-sign-copy>'+esc(U("复制链接"))+'</button></div>':'')+
     '<div class="sign-google" id="signGoogle"'+(IN_APP?' hidden':'')+'></div>'+
     '<form class="lock-row" id="signDev" hidden><input class="field" id="signDevIn" type="email" placeholder="test@example.com" aria-label="Email" autocomplete="off"><button type="submit" class="btn-secondary">'+esc(U("测试登录"))+'</button></form>'+
-    '<details class="sign-code" id="signCode" hidden><summary>'+esc(U("有访问码？"))+'</summary>'+
-      '<form class="lock-row" id="lockForm"><input class="field" id="lockIn" type="text" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="'+esc(U("输入访问码"))+'" aria-label="'+esc(U("访问码"))+'" required>'+
-      '<button type="submit" class="btn-secondary">'+esc(U("进入"))+'</button></form></details>'+
     '<div class="load-bar" id="lockLoad" hidden><div class="load-bar-head"><span class="mono" id="lockProgTxt"></span></div><div class="progress-line"><span id="lockProgBar" style="width:15%"></span></div></div>'+
     '<p class="lock-err" id="signErr" role="alert">'+esc(o.msg||"")+'</p>'+
     (o.dismissable&&T?'<button type="button" class="link-btn sign-later" data-sign-later>'+esc(invite?U("先看看公开行程"):U("先不登录"))+'</button>':'')+
@@ -5562,11 +5541,10 @@ function showSignIn(o){
     if(cpb){var url=PENDING_INVITE?inviteUrl(PENDING_INVITE):shareUrl();copyText(url,function(ok){cpb.textContent=ok?U("已复制"):url;});}
   };
   authOptions().then(function(opt){
-    var g=$("signGoogle"),dv=$("signDev"),cd=$("signCode");
+    var g=$("signGoogle"),dv=$("signDev");
     if(dv&&opt.dev)dv.hidden=false;
-    if(cd&&opt.legacy&&!invite)cd.hidden=false;
     if(!g||IN_APP)return;
-    if(!opt.google){g.hidden=true;if(!opt.dev&&!opt.legacy)signInErr(U("这个服务器还没有开启 Google 登录。"));return;}
+    if(!opt.google){g.hidden=true;if(!opt.dev)signInErr(U("这个服务器还没有开启 Google 登录。"));return;}
     loadGsi().then(function(){
       google.accounts.id.initialize({client_id:opt.google,callback:function(r){signInWith("/api/auth/google",{credential:r.credential});},ux_mode:"popup",itp_support:true,use_fedcm_for_button:true});
       google.accounts.id.renderButton(g,{theme:"outline",size:"large",shape:"pill",text:"continue_with",locale:en()?"en":"zh_CN",width:Math.max(220,Math.min(340,(g.clientWidth||300)))});
@@ -5574,7 +5552,6 @@ function showSignIn(o){
   });
   var dvf=$("signDev");
   dvf.addEventListener("submit",function(e){e.preventDefault();var v=$("signDevIn").value.trim();if(v)signInWith("/api/auth/dev",{email:v});});
-  $("lockForm").addEventListener("submit",function(e){e.preventDefault();codeSignIn($("lockIn").value.trim());});
   if(!o.dismissable){var fi=box.querySelector("button,input");if(fi)fi.focus({preventScroll:true});}
 }
 function signInWith(path,body){
@@ -5622,18 +5599,6 @@ function enterTrip(j){
     infoToast(p.access==="member"?U("欢迎，{n}",{n:firstName()}):U("已登录。你还不是这个行程的成员，需要邀请链接。"));
   },function(){signInBusy(false);if(ll)ll.hidden=true;signInErr(U("无法连接行程服务器。"));});
 }
-/* The old shared access code, while the server still accepts it. */
-function codeSignIn(code){
-  if(!code)return;
-  signInErr("");signInBusy(true);
-  fetch(planApi()+"/api/check",{method:"POST",headers:{"X-Access-Code":code}}).then(function(r){
-    if(r.status===401){signInBusy(false);signInErr(U("访问码不正确。"));var i=$("lockIn");if(i)i.select();return;}
-    if(r.status===404){signInBusy(false);signInErr(U("找不到该行程，请检查链接或行程代号。"));return;}
-    if(!r.ok){signInBusy(false);signInErr(U("无法连接行程服务器。"));return;}
-    setAccessCode(code);
-    return enterTrip({access:"member"});
-  },function(){signInBusy(false);signInErr(U("无法连接行程服务器。"));});
-}
 window.tripSignIn=function(){showSignIn({dismissable:true});};
 var LOCALDEV=/^(\[::1\]|::1|localhost|127\.0\.0\.1)$/.test(location.hostname);
 var HAS_API_PARAM=!!new URLSearchParams(location.search).get("api");
@@ -5649,11 +5614,11 @@ function planApi(){
 
 var STALL=15000;
 function httpErr(n){var e=new Error(n);e.code=n;return e;}
-function fetchPlan(stall,progress,path,overrideCode){
+function fetchPlan(stall,progress,path,anon){
   var c=window.AbortController?new AbortController():null,t=null;
   function wait(ms){clearTimeout(t);if(c)t=setTimeout(function(){c.abort();},ms||stall||STALL);}
   wait();
-  return fetch(planApi()+(path||"/api/plan"+(en()?"":"?en=0")),{cache:"no-cache",signal:c&&c.signal,headers:authHeaders(overrideCode)}).then(function(r){
+  return fetch(planApi()+(path||"/api/plan"+(en()?"":"?en=0")),{cache:"no-cache",signal:c&&c.signal,headers:authHeaders(anon)}).then(function(r){
     if(!r.ok)throw httpErr(r.status);
     var total=+r.headers.get("X-Raw-Length")||0;
     if(!r.body||!r.body.getReader||!window.TextDecoder){wait(60000);return r.json();}
@@ -5702,17 +5667,10 @@ function ensureEn(later){
 }
 function staticPlanUrls(){
   var qPlan=LOCALDEV?new URLSearchParams(location.search).get("plan"):null;
-  var pUrl=(qPlan&&/^[\w./-]+\.json$/.test(qPlan)&&qPlan.indexOf("..")<0)?qPlan:(CFG.planUrl||"trip.json");
+  var pUrl=(qPlan&&/^[\w./-]+\.json$/.test(qPlan)&&qPlan.indexOf("..")<0)?qPlan:CFG.planUrl;
   var qEn=LOCALDEV?new URLSearchParams(location.search).get("i18n"):null;
-  var eUrl=(qEn&&/^[\w./-]+\.json$/.test(qEn)&&qEn.indexOf("..")<0)?qEn:(CFG.i18nUrl||"i18n/en.json");
+  var eUrl=(qEn&&/^[\w./-]+\.json$/.test(qEn)&&qEn.indexOf("..")<0)?qEn:CFG.i18nUrl;
   return {plan:pUrl,en:eUrl};
-}
-function tripMatchesSlug(trip,slug){
-  if(!trip||!slug)return false;
-  if(trip.slug&&String(trip.slug).toLowerCase()===slug)return true;
-  var hay=String((trip.titleEn||"")+" "+(trip.title||"")+" "+(trip.brandEn||"")+" "+(trip.dates&&trip.dates.start||"")).toLowerCase();
-  var toks=slug.split(/[-_]+/).filter(Boolean);
-  return toks.length>0&&toks.every(function(tk){return hay.indexOf(tk)>=0;});
 }
 function fetchJsonPair(pUrl,eUrl){
   return Promise.all([
@@ -5724,19 +5682,7 @@ function publishedPlan(){
   if(!LOCALDEV&&planApi())return Promise.reject(new Error("offline"));
   var bar=$("bootBar"),bytes=$("bootBytes"),urls=staticPlanUrls();
   if(bar)bar.style.width="65%";
-  var slug=CFG.activeSlug,hasQPlan=!!(LOCALDEV&&new URLSearchParams(location.search).get("plan"));
-  var p=fetchJsonPair(urls.plan,urls.en);
-  if(LOCALDEV&&slug&&!hasQPlan){
-    p=p.catch(function(){
-      return fetchJsonPair("static/"+slug+"/trip.json","static/"+slug+"/en.json");
-    }).catch(function(){
-      return fetchJsonPair("trip.json","i18n/en.json").then(function(res){
-        if(!tripMatchesSlug(res.trip,slug))throw httpErr(404);
-        return res;
-      });
-    });
-  }
-  return p.then(function(res){
+  return fetchJsonPair(urls.plan,urls.en).then(function(res){
     if(bar)bar.style.width="100%";if(bytes)bytes.textContent="READY";
     return res;
   });
@@ -5778,7 +5724,7 @@ function infoToast(msg){
 function planToast(last){
   var t=$("planToast");
   if(!t){t=document.createElement("button");t.type="button";t.id="planToast";t.className="plan-toast";document.body.appendChild(t);t.addEventListener("click",function(){t.classList.remove("show");});}
-  t.innerHTML=ICON.check+'<span><b>'+esc(last&&last.by?last.by+" updated the plan":"Plan updated")+'</b>'+(last&&last.summary?' · <span class="mono">'+esc(last.summary)+'</span>':'')+'</span>';
+  t.innerHTML=ICON.check+'<span><b>'+esc(last&&last.by?U("{n} 改了行程",{n:last.by}):U("行程已更新"))+'</b>'+(last&&last.summary?' · <span class="mono">'+esc(last.summary)+'</span>':'')+'</span>';
   t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(function(){t.classList.remove("show");},6000);
 }
 function watchPlan(){
@@ -5797,7 +5743,7 @@ function lockOut(){
     localStorage.removeItem(sk("nt-bk-vault"));
   }catch(e){}
   VAULT={};VAULT_EDIT="";
-  setAccessCode(null);setSession(null);
+  setSession(null);
   document.dispatchEvent(new CustomEvent("trip:auth"));
   location.reload();
 }
@@ -5888,23 +5834,20 @@ if(CFG.mode==="gate"){
   return;
 }
 
-/* Self-stripping one-tap invite link (`#key=<code>` or `#all&key=<code>`): extract key and immediately
-   remove it from the URL fragment so sharing the browser URL later never leaks the access code. */
-var PENDING_KEY="";
-(function extractInviteKey(){
+/* Invite link (`#invite=<token>`, also after other hash parts): take the token and remove it from the address at
+   once, so sharing the page's URL later never passes the invite on. */
+(function extractInvite(){
   var raw=(location.hash||"").replace(/^#/,"");
   if(!raw)return;
   var parts=raw.split("&"),keep=[];
   parts.forEach(function(seg){
-    if(/^key=/i.test(seg)){
-      try{PENDING_KEY=decodeURIComponent(seg.slice(4)).trim();}catch(e){PENDING_KEY=seg.slice(4).trim();}
-    }else if(/^invite=/i.test(seg)){
+    if(/^invite=/i.test(seg)){
       try{PENDING_INVITE=decodeURIComponent(seg.slice(7)).trim();}catch(e){PENDING_INVITE=seg.slice(7).trim();}
     }else if(seg){
       keep.push(seg);
     }
   });
-  if(PENDING_KEY||PENDING_INVITE){
+  if(PENDING_INVITE){
     var cleanHash=keep.length?("#"+keep.join("&")):"";
     try{history.replaceState(null,"",location.pathname+location.search+cleanHash);}catch(e){}
   }
@@ -5957,7 +5900,7 @@ function bootFail(code){
   if(offline)addEventListener("online",function(){location.reload();},{once:true});
 }
 function loadFromBackend(inviteExpired){
-  var hadCode=hasCreds();
+  var hadLogin=hasCreds();
   return fetchPlan(LOCALDEV?3500:0,fetchProgress).then(function(p){
     keepPlan(p);
     start(p);
@@ -5970,10 +5913,10 @@ function loadFromBackend(inviteExpired){
       if(PENDING_INVITE)return acceptInvite().then(function(j){return j.access==="member"?loadFromBackend(false):showLock(U("你还不是这个行程的成员，请向行程管理员要邀请链接。"));},function(){showLock("");});
       showLock(U("你还不是这个行程的成员，请向行程管理员要邀请链接。"));return;
     }
-    if((e.code===401||e.code===403)&&hadCode&&strictAuth){
-      if(sessionTok())infoToast(U("登录已过期，请重新登录。"));
-      setAccessCode(null);setSession(null);
-      return fetchPlan(0,fetchProgress,"","").then(function(p){
+    if((e.code===401||e.code===403)&&hadLogin&&strictAuth){
+      infoToast(U("登录已过期，请重新登录。"));
+      setSession(null);
+      return fetchPlan(0,fetchProgress,"",true).then(function(p){
         keepPlan(p);start(p);
       },function(e2){
         window.__NT_BACKEND_UP=false;
@@ -5982,7 +5925,7 @@ function loadFromBackend(inviteExpired){
       });
     }
     window.__NT_BACKEND_UP=false;
-    if((e.code===401||e.code===403)&&strictAuth){setAccessCode(null);showLock("");return;}
+    if((e.code===401||e.code===403)&&strictAuth){showLock("");return;}
     if(e.code===404&&strictAuth){showLock(U("找不到该行程，请检查链接或行程代号。"));return;}
     return publishedPlan().then(start).catch(function(e3){
       console.error(e3);
@@ -5993,26 +5936,15 @@ function loadFromBackend(inviteExpired){
 
 var kept=null;try{kept=JSON.parse(localStorage.getItem(sk("nt-plan")));}catch(e){}
 var HAS_CUSTOM_PLAN=!!(LOCALDEV&&new URLSearchParams(location.search).get("plan"));
-var hasSavedCode=hasCreds();
-var cacheMatchesTier=!!(kept&&kept.trip&&((hasSavedCode&&kept.access!=="public")||(!hasSavedCode&&kept.access==="public")));
+var signedInHere=hasCreds();
+var cacheMatchesTier=!!(kept&&kept.trip&&(signedInHere?kept.access!=="public":kept.access==="public"));
 
-if(!planApi()||(LOCALDEV&&!HAS_API_PARAM&&(!hasSavedCode&&!PENDING_KEY&&!PENDING_INVITE||HAS_CUSTOM_PLAN))){
+if(!planApi()||(LOCALDEV&&!HAS_API_PARAM&&(!signedInHere&&!PENDING_INVITE||HAS_CUSTOM_PLAN))){
   /* Standalone static JSON mode or local preview */
   window.__NT_BACKEND_UP=false;
   publishedPlan().then(start).catch(function(e){
     console.error(e);
     bootFail(e&&e.code);
-  });
-}else if(PENDING_KEY){
-  fetch(planApi()+"/api/check",{method:"POST",headers:{"X-Access-Code":PENDING_KEY}}).then(function(r){
-    if(r.ok){
-      setAccessCode(PENDING_KEY);
-      window.__NT_BACKEND_UP=true;
-      return loadFromBackend(false);
-    }
-    return loadFromBackend(true);
-  },function(){
-    return loadFromBackend(false);
   });
 }else if(PENDING_INVITE&&sessionTok()){
   /* Already signed in on this device: join straight away, then load what the trip now shows. */

@@ -11,12 +11,12 @@
 
 import hashlib
 import hmac
-import json
-import os
 import re
 import secrets
 import time
 from pathlib import Path
+
+from atomic import read_json, write_json
 
 SESSION_DAYS = 90
 ROLES = ("owner", "member")
@@ -30,22 +30,12 @@ def _hash(token: str) -> str:
 
 
 def _read(path: Path, default):
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (FileNotFoundError, ValueError):
-        return default
+    data = read_json(path, default)
     return data if isinstance(data, type(default)) else default
 
 
 def _write(path: Path, obj) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(obj, ensure_ascii=False, indent=1), encoding="utf-8")
-    try:
-        tmp.chmod(0o600)
-    except OSError:
-        pass
-    os.replace(tmp, path)
+    write_json(path, obj, private=True)
 
 
 def norm_email(email: str | None) -> str:
@@ -62,14 +52,19 @@ def public_user(u: dict | None) -> dict | None:
     return {k: u.get(k, "") for k in ("id", "email", "name", "given", "picture")}
 
 
+_google_transport = None
+
+
 def verify_google(credential: str, client_id: str) -> dict:
-    """Check a Google Identity Services ID token and return its claims. Raises ValueError when it isn't valid."""
+    """Check a Google Identity Services ID token (signature, audience, issuer, expiry) and return its claims. Raises
+    ValueError when it isn't valid."""
+    global _google_transport
     from google.auth.transport import requests as google_requests
     from google.oauth2 import id_token
 
-    info = id_token.verify_oauth2_token(credential, google_requests.Request(), client_id)
-    if info.get("iss") not in ("accounts.google.com", "https://accounts.google.com"):
-        raise ValueError("wrong issuer")
+    if _google_transport is None:  # one HTTP session, so Google's signing keys are fetched once and reused
+        _google_transport = google_requests.Request()
+    info = id_token.verify_oauth2_token(credential, _google_transport, client_id)
     if not info.get("email_verified") or not info.get("email") or not info.get("sub"):
         raise ValueError("email not verified")
     return info
@@ -116,10 +111,6 @@ class Accounts:
 
     def get(self, uid: str) -> dict | None:
         return self.users.get(uid)
-
-    def by_email(self, email: str) -> dict | None:
-        e = norm_email(email)
-        return next((u for u in self.users.values() if u.get("email") == e), None)
 
     def start_session(self, uid: str) -> str:
         self._prune()

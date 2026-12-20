@@ -228,7 +228,7 @@ ul.dots li::before { content: ""; position: absolute; left: 2px; top: 0.72em; wi
     <section>
       <div class="eyebrow">06</div>
       <h2><span data-l="en">Questions</span><span data-l="zh">有问题？</span></h2>
-      <p><span data-l="en">Ask the trip organizer directly, or open an issue on the project's <a href="https://github.com/Xiao215/trip/issues" rel="noopener">GitHub page</a>. If this page changes, the date at the top changes with it.</span><span data-l="zh">直接问行程组织者，或在项目的 <a href="https://github.com/Xiao215/trip/issues" rel="noopener">GitHub 页面</a>提问。这份说明有改动时，顶部的日期也会更新。</span></p>
+      <p><span data-l="en">Ask the trip organizer directly, or open an issue on the project's <a id="issuesLink" href="https://github.com/Xiao215/trip/issues" rel="noopener">GitHub page</a>. If this page changes, the date at the top changes with it.</span><span data-l="zh">直接问行程组织者，或在项目的 <a href="https://github.com/Xiao215/trip/issues" rel="noopener">GitHub 页面</a>提问。这份说明有改动时，顶部的日期也会更新。</span></p>
     </section>
   </div>
 
@@ -246,6 +246,9 @@ ul.dots li::before { content: ""; position: absolute; left: 2px; top: 0.72em; wi
     var d=root.dataset.theme!=="dark";root.dataset.theme=d?"dark":"light";
     document.getElementById("themeMeta").content=d?"#0b1015":"#eef2f5";save("nt-theme",d?"dark":"light");
   });
+  /* A copy on GitHub Pages (<owner>.github.io/<repo>/) points at its own repo. */
+  var gh=location.hostname.match(/^([\w-]+)\.github\.io$/),repo=location.pathname.split("/")[1];
+  if(gh&&repo)document.getElementById("issuesLink").href="https://github.com/"+gh[1]+"/"+repo+"/issues";
   /* Back link keeps you on the trip you came from. */
   try{var r=document.referrer&&new URL(document.referrer);if(r&&r.origin===location.origin&&r.search){document.querySelectorAll('a[href="./"]').forEach(function(a){a.href="./"+r.search+"#all";});}}catch(e){}
 })();

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Brings the Pi's trip backend up to the checkout in ~/services/trip/repo: Python packages from
-# backend/pyproject.toml, the systemd units (the backend and the plan backup timer), then a restart. pi-dash
-# runs this after `git pull` whenever main on GitHub has new commits (see the trip entry in ~/services/services.json).
+# backend/pyproject.toml, the systemd units (the backend and the plan backup timer), then a restart. Run it after
+# `git pull` in the repo (pi-dash does both whenever main on GitHub has new commits, if it runs on the machine).
 set -euo pipefail
 cd ~/services/trip
 .venv/bin/python - <<'PY'

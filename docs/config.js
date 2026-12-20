@@ -1,9 +1,9 @@
-// Public runtime settings for the travel planner. No secrets or trip catalog here:
-// each itinerary is opened via its own link (`?trip=<slug>#all`) and unlocked with its own
-// access code on the backend. Bare `/` lists the trips the backend reports (`/api/trips`).
+// The site's settings: the one file to edit when you set up your own copy (see README, "Run your own").
+// No secrets and no trips here: each trip opens from its own link (`?trip=<slug>#all`), and bare `/` lists the trips
+// the backend reports (`/api/trips`).
 window.TRIP_CONFIG = {
-  // Multi-trip backend root (Tailscale Funnel or custom domain).
-  // Opening `?trip=<slug>` automatically routes API calls to `<apiRoot>/t/<slug>/api/...`.
+  // Your backend's public address (Tailscale Funnel or your own domain). `?trip=<slug>` talks to
+  // `<apiRoot>/t/<slug>/api/...`. When the backend serves the site itself, it points this at itself.
   apiRoot: "https://pi.tail3d8516.ts.net/trip",
 
   // Keep empty ("") so bare `/` shows the trip list.
