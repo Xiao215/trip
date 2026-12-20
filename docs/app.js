@@ -208,7 +208,7 @@ var UIEN={
   "无法连接行程服务器。":"Cannot reach the trip server.",
   "离线模式：显示上次同步记录；新记账目将在联网后自动同步。":"Offline: showing last synced ledger; new entries queue locally and sync when online.",
   "{n} 笔改动等待同步":"{n} change(s) waiting to sync",
-  "同行成员":"Travelers","+ 添加成员":"+ Add name","添加":"Add",
+  "同行成员":"Travelers","+ 添加其他人":"+ Add someone","行程成员":"Trip member","这是行程成员，要在右上角的成员菜单里移除。":"This is a trip member: remove them from the members menu (top right).","添加":"Add",
   "累计支出":"Total spent","{n} 笔记录":"{n} entries","成员":"Traveler","已付":"Paid","应摊":"Share","差额":"Balance",
   "结清方案":"Settlement","{a} 支付给 {b}":"{a} → {b}","账目已平，无需转账。":"All balances settled.",
   "记一笔开销":"Log an expense","项目说明（例：超市采购、加油、晚餐）":"Description (e.g. groceries, fuel, dinner)","金额":"Amount","日期":"Date","谁付的":"Paid by","平摊给":"Split","保存记录":"Save expense",
@@ -5469,7 +5469,7 @@ function mApi(path,opts){
     });
   });
 }
-function gotLedger(j){MNY={people:j.people||[],items:j.items||[]};store("nt-money",MNY);}
+function gotLedger(j){MNY={people:j.people||[],items:j.items||[],linked:j.linked||[]};store("nt-money",MNY);}
 function offlineLedger(e){mState.status=e&&e.code===401?"signin":"off";}
 
 function loadMoney(){
@@ -5533,10 +5533,14 @@ function renderMoney(){
   $("moneyEstFallback").hidden=!locked;
   if(locked)return;
 
+  /* trip members are the group, like a Splitwise group: they come and go with the trip's member list (account menu);
+     names added here are travelers without an account, and can be removed here */
+  var L=MNY.linked||[];
   var h='<div class="mny-box"><div class="mny-people"><span class="mono">'+esc(U("同行成员"))+'</span>'+P.map(function(p){
-    return '<span class="mny-person-tag">'+esc(p)+'<button type="button" data-unperson="'+esc(p)+'" aria-label="Remove '+esc(p)+'">×</button></span>';
+    return L.indexOf(p)>=0?'<span class="mny-person-tag" title="'+esc(U("行程成员"))+'">'+esc(p)+'</span>'
+      :'<span class="mny-person-tag extra">'+esc(p)+'<button type="button" data-unperson="'+esc(p)+'" aria-label="Remove '+esc(p)+'">×</button></span>';
   }).join("")+
-  '<form class="mny-row" id="mnyPerson" style="margin-left:auto"><input class="field" id="mnyPersonIn" maxlength="24" placeholder="'+esc(U("+ 添加成员"))+'" style="width:140px">'+
+  '<form class="mny-row" id="mnyPerson" style="margin-left:auto"><input class="field" id="mnyPersonIn" maxlength="24" placeholder="'+esc(U("+ 添加其他人"))+'" style="width:140px">'+
   '<button type="submit" class="'+(P.length?"btn-secondary":"btn-primary")+'">'+esc(U("添加"))+'</button></form></div>';
 
   if(!P.length){
@@ -5812,6 +5816,8 @@ function renderMembers(list){
   '<form class="acc-in-row" id="accAdd"><input class="field" id="accAddIn" type="email" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="'+esc(U("添加邮箱"))+'" aria-label="'+esc(U("邮箱"))+'" required>'+
   '<button type="submit" class="btn-secondary">'+esc(U("添加"))+'</button></form><p class="acc-err" id="accErr" role="alert"></p>';
 }
+/* the ledger's people are the trip's members, so a change here shows on 账本 too */
+function membersChanged(j){renderMembers(j);if(state.view==="money"&&hasCreds())loadMoney();}
 function loadMembers(){
   var box=$("accMembers");if(!box)return;
   box.hidden=false;box.innerHTML='<p class="acc-note">'+esc(U("载入中…"))+'</p>';
@@ -5847,7 +5853,7 @@ if($("accessMenu"))$("accessMenu").addEventListener("click",function(e){
   var rm=e.target.closest("[data-acc-rm]");
   if(rm){
     if(!confirm(U("确定移除这位成员？")))return;
-    apiJson("/api/members/remove",{key:rm.dataset.accRm}).then(renderMembers,function(er){var x=$("accErr");if(x)x.textContent=er.detail||U("无法连接行程服务器。");});
+    apiJson("/api/members/remove",{key:rm.dataset.accRm}).then(membersChanged,function(er){var x=$("accErr");if(x)x.textContent=er.detail||U("无法连接行程服务器。");});
     return;
   }
   if(e.target.closest("[data-acc-signout]")){accOpen(false);signOut();}
@@ -5855,7 +5861,7 @@ if($("accessMenu"))$("accessMenu").addEventListener("click",function(e){
 if($("accessMenu"))$("accessMenu").addEventListener("submit",function(e){
   if(e.target.id!=="accAdd")return;
   e.preventDefault();var inp=$("accAddIn"),er=$("accErr"),v=inp.value.trim();if(!v)return;
-  apiJson("/api/members",{email:v,role:"member"}).then(function(j){renderMembers(j);var i2=$("accAddIn");if(i2)i2.focus();},function(x){if(er)er.textContent=x.detail||U("无法连接行程服务器。");});
+  apiJson("/api/members",{email:v,role:"member"}).then(function(j){membersChanged(j);var i2=$("accAddIn");if(i2)i2.focus();},function(x){if(er)er.textContent=x.detail||U("无法连接行程服务器。");});
 });
 document.addEventListener("pointerdown",function(e){var box=$("accessBox");if(box&&!box.contains(e.target))accOpen(false);});
 document.addEventListener("keydown",function(e){var m=$("accessMenu");if(e.key==="Escape"&&m&&!m.hidden)accOpen(false);});

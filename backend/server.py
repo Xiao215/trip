@@ -530,12 +530,29 @@ class TripStore:
             self.sys_cache.update(rev=self.plan.rev, system=build_system_prompt(self.plan.trip))
         return self.sys_cache["system"]
 
+    def member_names(self) -> list[str]:
+        """The trip's members as the ledger names them: their ledger name, else their trip name, else their account's."""
+        out: list[str] = []
+        for m in self.members.listing(ACCOUNTS)["members"]:
+            a = m["account"] or {}
+            n = (m["ledgerName"] or m["name"] or a.get("given") or a.get("name") or m["email"].split("@")[0]).strip()[:24]
+            if n and n not in out:
+                out.append(n)
+        return out
+
     def read_ledger(self) -> dict:
+        """The shared ledger. Its people are the trip's members (a Splitwise-style group) followed by anyone added by
+        hand on the 账本 tab; `linked` names the members, who leave the ledger only by leaving the trip."""
         data = read_json(self.expenses_file, {})
-        return {"people": data.get("people", []), "items": data.get("items", [])}
+        linked = self.member_names()
+        extra = [p for p in data.get("people", []) if p not in linked]
+        return {"people": linked + extra, "items": data.get("items", []), "linked": linked}
 
     def write_ledger(self, data: dict) -> None:
-        write_json(self.expenses_file, data)
+        # only the names added by hand are stored: members' names come from the member list, so a rename follows through
+        linked = set(data.get("linked") or self.member_names())
+        write_json(self.expenses_file, {**{k: v for k, v in data.items() if k != "linked"},
+                                        "people": [p for p in data.get("people", []) if p not in linked]})
 
     def read_seen(self) -> dict:
         items = read_json(self.seen_file, {}).get("items")
@@ -1122,7 +1139,7 @@ async def expenses_text(store: TripStore, raw: dict) -> str:
     rates = await fx_rates()
     conv = (lambda v, c: v / rates[c] * rates[sc]) if rates and sc in rates else None
     items = data["items"]
-    lines = [f"Members: {', '.join(data['people']) or '(none yet: people are added on the 账本 tab)'}",
+    lines = [f"Members: {', '.join(data['people']) or '(none yet)'}",
              f"{len(items)} expenses."]
     if items and conv:
         ppl = {p: [0.0, 0.0] for p in data["people"]}
@@ -1975,6 +1992,8 @@ async def add_person(body: PersonIn, store: Store, who: Member):
 async def delete_person(body: PersonIn, store: Store, who: Member):
     async with store.ledger_lock:
         data = store.read_ledger()
+        if body.name in data["linked"]:
+            raise HTTPException(409, "这是行程成员，要在右上角的成员菜单里移除。")
         if any(x["paidBy"] == body.name or body.name in x["split"] for x in data["items"]):
             raise HTTPException(409, "这个人还有账目，先删掉相关的账再移除。")
         data["people"] = [p for p in data["people"] if p != body.name]
