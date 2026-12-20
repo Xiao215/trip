@@ -208,7 +208,19 @@ var UIEN={
   "无法连接行程服务器。":"Cannot reach the trip server.",
   "离线模式：显示上次同步记录；新记账目将在联网后自动同步。":"Offline: showing last synced ledger; new entries queue locally and sync when online.",
   "{n} 笔改动等待同步":"{n} change(s) waiting to sync",
-  "同行成员":"Travelers","+ 添加其他人":"+ Add someone","行程成员":"Trip member","这是行程成员，要在右上角的成员菜单里移除。":"This is a trip member: remove them from the members menu (top right).","添加":"Add",
+  "同行成员":"Travelers","添加":"Add",
+  "先在右上角的成员菜单里邀请同行人，他们会自动出现在账本里。":"Invite travelers from the members menu (top right); they appear in the ledger automatically.",
+  "在右上角的成员菜单里管理同行人":"Manage travelers in the members menu (top right)","{n} 人":"{n} people",
+  "说一句或拍张小票，例：昨晚晚餐 86 欧，我付的，大家平摊":"Say it or snap a receipt, e.g. dinner last night €86, I paid, split with everyone",
+  "让 AI 帮你填":"Let AI fill it in","拍小票或选照片":"Snap or pick a receipt photo","自动填写":"Fill in","识别中…":"Reading…",
+  "项目":"What","货币":"Currency","类别":"Category","全选":"All","每人 {v}":"{v} each","移除":"Remove",
+  "这张图片打不开。":"Couldn't open that image.","写一句话或者拍张小票。":"Type a sentence or add a receipt photo.",
+  "离线时不能自动填写，请手动填。":"Auto-fill needs a connection; fill it in by hand.",
+  "已填好，请核对：":"Filled in. Please check:","已填好，核对一下再保存。":"Filled in. Check it, then save.",
+  "写一下这笔是什么。":"Say what this was for.","选一下谁付的。":"Pick who paid.",
+  "AI 现在太忙了，等一下再试。":"The AI is busy; try again in a moment.","AI 暂时连不上，请手动填写。":"Can't reach the AI right now; fill it in by hand.",
+  "AI 没法识别这一笔，请手动填写。":"The AI couldn't read this one; fill it in by hand.","AI 没看懂，请换个说法或手动填写。":"The AI didn't get that; rephrase it or fill it in by hand.",
+  "行程助手今天的提问次数用完了。":"The assistant has hit today's limit.",
   "累计支出":"Total spent","{n} 笔记录":"{n} entries","成员":"Traveler","已付":"Paid","应摊":"Share","差额":"Balance",
   "结清方案":"Settlement","{a} 支付给 {b}":"{a} → {b}","账目已平，无需转账。":"All balances settled.",
   "记一笔开销":"Log an expense","项目说明（例：超市采购、加油、晚餐）":"Description (e.g. groceries, fuel, dinner)","金额":"Amount","日期":"Date","谁付的":"Paid by","平摊给":"Split","保存记录":"Save expense",
@@ -5491,7 +5503,7 @@ function mApi(path,opts){
     });
   });
 }
-function gotLedger(j){MNY={people:j.people||[],items:j.items||[],linked:j.linked||[]};store("nt-money",MNY);}
+function gotLedger(j){MNY={people:j.people||[],items:j.items||[],linked:j.linked||[],pictures:j.pictures||{}};store("nt-money",MNY);}
 function offlineLedger(e){mState.status=e&&e.code===401?"signin":"off";}
 
 function loadMoney(){
@@ -5522,12 +5534,6 @@ function delExpense(id){
   if(i>=0)OUT.splice(i,1);else OUT.push({op:"del",id:id});
   store("nt-money-out",OUT);renderMoney();if(hasCreds())flush();
 }
-function personOp(path,name){
-  mState.err="";
-  mApi(path,{body:{name:name}}).then(function(j){gotLedger(j);mState.status="ok";},function(e){
-    mState.err=e.code===409?U("{p} 名下仍有账目，请先删除相关记录。",{p:name}):U("无法连接行程服务器。");
-  }).then(renderMoney);
-}
 
 function renderMoney(){
   if(!T)return;
@@ -5555,18 +5561,10 @@ function renderMoney(){
   $("moneyEstFallback").hidden=!locked;
   if(locked)return;
 
-  /* trip members are the group, like a Splitwise group: they come and go with the trip's member list (account menu);
-     names added here are travelers without an account, and can be removed here */
-  var L=MNY.linked||[];
-  var h='<div class="mny-box"><div class="mny-people"><span class="mono">'+esc(U("同行成员"))+'</span>'+P.map(function(p){
-    return L.indexOf(p)>=0?'<span class="mny-person-tag" title="'+esc(U("行程成员"))+'">'+esc(p)+'</span>'
-      :'<span class="mny-person-tag extra">'+esc(p)+'<button type="button" data-unperson="'+esc(p)+'" aria-label="Remove '+esc(p)+'">×</button></span>';
-  }).join("")+
-  '<form class="mny-row" id="mnyPerson" style="margin-left:auto"><input class="field" id="mnyPersonIn" maxlength="24" placeholder="'+esc(U("+ 添加其他人"))+'" style="width:140px">'+
-  '<button type="submit" class="'+(P.length?"btn-secondary":"btn-primary")+'">'+esc(U("添加"))+'</button></form></div>';
-
+  /* the ledger's people are the trip's members (a Splitwise-style group), managed in the account menu, not here */
+  var h='<div class="mny-box">';
   if(!P.length){
-    h+='<p class="mny-note">'+esc(U("先添加同行成员"))+'</p>';
+    h+='<p class="mny-note">'+esc(U("先在右上角的成员菜单里邀请同行人，他们会自动出现在账本里。"))+'</p>';
   }else if(items.length){
     h+='<div class="mny-total-row"><span class="mono">'+esc(U("累计支出"))+' · '+esc(U("{n} 笔记录",{n:items.length}))+'</span><b>'+esc(fmtC(B.total,sc))+'</b></div>';
     h+='<ul class="mny-legend">'+MCAT.filter(function(c){return B.byCat[c[0]];}).map(function(c){
@@ -5582,6 +5580,7 @@ function renderMoney(){
     }).join("")+'</ul>':'<p style="font-size:13px;color:var(--text-dim)">'+esc(U("账目已平，无需转账。"))+'</p>')+'</div>';
   }
   h+='</div>';
+  $("moneySum").hidden=!!P.length&&!items.length;
   $("moneySum").innerHTML=h;
   renderMoneyForm();
 
@@ -5600,43 +5599,156 @@ function renderMoney(){
   }).join("")||(P.length?'<p class="mny-note">'+esc(U("暂无开销记录。"))+'</p>':"");
 }
 
+var MNY_SVG={
+  spark:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.9L19 9.7l-5.2 1.8L12 16.4l-1.8-4.9L5 9.7l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>',
+  cam:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  check:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>',
+  x:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>'
+};
+var mAi={pic:null,busy:false,msg:"",warn:false};
+function mFace(p){
+  var pic=(MNY.pictures||{})[p];
+  return '<span class="mny-face" aria-hidden="true">'+(pic?'<img src="'+esc(pic)+'" alt="" referrerpolicy="no-referrer">':esc((String(p).trim().charAt(0)||"?").toUpperCase()))+'</span>';
+}
+function mMe(P){
+  /* whoever is signed in usually paid; the last payer picked on this device is the fallback */
+  return (ME&&ME.ledgerName&&P.indexOf(ME.ledgerName)>=0?ME.ledgerName:null)||(ME&&ME.name&&P.indexOf(ME.name)>=0?ME.name:null)||(P.indexOf(store("nt-me"))>=0?store("nt-me"):null)||P[0];
+}
+function mCurChip(c,on){return '<label><input type="radio" name="currency" value="'+esc(c)+'"'+(on?' checked':'')+'><span>'+esc(c)+'</span></label>';}
 function renderMoneyForm(){
-  var P=MNY.people,f=$("moneyAdd"),mcurs=ledgerCurrencies(),key=P.join("\u0001")+"|"+NM+"|"+mcurs.join(",");if(!P.length||key===formKey)return;formKey=key;
-  var me=(ME&&ME.ledgerName&&P.indexOf(ME.ledgerName)>=0?ME.ledgerName:null)||store("nt-me")||(ME&&ME.name&&P.indexOf(ME.name)>=0?ME.name:null),day0=mDay(),cur=countryCur(cOf(day0))||settleCur();
-  f.innerHTML='<span class="mono">'+esc(U("记一笔开销"))+'</span>'+
-    '<input class="field" name="what" required maxlength="80" placeholder="'+esc(U("项目说明（例：超市采购、加油、晚餐）"))+'" style="width:100%">'+
-    '<div class="mny-row">'+
-      '<input class="field tabular" name="amount" required inputmode="decimal" placeholder="'+esc(U("金额"))+'" style="width:130px">'+
-      '<select class="field" name="currency">'+mcurs.map(function(c){return '<option'+(c===cur?' selected':'')+'>'+c+'</option>';}).join("")+'</select>'+
-      '<input class="field tabular" type="date" name="date" value="'+esc(day0)+'">'+
+  var P=MNY.people,f=$("moneyAdd"),mcurs=ledgerCurrencies(),key=P.join("\u0001")+"|"+NM+"|"+mcurs.join(",")+"|"+JSON.stringify(MNY.pictures||{})+"|"+(ME?ME.ledgerName+"/"+ME.name:"");if(!P.length||key===formKey)return;formKey=key;
+  var me=mMe(P),day0=mDay(),cur=countryCur(cOf(day0))||settleCur();
+  if(mcurs.indexOf(cur)<0)mcurs=[cur].concat(mcurs);
+  f.innerHTML='<div class="mny-fh"><span class="mono">'+esc(U("记一笔开销"))+'</span>'+
+      '<button type="button" class="mny-faces" data-mny-members title="'+esc(U("在右上角的成员菜单里管理同行人"))+'">'+P.slice(0,6).map(mFace).join("")+'<small>'+esc(U("{n} 人",{n:P.length}))+'</small></button></div>'+
+    /* AI fill: a sentence or a receipt photo fills the fields below; nothing is saved until Save */
+    '<div class="mny-ai" id="mnyAi">'+
+      '<span class="mny-ai-ic">'+MNY_SVG.spark+'</span>'+
+      '<input class="mny-ai-in" id="mnyAiIn" maxlength="600" enterkeyhint="go" placeholder="'+esc(U("说一句或拍张小票，例：昨晚晚餐 86 欧，我付的，大家平摊"))+'" aria-label="'+esc(U("让 AI 帮你填"))+'">'+
+      '<span class="mny-ai-pic" id="mnyAiPic" hidden></span>'+
+      '<button type="button" class="mny-ai-cam" data-mny-cam aria-label="'+esc(U("拍小票或选照片"))+'" title="'+esc(U("拍小票或选照片"))+'">'+MNY_SVG.cam+'</button>'+
+      '<button type="button" class="btn-primary mny-ai-go" data-mny-fill>'+esc(U("自动填写"))+'</button>'+
+      '<input type="file" accept="image/*" id="mnyAiFile" hidden>'+
     '</div>'+
-    '<div class="mny-cats" role="radiogroup">'+MCAT.map(function(c,i){
-      return '<label><input type="radio" name="cat" value="'+c[0]+'"'+(i===0?' checked':'')+'><span><i class="dot" style="--c:'+c[3]+'"></i>'+esc(en()?c[2]:c[1])+'</span></label>';
-    }).join("")+'</div>'+
-    '<div class="mny-row"><span class="mono">'+esc(U("谁付的"))+'</span><select class="field" name="paidBy">'+P.map(function(p){return '<option'+(p===me?' selected':'')+'>'+esc(p)+'</option>';}).join("")+'</select></div>'+
-    '<div class="mny-split"><span class="mono">'+esc(U("平摊给"))+'</span>'+P.map(function(p){return '<label class="check" style="display:inline-flex;width:auto"><input type="checkbox" name="split" value="'+esc(p)+'" checked><span>'+esc(p)+'</span></label>';}).join("")+'</div>'+
-    '<div class="mny-row"><button class="btn-primary" type="submit">'+esc(U("保存记录"))+'</button><span class="mny-err" id="mnyAddErr" role="alert"></span></div>';
+    '<p class="mny-ai-msg" id="mnyAiMsg" role="status"></p>'+
+    '<div class="mny-grid">'+
+      '<span class="mny-lbl">'+esc(U("项目"))+'</span>'+
+      '<input class="field" name="what" required maxlength="80" placeholder="'+esc(U("项目说明（例：超市采购、加油、晚餐）"))+'">'+
+      '<span class="mny-lbl">'+esc(U("金额"))+'</span>'+
+      '<div class="mny-row"><input class="field tabular mny-amt-in" name="amount" required inputmode="decimal" placeholder="0.00" aria-label="'+esc(U("金额"))+'">'+
+        '<div class="mny-seg" id="mnyCurs" role="radiogroup" aria-label="'+esc(U("货币"))+'">'+mcurs.map(function(c){return mCurChip(c,c===cur);}).join("")+'</div>'+
+        '<input class="field tabular mny-date" type="date" name="date" value="'+esc(day0)+'" aria-label="'+esc(U("日期"))+'"></div>'+
+      '<span class="mny-lbl">'+esc(U("类别"))+'</span>'+
+      '<div class="mny-cats" role="radiogroup">'+MCAT.map(function(c,i){
+        return '<label><input type="radio" name="cat" value="'+c[0]+'"'+(i===0?' checked':'')+'><span><i class="dot" style="--c:'+c[3]+'"></i>'+esc(en()?c[2]:c[1])+'</span></label>';
+      }).join("")+'</div>'+
+      '<span class="mny-lbl">'+esc(U("谁付的"))+'</span>'+
+      '<div class="mny-ppl" role="radiogroup" aria-label="'+esc(U("谁付的"))+'">'+P.map(function(p){
+        return '<label><input type="radio" name="paidBy" value="'+esc(p)+'"'+(p===me?' checked':'')+'><span>'+mFace(p)+esc(p)+'</span></label>';
+      }).join("")+'</div>'+
+      '<span class="mny-lbl">'+esc(U("平摊给"))+'</span>'+
+      '<div class="mny-ppl multi">'+P.map(function(p){
+        return '<label><input type="checkbox" name="split" value="'+esc(p)+'" checked><span>'+mFace(p)+esc(p)+'<i class="mny-tick">'+MNY_SVG.check+'</i></span></label>';
+      }).join("")+(P.length>2?'<button type="button" class="text-link mny-all" data-mny-all>'+esc(U("全选"))+'</button>':'')+'</div>'+
+    '</div>'+
+    '<div class="mny-foot"><span class="mny-sum" id="mnyShare"></span><span class="mny-err" id="mnyAddErr" role="alert"></span><button class="btn-primary" type="submit">'+esc(U("保存记录"))+'</button></div>';
+  mAi.pic=null;mAiPaint();mShare();
+}
+/* "each pays X" under the form, so a split is easy to check */
+function mShare(){
+  var f=$("moneyAdd"),o=$("mnyShare");if(!f||!o||!f.amount)return;
+  var amt=+String(f.amount.value).replace(/[,\s]/g,""),n=f.querySelectorAll("[name=split]:checked").length,c=(f.querySelector("[name=currency]:checked")||{}).value;
+  o.textContent=amt>0&&n>1&&c?U("每人 {v}",{v:fmtC(amt/n,c,true)}):"";
+}
+function mAiPaint(){
+  var m=$("mnyAiMsg"),pic=$("mnyAiPic"),go=document.querySelector("[data-mny-fill]"),box=$("mnyAi");if(!m)return;
+  m.textContent=mAi.msg;m.classList.toggle("warn",!!mAi.warn);
+  pic.hidden=!mAi.pic;pic.innerHTML=mAi.pic?'<img src="'+mAi.pic+'" alt=""><button type="button" data-mny-unpic aria-label="'+esc(U("移除"))+'">'+MNY_SVG.x+'</button>':"";
+  box.classList.toggle("busy",mAi.busy);go.disabled=mAi.busy;go.textContent=mAi.busy?U("识别中…"):U("自动填写");
+}
+function mShrink(file){return new Promise(function(ok,no){
+  var url=URL.createObjectURL(file),img=new Image();
+  img.onload=function(){URL.revokeObjectURL(url);
+    var k=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement("canvas");
+    c.width=Math.max(1,Math.round(img.naturalWidth*k));c.height=Math.max(1,Math.round(img.naturalHeight*k));
+    var g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
+    try{ok(c.toDataURL("image/jpeg",.85));}catch(e){no(e);}};
+  img.onerror=function(){URL.revokeObjectURL(url);no();};img.src=url;});}
+function mAiTake(file){
+  if(!file||!/^image\//.test(file.type))return;
+  mShrink(file).then(function(u){mAi.pic=u;mAi.msg="";mAiPaint();mAiFill();},function(){mAi.msg=U("这张图片打不开。");mAi.warn=true;mAiPaint();});
+}
+function mLocalDay(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function mAiFill(){
+  var f=$("moneyAdd"),inp=$("mnyAiIn"),text=inp.value.trim();
+  if(mAi.busy)return;
+  if(!text&&!mAi.pic){mAi.msg=U("写一句话或者拍张小票。");mAi.warn=true;mAiPaint();inp.focus();return;}
+  if(!backendAvailable()){mAi.msg=U("离线时不能自动填写，请手动填。");mAi.warn=true;mAiPaint();return;}
+  mAi.busy=true;mAi.msg="";mAi.warn=false;mAiPaint();
+  mApi("/api/expenses/draft",{body:{text:text,images:mAi.pic?[mAi.pic]:[],today:mLocalDay(),lang:en()?"en":"zh"}}).then(function(d){
+    mAiApply(f,d);inp.value="";mAi.pic=null;
+    mAi.msg=d.missing?U("已填好，请核对：")+" "+d.missing:U("已填好，核对一下再保存。");mAi.warn=!!d.missing;
+  },function(e){mAi.msg=U(e.message)||U("无法连接行程服务器。");mAi.warn=true;}).then(function(){mAi.busy=false;mAiPaint();mShare();});
+}
+function mAiApply(f,d){
+  var lit=[];
+  function set(el,v){if(el&&v!=null&&v!==""){el.value=v;lit.push(el);}}
+  set(f.what,d.what);
+  if(d.amount!=null)set(f.amount,String(d.amount));
+  if(d.date)set(f.date,d.date);
+  if(d.currency){
+    var seg=$("mnyCurs"),r0=seg.querySelector('input[value="'+d.currency+'"]');
+    if(!r0){seg.insertAdjacentHTML("afterbegin",mCurChip(d.currency,false));r0=seg.querySelector('input[value="'+d.currency+'"]');}
+    r0.checked=true;lit.push(seg);
+  }
+  if(d.cat){var c=f.querySelector('[name=cat][value="'+d.cat+'"]');if(c){c.checked=true;lit.push(c.closest(".mny-cats"));}}
+  if(d.paidBy){var pb=[].slice.call(f.querySelectorAll("[name=paidBy]")).filter(function(x){return x.value===d.paidBy;})[0];if(pb){pb.checked=true;lit.push(pb.closest(".mny-ppl"));}}
+  if(d.split&&d.split.length){[].forEach.call(f.querySelectorAll("[name=split]"),function(x){x.checked=d.split.indexOf(x.value)>=0;});lit.push(f.querySelector(".mny-ppl.multi"));}
+  lit.forEach(function(el){el.classList.remove("ai-lit");void el.offsetWidth;el.classList.add("ai-lit");});
+  (d.amount==null?f.amount:f.querySelector("[type=submit]")).focus({preventScroll:true});
 }
 
 $("moneyAdd").addEventListener("submit",function(e){
   e.preventDefault();var f=this,err=$("mnyAddErr");
   var amt=+String(f.amount.value).replace(/[,\s]/g,""),split=[].slice.call(f.querySelectorAll("[name=split]:checked")).map(function(x){return x.value;});
+  var pb=(f.querySelector("[name=paidBy]:checked")||{}).value,cur=(f.querySelector("[name=currency]:checked")||{}).value;
+  if(!f.what.value.trim()){err.textContent=U("写一下这笔是什么。");f.what.focus();return;}
   if(!(amt>0)){err.textContent=U("请输入大于 0 的金额。");f.amount.focus();return;}
+  if(!pb){err.textContent=U("选一下谁付的。");return;}
   if(!split.length){err.textContent=U("请至少选择一人分摊。");return;}
-  err.textContent="";store("nt-me",f.paidBy.value);
-  addExpense({id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),date:f.date.value||mDay(),what:f.what.value.trim(),amount:amt,currency:f.currency.value,
-    cat:(f.querySelector("[name=cat]:checked")||{}).value||"other",paidBy:f.paidBy.value,split:split,ts:Date.now()});
-  f.what.value="";f.amount.value="";f.what.focus();
+  err.textContent="";store("nt-me",pb);
+  addExpense({id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),date:f.date.value||mDay(),what:f.what.value.trim(),amount:amt,currency:cur||settleCur(),
+    cat:(f.querySelector("[name=cat]:checked")||{}).value||"other",paidBy:pb,split:split,ts:Date.now()});
+  /* back to the usual: me paying, everyone sharing */
+  var me=mMe(MNY.people);f.what.value="";f.amount.value="";
+  [].forEach.call(f.querySelectorAll("[name=paidBy]"),function(x){x.checked=x.value===me;});
+  [].forEach.call(f.querySelectorAll("[name=split]"),function(x){x.checked=true;});
+  mAi.msg="";mAiPaint();mShare();$("mnyAiIn").focus();
 });
-$("moneyView").addEventListener("submit",function(e){
-  if(e.target.id==="mnyPerson"){e.preventDefault();var v=$("mnyPersonIn").value.trim();if(v)personOp("/api/expenses/people",v);}
+$("moneyAdd").addEventListener("input",function(e){if(e.target.name==="amount")mShare();});
+$("moneyAdd").addEventListener("change",function(e){
+  if(e.target.name==="split"||e.target.name==="currency")mShare();
+  if(e.target.id==="mnyAiFile"){mAiTake(e.target.files[0]);e.target.value="";}
 });
+$("moneyAdd").addEventListener("keydown",function(e){
+  if(e.target.id==="mnyAiIn"&&e.key==="Enter"&&!e.isComposing){e.preventDefault();mAiFill();}
+});
+$("moneyAdd").addEventListener("paste",function(e){
+  var it=[].slice.call((e.clipboardData||{}).items||[]).filter(function(x){return x.kind==="file"&&/^image\//.test(x.type);})[0];
+  if(it){e.preventDefault();mAiTake(it.getAsFile());}
+});
+$("moneyAdd").addEventListener("dragover",function(e){if(e.target.closest("#mnyAi")){e.preventDefault();}});
+$("moneyAdd").addEventListener("drop",function(e){if(e.target.closest("#mnyAi")&&e.dataTransfer.files[0]){e.preventDefault();mAiTake(e.dataTransfer.files[0]);}});
 $("moneyView").addEventListener("click",function(e){
   if(e.target.closest("[data-mny-signin]")){window.tripSignIn();return;}
+  if(e.target.closest("[data-mny-fill]")){mAiFill();return;}
+  if(e.target.closest("[data-mny-cam]")){$("mnyAiFile").click();return;}
+  if(e.target.closest("[data-mny-unpic]")){mAi.pic=null;mAiPaint();return;}
+  if(e.target.closest("[data-mny-members]")){accOpen(true);return;}
+  if(e.target.closest("[data-mny-all]")){var bx=$("moneyAdd").querySelectorAll("[name=split]"),all=[].every.call(bx,function(x){return x.checked;});[].forEach.call(bx,function(x){x.checked=!all;});mShare();return;}
   var bn=e.target.closest("[data-bgt-n]");if(bn){store("nt-bgt-n",+bn.dataset.bgtN);renderBudget();return;}
   var bc=e.target.closest("[data-bgt-cat]");if(bc){state.bgtFocus=state.bgtFocus===bc.dataset.bgtCat?null:bc.dataset.bgtCat;renderBudget();return;}
   var d=e.target.closest("[data-del]");if(d){var x=mItems().filter(function(i){return i.id===d.dataset.del;})[0];if(x&&confirm(U("确定删除「{w}」？",{w:x.what})))delExpense(x.id);return;}
-  var u=e.target.closest("[data-unperson]");if(u&&confirm(U("确定移除成员 {p}？",{p:u.dataset.unperson})))personOp("/api/expenses/people/delete",u.dataset.unperson);
 });
 
 /* ---------- Offline Photo Cache (#offline on Prep) ---------- */

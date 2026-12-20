@@ -530,28 +530,34 @@ class TripStore:
             self.sys_cache.update(rev=self.plan.rev, system=build_system_prompt(self.plan.trip))
         return self.sys_cache["system"]
 
-    def member_names(self) -> list[str]:
-        """The trip's members as the ledger names them: their ledger name, else their trip name, else their account's."""
-        out: list[str] = []
+    def ledger_members(self) -> list[dict]:
+        """The trip's members as the ledger names them (their ledger name, else their trip name, else their account's),
+        with their picture and the key of their member entry."""
+        out: list[dict] = []
         for m in self.members.listing(ACCOUNTS)["members"]:
             a = m["account"] or {}
             n = (m["ledgerName"] or m["name"] or a.get("given") or a.get("name") or m["email"].split("@")[0]).strip()[:24]
-            if n and n not in out:
-                out.append(n)
+            if n and all(x["name"] != n for x in out):
+                out.append({"name": n, "picture": a.get("picture", ""), "uid": a.get("id", "")})
         return out
+
+    def member_names(self) -> list[str]:
+        return [m["name"] for m in self.ledger_members()]
 
     def read_ledger(self) -> dict:
         """The shared ledger. Its people are the trip's members (a Splitwise-style group) followed by anyone added by
         hand on the 账本 tab; `linked` names the members, who leave the ledger only by leaving the trip."""
         data = read_json(self.expenses_file, {})
-        linked = self.member_names()
+        mem = self.ledger_members()
+        linked = [m["name"] for m in mem]
         extra = [p for p in data.get("people", []) if p not in linked]
-        return {"people": linked + extra, "items": data.get("items", []), "linked": linked}
+        return {"people": linked + extra, "items": data.get("items", []), "linked": linked,
+                "pictures": {m["name"]: m["picture"] for m in mem if m["picture"]}}
 
     def write_ledger(self, data: dict) -> None:
         # only the names added by hand are stored: members' names come from the member list, so a rename follows through
         linked = set(data.get("linked") or self.member_names())
-        write_json(self.expenses_file, {**{k: v for k, v in data.items() if k != "linked"},
+        write_json(self.expenses_file, {**{k: v for k, v in data.items() if k not in ("linked", "pictures")},
                                         "people": [p for p in data.get("people", []) if p not in linked]})
 
     def read_seen(self) -> dict:
@@ -844,6 +850,13 @@ class ExpenseProposal(BaseModel):
     date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
     paidBy: str = Field(min_length=1, max_length=24)
     split: list[str] = Field(min_length=1, max_length=20)
+
+
+class DraftIn(BaseModel):
+    text: str = Field(default="", max_length=600)
+    images: list[str] = Field(default_factory=list, max_length=2)
+    today: str = Field(default="", pattern=r"^(\d{4}-\d{2}-\d{2})?$")
+    lang: str = Field(default="zh", pattern="^(zh|en)$")
 
 
 class DecideIn(BaseModel):
@@ -1971,6 +1984,104 @@ async def add_expense(body: ExpenseIn, store: Store, who: Member):
         data["items"].append(item)
         store.write_ledger(data)
         return data
+
+
+DRAFT_PROMPT = """You fill in one expense for a group travel ledger from what a traveller typed or a photo of a receipt.
+Return the expense as JSON. Rules:
+- what: a short label in the traveller's language ({lang}), e.g. 晚餐 · Noma or Groceries at Netto. At most 60 characters.
+- amount: the total actually paid (on a receipt: the final total, tip included), as a number. null if you can't tell.
+- currency: the ISO code. On a receipt, the one printed; otherwise what they said; otherwise the local currency of the
+  trip day ({local}). null only if there is no clue at all.
+- date: YYYY-MM-DD. "today" is {today}; resolve "yesterday", "last night", weekday names and receipt dates from it.
+- cat: food (restaurants, cafés, bars), groceries (supermarkets), fuel, transport (trains, buses, ferries, taxis,
+  parking, tolls, car rental), stay (lodging), tickets (museums, tours, activities), other.
+- paidBy: who paid, as one of the members' names exactly. "I", "me", "我" means {me}. null if not said.
+- split: who shares it, as members' names exactly. Everyone unless they say otherwise ("just me", "我和小王",
+  "Anna and I"). "Just me" / "我自己" means only the payer.
+- missing: what you could not tell and they should check, in {lang}, in a few words (e.g. 金额看不清). Empty if nothing.
+Members: {members}."""
+
+
+def draft_schema(people: list[str]) -> dict:
+    name = {"type": "string", "enum": people} if people else {"type": "string"}
+    return {
+        "type": "object",
+        "properties": {
+            "what": {"type": "string"},
+            "amount": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+            "currency": {"anyOf": [{"type": "string", "enum": list(CURRENCIES)}, {"type": "null"}]},
+            "date": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+            "cat": {"type": "string", "enum": list(CATEGORIES)},
+            "paidBy": {"anyOf": [name, {"type": "null"}]},
+            "split": {"type": "array", "items": name},
+            "missing": {"type": "string"},
+        },
+        "required": ["what", "amount", "currency", "date", "cat", "paidBy", "split", "missing"],
+        "additionalProperties": False,
+    }
+
+
+def _json_in(text: str) -> dict:
+    m = re.search(r"\{.*\}", text or "", re.S)
+    return json.loads(m.group(0)) if m else {}
+
+
+@router.post("/api/expenses/draft")
+async def draft_expense(body: DraftIn, store: Store, who: Member):
+    """Fill in the 账本 form from a sentence or a receipt photo. Nothing is saved: the traveller checks it and saves."""
+    if not body.text.strip() and not body.images:
+        raise HTTPException(400, "写一句话或者拍张小票。")
+    daily_limit()
+    data = store.read_ledger()
+    people = data["people"]
+    entry = store.members.entry(who.user) or {}
+    me = next((n for n in (entry.get("ledgerName"), who.name) if n and n in people), who.name or "the person typing")
+    dest_tz, _ = trip_dest_tz(store.plan.trip)
+    today = body.today or datetime.now(dest_tz).strftime("%Y-%m-%d")
+    local = ", ".join(store.plan.trip.get("currencies") or []) or "unknown"
+    system = DRAFT_PROMPT.format(lang="English" if body.lang == "en" else "Chinese", local=local, today=today, me=me,
+                                 members=", ".join(people) or "(none)")
+    content = [*image_blocks(body.images), {"type": "text", "text": body.text.strip() or "(the receipt in the photo)"}]
+    req = dict(model=MODEL, max_tokens=4000, system=system, messages=[{"role": "user", "content": content}],
+               output_config={"effort": "low", "format": {"type": "json_schema", "schema": draft_schema(people)}})
+    if FALLBACKS != "off":
+        req.update(betas=["server-side-fallback-2026-07-01"], fallbacks=FALLBACKS)
+    try:
+        try:
+            msg = await client.beta.messages.create(**req)
+        except anthropic.BadRequestError as e:
+            if "format" not in str(e) and "schema" not in str(e):
+                raise
+            # a local AI server without structured outputs: ask for JSON in words instead
+            req["output_config"] = {"effort": "low"}
+            req["system"] = system + "\nReply with only the JSON object, keys: what, amount, currency, date, cat, paidBy, split, missing."
+            msg = await client.beta.messages.create(**req)
+    except anthropic.RateLimitError:
+        raise HTTPException(429, "AI 现在太忙了，等一下再试。")
+    except (anthropic.APIStatusError, anthropic.APIConnectionError) as e:
+        print(f"[{store.slug}:draft] {e}", flush=True)
+        raise HTTPException(502, "AI 暂时连不上，请手动填写。")
+    if msg.stop_reason == "refusal":
+        raise HTTPException(422, "AI 没法识别这一笔，请手动填写。")
+    try:
+        d = _json_in(next((b.text for b in msg.content if b.type == "text"), ""))
+    except ValueError:
+        d = {}
+    if not d:
+        raise HTTPException(422, "AI 没看懂，请换个说法或手动填写。")
+    # keep only what the form can take
+    amt = d.get("amount")
+    split = [n for n in dict.fromkeys(d.get("split") or []) if n in people]
+    return {
+        "what": str(d.get("what") or "")[:80],
+        "amount": round(float(amt), 2) if isinstance(amt, (int, float)) and 0 < amt < 1e9 else None,
+        "currency": d.get("currency") if d.get("currency") in CURRENCIES else None,
+        "date": d.get("date") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(d.get("date") or "")) else None,
+        "cat": d.get("cat") if d.get("cat") in CATEGORIES else "other",
+        "paidBy": d.get("paidBy") if d.get("paidBy") in people else None,
+        "split": split,
+        "missing": str(d.get("missing") or "")[:120],
+    }
 
 
 @router.post("/api/expenses/people")
