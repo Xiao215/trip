@@ -51,7 +51,8 @@ EXTRA = {
         # free time to wander (t: "wander"): the places worth passing, see check() and TRIP_FORMAT.md
         "picks": {"list"},
     },
-    "/days/[]/segs/[]/picks/[]": {"why": {"str"}, "days": {"list"}, "hours": {"str"}, "name": {"str"}},
+    "/days/[]/segs/[]/picks/[]": {"why": {"str"}, "days": {"list"}, "hours": {"str"}, "name": {"str"}, "body": {"str"}, "facts": {"list"},
+                                  "tips": {"list"}},
     "/days/[]/options/[]": {"geom": {"str"}, "trail": {"list"}, "private": {"dict"}},
     "/places/{}": {"story": {"list"}, "guide": {"list"}, "guideSrc": {"list"}, "gid": {"str"}, "isCity": {"bool"}, "utility": {"bool"}, "code": {"str"}, "c": {"str"}, "tagline": {"str"},
                     "era": {"list"}, "look": {"list"}, "hook": {"str"}, "rules": {"list"}, "notice": {"str"}, "safety": {"list"}, "private": {"dict"}},
@@ -61,7 +62,7 @@ EXTRA = {
 }
 # fields that may be left out even where every record so far has them: a photo from Wikimedia Commons has a
 # license and no author_link (that one is Unsplash's photographer page)
-OPTIONAL = {"/places/{}/photos/[]": {"author_link"}, "/days/[]/segs/[]/picks/[]": {"why", "days", "hours", "name"}}
+OPTIONAL = {"/places/{}/photos/[]": {"author_link"}, "/days/[]/segs/[]/picks/[]": {"why", "days", "hours", "name", "body", "facts", "tips"}}
 SEG_TYPES = {"stop", "move", "wander"}
 WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 HOURS = re.compile(r"^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-4]):[0-5]\d$")

@@ -7,14 +7,18 @@
 - train: Transitous (MOTIS) pan-European GTFS/OSM rail, metro & tram router
          (falls back to OSRM driving if no transit itinerary is returned)
 
+- wander: the free-time loop (start, the picks in order, finish, as wanderRoute in docs/app.js works it out),
+         one multi-stop request to the same OSRM foot router as walks
+
 Results are stored as Google encoded polylines (precision 5) in "geom", plus "km" for drives.
 
 Usage (then scripts/plan.sh push <slug> "map routes"):
-  python3 scripts/build_routes.py <slug>                 # rebuild all non-flight/ferry moves
-  python3 scripts/build_routes.py <slug> --missing-only  # only fill moves currently missing geom
+  python3 scripts/build_routes.py <slug>                 # rebuild all non-flight/ferry moves and free-time loops
+  python3 scripts/build_routes.py <slug> --missing-only  # only fill those currently missing geom
 """
 
 import json
+import math
 import sys
 import time
 import urllib.parse
@@ -128,6 +132,106 @@ def transit_time() -> str:
     return f"{d.isoformat()}T10:00:00Z"
 
 
+# ---------- free time to wander: the same stops as wanderFrom / wanderTo / wanderRoute in docs/app.js ----------
+
+LOOP_FIT_KM = 0.15  # drawLoop in docs/app.js only uses a geom whose picks are this close to it
+LOOP_END_KM = 0.3  # and whose ends are this close (a start on a quay or in a park can be far from the street)
+
+
+def _seg_place(sg, end, places):
+    """The place a stop is at, or where a move ends (end=-1) or starts (end=0), if it's a place id with a position."""
+    if sg.get("t") == "stop":
+        pid = sg.get("place")
+    elif sg.get("t") == "move" and sg.get("path"):
+        pid = sg["path"][end]
+    else:
+        pid = None
+    return pid if isinstance(pid, str) and (places.get(pid) or {}).get("ll") else None
+
+
+def wander_from(trip, k, i):
+    """Where the loop starts: the stop before, or where the move before ends; first thing in the day, last night's bed."""
+    segs = trip["days"][k]["segs"]
+    pv = segs[i - 1] if i > 0 else None
+    if pv is None:
+        prev = trip["days"][k - 1]["segs"] if k > 0 else []
+        stays = [x for x in prev if x.get("t") == "stop" and x.get("kind") == "stay"]
+        if not stays:
+            return None
+        pv = stays[-1]
+    return _seg_place(pv, -1, trip["places"])
+
+
+def wander_to(trip, k, i):
+    """Where it ends: the stop after, or where the move after starts."""
+    segs = trip["days"][k]["segs"]
+    return _seg_place(segs[i + 1], 0, trip["places"]) if i + 1 < len(segs) else None
+
+
+def wander_stops(trip, k, i):
+    """Start, the picks in the plan's order, finish; no separate start or finish when the first or last pick is it."""
+    places, s = trip["places"], trip["days"][k]["segs"][i]
+    stops = [p["place"] for p in s.get("picks") or [] if isinstance(p, dict) and isinstance(p.get("place"), str)
+             and (places.get(p["place"]) or {}).get("ll")]
+    frm, to = wander_from(trip, k, i), wander_to(trip, k, i)
+    if frm and not (stops and stops[0] == frm):
+        stops.insert(0, frm)
+    if to and not (stops and stops[-1] == to):
+        stops.append(to)
+    return stops
+
+
+def seg_dist(p, a, b):
+    """km from p to the segment a-b (flat, fine at street scale)."""
+    k = math.cos(math.radians(p[0]))
+    ax, ay = (a[1] - p[1]) * 111.32 * k, (a[0] - p[0]) * 111.2
+    bx, by = (b[1] - p[1]) * 111.32 * k, (b[0] - p[0]) * 111.2
+    dx, dy = bx - ax, by - ay
+    l2 = dx * dx + dy * dy
+    t = max(0.0, min(1.0, -(ax * dx + ay * dy) / l2)) if l2 else 0.0
+    return math.hypot(ax + t * dx, ay + t * dy)
+
+
+def loop_misfits(pts, stop_lls, pick_lls):
+    """What would make drawLoop fall back to straight lines: ends or picks further than LOOP_FIT_KM from the line."""
+    out = []
+    if dist(pts[0], stop_lls[0]) > LOOP_END_KM:
+        out.append(f"start {dist(pts[0], stop_lls[0]) * 1000:.0f} m off")
+    if dist(pts[-1], stop_lls[-1]) > LOOP_END_KM:
+        out.append(f"finish {dist(pts[-1], stop_lls[-1]) * 1000:.0f} m off")
+    for q in pick_lls:
+        d = min(seg_dist(q, pts[j - 1], pts[j]) for j in range(1, len(pts)))
+        if d > LOOP_FIT_KM:
+            out.append(f"pick {q} {d * 1000:.0f} m off")
+    return out
+
+
+def build_wander(trip, k, i, ll):
+    s, date = trip["days"][k]["segs"][i], trip["days"][k]["date"]
+    stops = wander_stops(trip, k, i)
+    if len(stops) < 2:
+        print(f"{date} [wander] {s.get('name', '')}: fewer than two stops, nothing to route")
+        return False
+    lls = [ll(p) for p in stops]
+    req = [q for j, q in enumerate(lls) if j == 0 or q != lls[j - 1]]  # a place twice in a row is no leg
+    straight = path_km(lls)
+    if len(req) < 2:
+        return False
+    try:
+        pts, km, mins = osrm_route(req, "foot")
+    except Exception as e:
+        print(f"WARN {date} wander {stops}: {e}")
+        return False
+    s["geom"] = encode(pts)
+    picks = {p["place"] for p in s.get("picks") or [] if isinstance(p, dict)}
+    bad = loop_misfits(pts, lls, [ll(p) for p in stops if p in picks])
+    print(f"{date} [wander] {stops[0]:>18} → {stops[-1]:<18} {km:6.1f} km  {len(pts):4d} pts  "
+          f"{len(stops)} stops, straight {straight:.1f} km (×{km / straight if straight else 0:.2f})")
+    if bad:
+        print(f"WARN {date} wander: the page will draw straight lines instead ({'; '.join(bad)})")
+    return True
+
+
 def main():
     missing_only = "--missing-only" in sys.argv[1:]
     trip_path, _ = trip_files(slug_arg("usage: python3 scripts/build_routes.py <slug> [--missing-only]"))
@@ -136,8 +240,15 @@ def main():
     ll = lambda x: tuple(places[x]["ll"]) if isinstance(x, str) else tuple(x)
 
     updated = 0
-    for day in trip["days"]:
-        for s in day["segs"]:
+    for k, day in enumerate(trip["days"]):
+        for i, s in enumerate(day["segs"]):
+            if s.get("t") == "wander":
+                if missing_only and s.get("geom"):
+                    continue
+                if build_wander(trip, k, i, ll):
+                    updated += 1
+                    time.sleep(0.35)
+                continue
             if s.get("t") != "move":
                 continue
             mode = s.get("mode")
@@ -178,7 +289,7 @@ def main():
             time.sleep(0.35)
 
     save(trip_path, trip)
-    print(f"\nUpdated {updated} move geometries -> {trip_path}")
+    print(f"\nUpdated {updated} move and free-time loop geometries -> {trip_path}")
 
 
 if __name__ == "__main__":

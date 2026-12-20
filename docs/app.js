@@ -2511,7 +2511,7 @@ function pickOffDay(p,date){return !!(p.days&&p.days.length&&p.days.indexOf(WKEN
 function nextFixed(D,s){
   for(var j=s.i+1;j<D.segs.length;j++){
     var x=D.segs[j];
-    if(x.t==="move"&&x.mode!=="walk")return null;
+    if((x.t==="move"&&x.mode!=="walk")||x.t==="wander")return null;
     if(x.t==="stop"&&x.start&&x.place&&N[x.place])return x.kind==="stay"||x.kind==="start"?null:x;
   }
   return null;
@@ -2626,11 +2626,22 @@ function pickLi(p,s,n,near){
     var d=km(NEAR.pos,ll);
     stub='<span class="tk-stub"><b class="tk-fig"><span class="m-num">'+(d>3?esc((Math.round(d*10)/10)+" km"):walkMin(NEAR.pos,ll)+"′")+'</span></b><small>'+esc(U("步行"))+'</small></span>';
   }else badge='<span class="num">'+n+'</span>';
+  var more=pickMore(p),op1=more&&!near&&PKOPEN[key];
   var tick=canTick()?'<button type="button" class="wd-tick" data-tick="'+esc(key)+'" aria-pressed="'+!!seen+'" title="'+esc(U("看过了"))+'" aria-label="'+esc(U("看过了"))+'">'+TICK_SVG+'</button>':'';
-  return '<li class="wd-pick'+(seen?" seen":"")+(off||(op&&op.bad)?" off":"")+'" data-pick="'+esc(p.place)+'">'+
-    '<div class="row tkr"><span class="t"></span>'+badge+
-    '<span class="tk'+(stub?'':' nostub')+'"><span class="tk-m'+(tick?' has-tick':'')+'"><span class="n">'+tx(pickName(p))+'</span>'+
-      (meta.length?'<span class="tk-d">'+meta.join('<span class="sep"> · </span>')+'</span>':'')+tick+'</span>'+stub+'</span></div></li>';
+  return '<li class="wd-pick'+(seen?" seen":"")+(off||(op&&op.bad)?" off":"")+(more?" has-more":"")+(op1?" open":"")+'" data-pick="'+esc(p.place)+'" data-key="'+esc(key)+'">'+
+    '<div class="row tkr"'+(more?' aria-expanded="'+!!op1+'"':'')+'><span class="t"></span>'+badge+
+    '<span class="tk'+(stub?'':' nostub')+'"><span class="tk-m'+(tick?' has-tick':'')+'"><span class="n">'+tx(pickName(p))+(more?'<span class="wd-chev">'+ICON.chev+'</span>':'')+'</span>'+
+      (meta.length?'<span class="tk-d">'+meta.join('<span class="sep"> · </span>')+'</span>':'')+tick+'</span>'+stub+'</span></div>'+
+    (op1?'<div class="wd-more">'+more+'</div>':'')+'</li>';
+}
+/* A place's details (history, directions, prices), shown when you tap it. */
+var PKOPEN={};
+function pickMore(p){
+  var h="";
+  if(p.body)h+='<p class="body">'+tx(p.body)+'</p>';
+  if(p.facts&&p.facts.length)h+='<dl class="facts">'+p.facts.map(factRow).join("")+'</dl>';
+  if(p.tips&&p.tips.length)h+='<ul class="wd-tips">'+p.tips.map(function(t){return '<li>'+svgIc("bulb")+'<span>'+tx(t)+'</span></li>';}).join("")+'</ul>';
+  return h;
 }
 function legLi(l){
   return '<li class="mv-li wd-leg" data-m="walk"><div class="row move"><span class="t"></span><span class="mv-ic">'+ICON.walk+'</span>'+
@@ -2654,7 +2665,7 @@ function wanderPhotos(s){
 }
 function wanderBody(s){
   var D=day(),picks=s.picks||[],near=NEAR.on&&!!NEAR.pos,h="",phs=wanderPhotos(s);
-  var r=wanderRoute(D,s),span=dur(s),left=span&&r.mins?span-r.mins:0;
+  var r=wanderRoute(D,s),tot=wanderTotals(D,s),span=dur(s),left=span&&tot.mins?span-tot.mins:0;
   h+='<div class="wd-head">';
   if(phs.length)h+='<div class="wd-photos">'+photoGrid(phs.map(function(x){return x.ph;}))+'</div>';
   if(s.body)h+='<p class="wd-body">'+tx(s.body)+'</p>';
@@ -2679,7 +2690,8 @@ function wanderBody(s){
   }else{
     var k=0;h+='</div><ol class="grp-list wd-route">';
     r.stops.forEach(function(x,j){
-      if(j)h+=r.legs[j-1].m?legLi(r.legs[j-1]):"";
+      var lg=j&&r.legs[j-1];
+      if(lg&&lg.m)h+=legLi({m:Math.max(1,Math.round(lg.m*tot.f)),k:Math.max(.1,Math.round(lg.k*tot.f*10)/10)});
       h+=x.pick?pickLi(x.pick,s,++k,false):endLi(x,r);
     });
     h+='</ol>';
@@ -2701,7 +2713,7 @@ function wanderRow(s,cur){
   var span=dur(s),r=wanderRoute(D,s);
   var ty=['<b class="kd">'+esc(U("自由闲逛"))+'</b>',span?'<span class="m-num">'+esc(hmS(span))+'</span>':'',esc(U("{n} 处可逛",{n:picks.length}))].filter(Boolean).join(" · ");
   var line=picks.map(function(p){return tx(pickName(p));}).join('<span class="grp-ar"> → </span>');
-  var fig=r.km?r.km+" km":span?hmS(span):"",cap=r.km?U("步行约 {t}",{t:hmS(r.mins)}):span?U("自由时间"):"";
+  var tot=wanderTotals(D,s),fig=tot.km?tot.km+" km":span?hmS(span):"",cap=tot.km?U("步行约 {t}",{t:hmS(tot.mins)}):span?U("自由时间"):"";
   var b=document.createElement("div");b.className="row grp-row wd-row tkr";b.setAttribute("role","button");b.tabIndex=0;b.setAttribute("aria-expanded",open);
   b.innerHTML='<span class="t">'+esc(s.start||"")+'</span><span class="num">'+ICON.walk+'</span>'+
     '<span class="tk'+(fig?'':' nostub')+'"><span class="tk-m"><span class="tk-ty">'+ty+
@@ -2743,7 +2755,10 @@ $("rows").addEventListener("click",function(e){
   var ph=e.target.closest(".wd-photos .d-photo");
   if(ph){var wl=ph.closest("li.wd"),ws=wl&&day().segs[+wl.dataset.g];if(ws)openLb(wanderPhotos(ws),+ph.dataset.k||0);return;}
   var pk=e.target.closest("li.wd-pick");
-  if(pk)showPick(pk.dataset.pick);
+  if(pk&&!e.target.closest(".wd-more")){
+    if(pk.classList.contains("has-more")&&!(NEAR.on&&NEAR.pos)){PKOPEN[pk.dataset.key]=!PKOPEN[pk.dataset.key];repaintWander();}
+    showPick(pk.dataset.pick);
+  }
 });
 /* A place picked in the list lights up its pin; a pin picked on the map lights up its row. */
 function showPick(pid){
@@ -2761,9 +2776,38 @@ function pickMarkers(s){
     m.pick=p.place;m.el.classList.add("mk-pick");if(seen)m.el.classList.add("seen");
   });
 }
-/* The suggested loop: a light dashed line, straight from place to place, so it reads as a hint and not a route. */
+/* The suggested loop: a light dashed line, so it reads as a hint and not a route. It follows the streets when
+   scripts/build_routes.py has walked it (geom), else it goes straight from place to place. A geom that no longer
+   fits the loop (the picks edited since) is left out: every pick has to be within 150 m of it, and its ends within
+   300 m of the start and finish (a quay or a park can be well off the street). */
+var LOOP_FIT=0.15,LOOP_END=0.3;
+function nearLine(p,g){
+  var k=Math.cos(p[0]*Math.PI/180);
+  for(var i=1;i<g.length;i++){
+    var ax=(g[i-1][1]-p[1])*111.32*k,ay=(g[i-1][0]-p[0])*111.2,dx=(g[i][1]-p[1])*111.32*k-ax,dy=(g[i][0]-p[0])*111.2-ay,l2=dx*dx+dy*dy;
+    var t=l2?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/l2)):0;
+    if(Math.hypot(ax+t*dx,ay+t*dy)<=LOOP_FIT)return true;
+  }
+  return false;
+}
+function loopLine(D,s){
+  var r=wanderRoute(D,s),pts=r.pts,g=s.pts;
+  if(r.line)return r.line;
+  var fits=!!(g&&g.length>1&&pts.length>1&&km(g[0],pts[0])<=LOOP_END&&km(g[g.length-1],pts[pts.length-1])<=LOOP_END&&
+    r.stops.every(function(x){return !x.pick||nearLine(N[x.place],g);}));
+  return (r.line=fits?g:pts);
+}
+/* Length and walking time of the loop: measured along the streets when the loop has been walked, and each leg
+   scaled to match; else the straight-line estimate. */
+function wanderTotals(D,s){
+  var r=wanderRoute(D,s),g=loopLine(D,s);
+  if(g===r.pts||!r.km)return {km:r.km,mins:r.mins,f:1};
+  var k=0;for(var i=1;i<g.length;i++)k+=hav(g[i-1],g[i]);
+  var f=k/r.km;
+  return {km:Math.round(k*10)/10,mins:Math.round(k*1000/WALK_MPM),f:f};
+}
 function drawLoop(s){
-  var D=day(),pts=wanderRoute(D,s).pts;if(pts.length<2)return;
+  var pts=loopLine(day(),s);if(pts.length<2)return;
   if(lMap){
     window.L.polyline(pts,{color:"#ffffff",weight:5,opacity:.8,interactive:false,lineCap:"round",lineJoin:"round"}).addTo(lLayer);
     window.L.polyline(pts,{color:"#15803d",weight:2.6,opacity:.95,dashArray:"7,7",interactive:false,lineCap:"round",lineJoin:"round"}).addTo(lLayer);
@@ -5234,7 +5278,7 @@ function redrawMap(){
     var curNow=nowSeg();
     if(curNow){
       var tn=nowIn(tzOf(state.date)).mins,a0=mins(curNow.start),b0=mins(curNow.end||curNow.start);
-      var pos=curNow.pts&&curNow.pts.length>1?along(curNow.pts,b0>a0?(tn-a0)/(b0-a0):1):LL(curNow.place);
+      var pos=curNow.t!=="wander"&&curNow.pts&&curNow.pts.length>1?along(curNow.pts,b0>a0?(tn-a0)/(b0-a0):1):LL(curNow.place);
       if(pos){
         var yel=document.createElement("div");yel.className="you";yel.innerHTML='<span class="you-tag">'+esc(U("现在"))+'</span>';
         if(lMap){var yw=document.createElement("div");yw.appendChild(yel);you=window.L.marker(pos,{icon:window.L.divIcon({className:"l-mk",html:yw,iconSize:[0,0],iconAnchor:[0,0]}),zIndexOffset:1000,interactive:false}).addTo(lLayer);}
