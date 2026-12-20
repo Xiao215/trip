@@ -8,9 +8,13 @@
 #   scripts/plan.sh push "initial" japan-2028   # upload (or bootstrap + generate password) <slug> on the Pi
 #   scripts/plan.sh set-code japan-2028 mycode  # set/rotate the dedicated password for <slug>
 #   scripts/plan.sh get-code japan-2028         # print the dedicated password stored for <slug>
+#   scripts/plan.sh set-visibility japan-2028 public-itinerary|private
+#   scripts/plan.sh get-visibility japan-2028   # print visibility mode for <slug>
+#   scripts/plan.sh invite-link japan-2028      # print public + one-tap group invite URLs for <slug>
 #   scripts/plan.sh list                        # list all live trips stored on the Pi
 set -euo pipefail
 PI_HOST=${PI_HOST:-xiao215@pi.tail3d8516.ts.net}
+SITE_URL=${SITE_URL:-https://xiao215.github.io/trip/}
 S='~/services/trip'
 DEFAULT_SLUG=${DEFAULT_TRIP:-nordic-2027}
 cd "$(dirname "$0")/.."
@@ -83,11 +87,48 @@ PY
       ssh "$PI_HOST" "cat $S/data/trips/$slug/access.code"
     fi
     ;;
+  set-visibility)
+    slug=${2:-}
+    vis=${3:-}
+    [[ "$slug" =~ ^[a-z0-9][a-z0-9_-]{0,39}$ ]] || { echo "usage: scripts/plan.sh set-visibility <slug> <public-itinerary|private>" >&2; exit 2; }
+    [[ "$vis" = "public-itinerary" || "$vis" = "private" ]] || { echo "visibility must be 'public-itinerary' or 'private'" >&2; exit 2; }
+    if [ "$slug" = "$DEFAULT_SLUG" ] || [ "$slug" = "default" ]; then
+      printf '%s\n' "$vis" | ssh "$PI_HOST" "mkdir -p $S/data && cat > $S/data/visibility"
+    else
+      printf '%s\n' "$vis" | ssh "$PI_HOST" "mkdir -p $S/data/trips/$slug && cat > $S/data/trips/$slug/visibility"
+    fi
+    echo "set visibility for '$slug' to '$vis' on the Pi"
+    ;;
+  get-visibility)
+    slug=${2:-$DEFAULT_SLUG}
+    [[ "$slug" =~ ^[a-z0-9][a-z0-9_-]{0,39}$ ]] || { echo "usage: scripts/plan.sh get-visibility [slug]" >&2; exit 2; }
+    if [ "$slug" = "$DEFAULT_SLUG" ] || [ "$slug" = "default" ]; then
+      ssh "$PI_HOST" "cat $S/data/visibility 2>/dev/null || echo private"
+    else
+      ssh "$PI_HOST" "cat $S/data/trips/$slug/visibility 2>/dev/null || echo private"
+    fi
+    ;;
+  invite-link)
+    slug=${2:-$DEFAULT_SLUG}
+    [[ "$slug" =~ ^[a-z0-9][a-z0-9_-]{0,39}$ ]] || { echo "usage: scripts/plan.sh invite-link [slug]" >&2; exit 2; }
+    if [ "$slug" = "$DEFAULT_SLUG" ] || [ "$slug" = "default" ]; then
+      code=$(ssh "$PI_HOST" "cat $S/data/access.code 2>/dev/null || grep -s '^ACCESS_CODE=' $S/.env | cut -d= -f2-" | tr -d '\r\n')
+      vis=$(ssh "$PI_HOST" "cat $S/data/visibility 2>/dev/null || echo private" | tr -d '\r\n')
+    else
+      code=$(ssh "$PI_HOST" "cat $S/data/trips/$slug/access.code" | tr -d '\r\n')
+      vis=$(ssh "$PI_HOST" "cat $S/data/trips/$slug/visibility 2>/dev/null || echo private" | tr -d '\r\n')
+    fi
+    enc=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$code")
+    base="${SITE_URL%/}/?trip=$slug"
+    echo "Visibility: $vis"
+    echo "Public itinerary link: ${base}#all"
+    echo "One-tap group link:    ${base}#key=${enc}"
+    ;;
   list)
     ssh "$PI_HOST" "echo 'default ($DEFAULT_SLUG):' && ls -ld $S/data/plan 2>/dev/null || true; if [ -d $S/data/trips ]; then echo 'named trips:'; ls -1 $S/data/trips; fi"
     ;;
   *)
-    echo "usage: scripts/plan.sh pull [slug] | push \"what changed\" [slug] | set-code <slug> <code> | get-code <slug> | list" >&2
+    echo "usage: scripts/plan.sh pull [slug] | push \"what changed\" [slug] | set-code <slug> <code> | get-code <slug> | set-visibility <slug> <public-itinerary|private> | get-visibility [slug] | invite-link [slug] | list" >&2
     exit 2
     ;;
 esac

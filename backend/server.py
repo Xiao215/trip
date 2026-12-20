@@ -8,6 +8,7 @@ Supports both:
 """
 
 import asyncio
+import base64
 import gzip
 import hashlib
 import hmac
@@ -18,6 +19,7 @@ import re
 import secrets
 import time
 import unicodedata
+import urllib.parse
 import urllib.request
 from datetime import datetime
 from pathlib import Path
@@ -295,7 +297,7 @@ SYSTEM_TEMPLATE = """你是「{title}」{title_en_part}的行程助手。行程�
 - 大一点的改动（删掉或挪动景点、换住的地方、调整好几天的安排、改路线）提出之前，先用一两句话说清楚会影响什么；有几种改法时先问对方选哪种。
 - 改哪里、改成什么拿不准时，先简短问一句，给出最可能的一两个选项。只是问建议时先回答，对方说要改再提。
 - 提出后用一两句话说你提议了什么；之后对话里会写明对方确认了还是没采用。有人要撤销时，用 plan_history 找到那次改动，再用 undo_plan_change（也会出确认卡片）。
-- 行程网页要访问码才能看，但知道访问码的人都能看到，所以绝不要把预订确认号、护照号、电话、住址、付款信息写进行程；有人发来这些，就提醒他们自己保存。
+- 行程数据（trip.json）会在“公开行程”模式下对访客展示路线、日期、景点与风物，所以绝不要用 edit_plan 把预订确认号、护照号、电话、住址、门禁密码或付款信息写进 trip.json；这类私密预订详情保存在“准备”页每项预订卡片下的“私密预订详情”（仅同行人输入访问码可见），需要查询已存的确认号、酒店地址、免费取消截止或凭证清单时，用 read_booking_details 读取。
 - 新加或改动的中文文字，要在 en 里给出英文（英文网页用），地名标记 [[id]] 原样保留。
 
 账本（网页上的“账本”页）你可以读、也可以记：
@@ -395,6 +397,30 @@ _GPHOTOS_TTL = 7 * 86400
 _GINFO_TTL = 14 * 86400
 
 
+VISIBILITIES = ("private", "public-itinerary")
+PUBLIC_STRIP_TOP = {"bookings", "prep", "entry", "budget", "chatSuggestions", "private"}
+PRIVATE_FIELD_KEYS = {"private", "privateNote", "privateNotes", "privateDetails", "bookingRef", "confirmation"}
+
+
+def _strip_private(obj):
+    if isinstance(obj, dict):
+        return {k: _strip_private(v) for k, v in obj.items() if k not in PRIVATE_FIELD_KEYS}
+    if isinstance(obj, list):
+        return [_strip_private(x) for x in obj]
+    return obj
+
+
+def _collect_strings(obj, out: set[str]) -> None:
+    if isinstance(obj, str):
+        out.add(obj)
+    elif isinstance(obj, list):
+        for x in obj:
+            _collect_strings(x, out)
+    elif isinstance(obj, dict):
+        for x in obj.values():
+            _collect_strings(x, out)
+
+
 def guide_version(p: dict) -> str:
     """A short hash of a place's deep-dive article: part of its URL, so a copy can be kept until the article changes."""
     raw = json.dumps([p.get("guide"), p.get("guideSrc")], ensure_ascii=False, sort_keys=True).encode()
@@ -412,13 +438,38 @@ class TripStore:
         self.expenses_file = data_dir / "expenses.json"
         self.gphotos_cache_file = data_dir / "place_photos_cache.json"
         self.ginfo_cache_file = data_dir / "place_info_cache.json"
+        # Private vault paths (member-only; stores confirmed booking details & uploaded PDF/image attachments)
+        self.private_dir = data_dir / "private"
+        self.booking_details_file = self.private_dir / "booking_details.json"
+        self.attachments_dir = self.private_dir / "attachments"
         self.ledger_lock = asyncio.Lock()
+        self.vault_lock = asyncio.Lock()
         self.plan_lock = asyncio.Lock()
         self.gplaces_lock = asyncio.Lock()
         self.plan_gz: dict = {}
         self.light: dict = {}
+        self.public_light: dict = {}
         self.sys_cache: dict = {"rev": None, "system": None}
         self.proposals: dict[str, dict] = {}
+
+    def visibility(self) -> str:
+        """Return 'public-itinerary' or 'private' (default). Re-checked dynamically so CLI changes take effect immediately."""
+        env_key = "VISIBILITY_" + re.sub(r"[^A-Z0-9]", "_", self.slug.upper())
+        for raw in (
+            os.getenv(env_key, "").strip().lower(),
+            os.getenv("DEFAULT_VISIBILITY", "").strip().lower() if self.slug == "default" else "",
+        ):
+            if raw in VISIBILITIES:
+                return raw
+        vis_file = self.data_dir / "visibility"
+        if vis_file.exists():
+            val = vis_file.read_text(encoding="utf-8").strip().lower()
+            if val in VISIBILITIES:
+                return val
+        trip_vis = str((self.plan.trip or {}).get("visibility") or "").strip().lower()
+        if trip_vis in VISIBILITIES:
+            return trip_vis
+        return "private"
 
     def expected_code(self) -> str:
         env_key = "ACCESS_CODE_" + re.sub(r"[^A-Z0-9]", "_", self.slug.upper())
@@ -433,14 +484,30 @@ class TripStore:
         # every named sub-trip (`data/trips/<slug>/`) requires its own dedicated password.
         return ACCESS_CODE if self.slug == "default" else ""
 
-    def check_code(self, code: str | None) -> None:
+    def resolve_role(self, code: str | None, *, allow_public: bool = False) -> str:
+        """Resolve access tier ('member' or 'public').
+        - Valid non-empty code -> 'member'
+        - Invalid non-empty code -> always 401 (never silently downgrades to public)
+        - Empty/missing code -> 'public' if allow_public and trip visibility is 'public-itinerary', else 401/403
+        """
         if not REQUIRE_CODE:
-            return
+            return "member"
         expected = self.expected_code()
+        provided = (code or "").strip()
+        if provided:
+            if not expected:
+                raise HTTPException(403, "该行程尚未配置独立访问码。")
+            if hmac.compare_digest(provided.encode(), expected.encode()):
+                return "member"
+            raise HTTPException(401, "访问码不对。")
+        if allow_public and self.visibility() == "public-itinerary":
+            return "public"
         if not expected:
             raise HTTPException(403, "该行程尚未配置独立访问码。")
-        if not code or not hmac.compare_digest(code.strip().encode(), expected.encode()):
-            raise HTTPException(401, "访问码不对。")
+        raise HTTPException(401, "访问码不对。")
+
+    def check_code(self, code: str | None) -> str:
+        return self.resolve_role(code, allow_public=False)
 
     def system_prompt(self) -> str:
         if self.sys_cache["rev"] != self.plan.rev:
@@ -459,8 +526,55 @@ class TripStore:
         tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
         os.replace(tmp, self.expenses_file)
 
-    def plan_meta(self) -> dict:
-        return {"rev": self.plan.rev, "last": self.plan.last()}
+    def read_vault(self) -> dict:
+        try:
+            data = json.loads(self.booking_details_file.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            data = {}
+        items = data.get("items")
+        return {"items": items if isinstance(items, dict) else {}}
+
+    def write_vault(self, data: dict) -> None:
+        self.private_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            self.private_dir.chmod(0o700)
+        except OSError:
+            pass
+        tmp = self.booking_details_file.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"items": data.get("items", {})}, ensure_ascii=False, indent=1), encoding="utf-8")
+        try:
+            tmp.chmod(0o600)
+        except OSError:
+            pass
+        os.replace(tmp, self.booking_details_file)
+
+    def find_vault_file(self, file_id: str) -> tuple[str, dict, Path] | None:
+        if not FILE_ID_RE.fullmatch(file_id or ""):
+            return None
+        items = self.read_vault()["items"]
+        for bid, entry in items.items():
+            if not isinstance(entry, dict):
+                continue
+            for f in entry.get("files") or []:
+                if isinstance(f, dict) and f.get("id") == file_id:
+                    ext = VAULT_MIME_EXT.get(f.get("mime", ""))
+                    if not ext:
+                        return None
+                    path = (self.attachments_dir / f"{file_id}{ext}").resolve()
+                    try:
+                        path.relative_to(self.attachments_dir.resolve())
+                    except ValueError:
+                        return None
+                    return bid, f, path
+        return None
+
+    def plan_meta(self, role: str = "member") -> dict:
+        return {
+            "rev": self.plan.rev,
+            "last": self.plan.last() if role == "member" else None,
+            "access": role,
+            "visibility": self.visibility(),
+        }
 
     def light_plan(self) -> tuple[dict, dict]:
         """The plan and its English as the page downloads them: the long deep-dive articles (places.<id>.guide, several
@@ -482,6 +596,20 @@ class TripStore:
             self.light = {"rev": self.plan.rev, "trip": trip, "en": {k: v for k, v in self.plan.en.items() if k not in bodies}}
         return self.light["trip"], self.light["en"]
 
+    def public_plan(self) -> tuple[dict, dict]:
+        """Sanitized public itinerary projection: strips bookings, prep, passport/entry profiles, budget,
+        any nested private fields, and any English translations that only belonged to stripped sections."""
+        if self.public_light.get("rev") != self.plan.rev:
+            full_trip, full_en = self.light_plan()
+            pub_trip = {k: _strip_private(v) for k, v in full_trip.items() if k not in PUBLIC_STRIP_TOP}
+            pub_trip["bookings"] = []
+            pub_trip["prep"] = []
+            pub_strings: set[str] = set()
+            _collect_strings(pub_trip, pub_strings)
+            pub_en = {k: v for k, v in full_en.items() if k in pub_strings}
+            self.public_light = {"rev": self.plan.rev, "trip": pub_trip, "en": pub_en}
+        return self.public_light["trip"], self.public_light["en"]
+
     def guide_body(self, pid: str) -> bytes:
         """One place's deep-dive article with its sources and English, as JSON."""
         p = self.plan.trip.get("places", {}).get(pid)
@@ -492,23 +620,30 @@ class TripStore:
                            "en": {k: self.plan.en[k] for k in strings if k in self.plan.en}},
                           ensure_ascii=False, separators=(",", ":")).encode()
 
-    def plan_body(self, kind: str) -> tuple[bytes, bytes]:
-        key = (kind, self.plan.rev)
+    def plan_body(self, kind: str, role: str = "member") -> tuple[bytes, bytes]:
+        vis = self.visibility()
+        key = (kind, role, vis, self.plan.rev)
         if key not in self.plan_gz:
-            trip, en = self.light_plan()
+            trip, en = self.public_plan() if role == "public" else self.light_plan()
             part = {"all": {"trip": trip, "en": en}, "zh": {"trip": trip}, "en": {"en": en}}[kind]
-            raw = json.dumps({**self.plan_meta(), **part}, ensure_ascii=False, separators=(",", ":")).encode()
-            for k in [k for k in self.plan_gz if k[1] != self.plan.rev]:
+            raw = json.dumps({**self.plan_meta(role), **part}, ensure_ascii=False, separators=(",", ":")).encode()
+            for k in [k for k in self.plan_gz if k[3] != self.plan.rev or k[2] != vis]:
                 del self.plan_gz[k]
             self.plan_gz[key] = (raw, gzip.compress(raw, 6))
         return self.plan_gz[key]
 
-    def plan_response(self, kind: str, if_none_match: str | None, accept_encoding: str | None) -> Response:
-        etag = f'"{self.plan.rev}-{kind}"'
+    def plan_response(self, kind: str, if_none_match: str | None, accept_encoding: str | None, role: str = "member") -> Response:
+        etag = f'"{self.plan.rev}-{kind}-{role}-{self.visibility()}"'
         if if_none_match == etag:
-            return Response(status_code=304, headers={"ETag": etag})
-        raw, gz = self.plan_body(kind)
-        headers = {"Cache-Control": "no-cache", "ETag": etag, "Vary": "Accept-Encoding", "X-Raw-Length": str(len(raw))}
+            return Response(status_code=304, headers={"ETag": etag, "Vary": "Accept-Encoding, X-Access-Code"})
+        raw, gz = self.plan_body(kind, role)
+        cache_ctrl = "private, no-cache" if role == "member" else "no-cache"
+        headers = {
+            "Cache-Control": cache_ctrl,
+            "ETag": etag,
+            "Vary": "Accept-Encoding, X-Access-Code",
+            "X-Raw-Length": str(len(raw)),
+        }
         if "gzip" in (accept_encoding or ""):
             return Response(gz, media_type="application/json", headers={**headers, "Content-Encoding": "gzip"})
         return Response(raw, media_type="application/json", headers=headers)
@@ -644,6 +779,52 @@ class ExpenseProposal(BaseModel):
 class DecideIn(BaseModel):
     approve: bool
     name: str = Field(default="", max_length=40)
+
+
+BOOKING_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+FILE_ID_RE = re.compile(r"^att_[A-Za-z0-9_-]{10,40}$")
+VAULT_FIELDS = ("ref", "provider", "paid", "address", "checkin", "cancel", "notes")
+VAULT_MIME_EXT = {
+    "application/pdf": ".pdf",
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+    "image/gif": ".gif",
+}
+VAULT_MAX_FILE_BYTES = 10 * 1024 * 1024  # 10 MB decoded
+VAULT_MAX_PER_BOOKING = 15
+VAULT_MAX_PER_TRIP = 200
+DATA_URL_RE = re.compile(r"^data:([a-z0-9.+/-]+);base64,([A-Za-z0-9+/=\s]+)$", re.IGNORECASE)
+
+
+def _verify_file_magic(mime: str, raw: bytes) -> bool:
+    if mime == "application/pdf":
+        return raw.startswith(b"%PDF-")
+    if mime == "image/jpeg":
+        return raw.startswith(b"\xff\xd8\xff")
+    if mime == "image/png":
+        return raw.startswith(b"\x89PNG\r\n\x1a\n")
+    if mime == "image/gif":
+        return raw.startswith((b"GIF87a", b"GIF89a"))
+    if mime == "image/webp":
+        return len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"
+    return False
+
+
+class BookingDetailsIn(BaseModel):
+    ref: str = Field(default="", max_length=120)
+    provider: str = Field(default="", max_length=120)
+    paid: str = Field(default="", max_length=120)
+    address: str = Field(default="", max_length=300)
+    checkin: str = Field(default="", max_length=300)
+    cancel: str = Field(default="", max_length=200)
+    notes: str = Field(default="", max_length=2000)
+
+
+class VaultFileIn(BaseModel):
+    name: str = Field(min_length=1, max_length=160)
+    mime: str = Field(default="", max_length=80)
+    data: str = Field(min_length=8, max_length=15_000_000)
 
 
 TASK_TOOL = {
@@ -813,6 +994,48 @@ EXPENSE_TOOLS = [
         }, "required": ["what", "amount", "currency", "cat", "date", "paidBy", "split"], "additionalProperties": False},
     },
 ]
+VAULT_TOOLS = [
+    {
+        "name": "read_booking_details",
+        "description": "Read the group's private booking vault (member-only): confirmation/PNR numbers, exact paid amounts, hotel/pickup addresses, check-in/door codes, cancellation deadlines, private notes, and list of uploaded PDF/image vouchers. Pass booking_id for one booking, or omit it to list all bookings with saved private details.",
+        "input_schema": {"type": "object", "properties": {
+            "booking_id": {"type": "string", "description": "Optional booking id (e.g. 'flights-home'). Omit to inspect all saved private booking details."},
+        }, "additionalProperties": False},
+    },
+]
+
+
+def booking_details_text(store: TripStore, raw: dict) -> str:
+    items = store.read_vault()["items"]
+    bid = str((raw or {}).get("booking_id") or "").strip()
+    by_id = {b.get("id"): b.get("what", b.get("id")) for b in store.plan.trip.get("bookings", []) if isinstance(b, dict)}
+    if bid:
+        entry = items.get(bid)
+        if not entry:
+            return f"No private booking details saved yet for '{bid}'."
+        pairs = [(bid, entry)]
+    else:
+        pairs = sorted(items.items())
+        if not pairs:
+            return "No private booking details or vouchers have been saved in the vault yet (members can add them inside any booking card on the 准备/Prep tab)."
+    labels = {
+        "ref": "Confirmation / PNR", "provider": "Provider", "paid": "Exact paid",
+        "address": "Address", "checkin": "Check-in / access", "cancel": "Cancellation", "notes": "Notes",
+    }
+    lines = []
+    for k, entry in pairs:
+        if not isinstance(entry, dict):
+            continue
+        title = by_id.get(k, k)
+        lines.append(f"### {title} (id: {k})")
+        for f in VAULT_FIELDS:
+            v = str(entry.get(f) or "").strip()
+            if v:
+                lines.append(f"- {labels[f]}: {v}")
+        files = entry.get("files") or []
+        if files:
+            lines.append("- Attached vouchers: " + ", ".join(f"{x.get('name', x.get('id'))} ({round((x.get('size') or 0) / 1024)} KB)" for x in files if isinstance(x, dict)))
+    return "\n".join(lines) or "No private booking details saved yet."
 
 _fx: dict = {"t": 0.0, "rates": None}
 
@@ -912,6 +1135,9 @@ def step_label(name: str, inp: dict | None, lang_en: bool) -> str:
         return "Read the change history" if lang_en else "看改动记录"
     if name == "read_expenses":
         return "Read the expense log" if lang_en else "读账本"
+    if name == "read_booking_details":
+        bid = str(inp.get("booking_id", "")).strip()
+        return (f"Read private booking details: {bid}" if bid else "Read private booking details") if lang_en else (f"读私密预订详情：{bid}" if bid else "读私密预订详情")
     if name == "add_expense":
         amt = f" · {inp.get('amount', '')} {inp.get('currency', '')}" if inp.get("amount") else ""
         return (f"Prepared an expense: {inp.get('what', '')}{amt}" if lang_en else f"准备记账：{inp.get('what', '')}{amt}")
@@ -945,6 +1171,8 @@ async def run_plan_tool(store: TripStore, name: str, raw: dict, asker: str, lang
             return waiting.format(id=card["id"]), False, card
         if name == "read_expenses":
             return await expenses_text(store, raw), False, None
+        if name == "read_booking_details":
+            return booking_details_text(store, raw), False, None
         if name == "add_expense":
             e = ExpenseProposal.model_validate(raw).model_dump()
             e["what"], e["split"] = e["what"].strip(), list(dict.fromkeys(s.strip() for s in e["split"]))
@@ -1015,7 +1243,7 @@ async def answer(store: TripStore, messages: list[dict], lang_en: bool = False, 
         betas.append("thinking-display-updates-2026-08-18")
         thinking = {"type": "adaptive", "display": "updates"}
     web_tool = trip_web_search_tool(store.plan.trip)
-    mine = [TASK_TOOL, MAP_TOOL, *PLAN_TOOLS, *EXPENSE_TOOLS]
+    mine = [TASK_TOOL, MAP_TOOL, *PLAN_TOOLS, *EXPENSE_TOOLS, *VAULT_TOOLS]
     own = [dict(t, eager_input_streaming=True) for t in mine] if not LOCAL_AI else mine
     tools = [web_tool, *own]
     wrote = False
@@ -1354,17 +1582,29 @@ router = APIRouter()
 
 
 @router.get("/api/health")
-async def health(trip_slug: str | None = None):
-    if trip_slug:
-        get_store(trip_slug)
-    return {"ok": True, "model": MODEL, "local": LOCAL_AI, "code": REQUIRE_CODE, "trip": trip_slug or DEFAULT_TRIP}
+async def health(trip_slug: str | None = None, x_access_code: str | None = Header(default=None)):
+    store = get_store(trip_slug)
+    vis = store.visibility()
+    try:
+        access = store.resolve_role(x_access_code, allow_public=True)
+    except HTTPException:
+        access = "locked"
+    return {
+        "ok": True,
+        "model": MODEL,
+        "local": LOCAL_AI,
+        "code": REQUIRE_CODE,
+        "trip": trip_slug or DEFAULT_TRIP,
+        "visibility": vis,
+        "access": access,
+    }
 
 
 @router.post("/api/check")
 async def check_access(trip_slug: str | None = None, x_access_code: str | None = Header(default=None)):
     store = get_store(trip_slug)
-    store.check_code(x_access_code)
-    return {"ok": True}
+    role = store.check_code(x_access_code)
+    return {"ok": True, "role": role, "visibility": store.visibility()}
 
 
 @router.post("/api/chat")
@@ -1480,27 +1720,186 @@ async def delete_expense(item_id: str, trip_slug: str | None = None, x_access_co
         return data
 
 
+# ---------- Private Booking Vault (Member-Only Details & PDF/Image Vouchers) ----------
+
+@router.get("/api/bookings/details")
+async def get_booking_details(trip_slug: str | None = None, x_access_code: str | None = Header(default=None)):
+    store = get_store(trip_slug)
+    store.check_code(x_access_code)
+    return Response(json.dumps(store.read_vault(), ensure_ascii=False), media_type="application/json", headers={"Cache-Control": "private, no-store"})
+
+
+@router.post("/api/bookings/{booking_id}/details")
+async def save_booking_details(booking_id: str, body: BookingDetailsIn, trip_slug: str | None = None, x_access_code: str | None = Header(default=None)):
+    store = get_store(trip_slug)
+    store.check_code(x_access_code)
+    if not BOOKING_ID_RE.fullmatch(booking_id):
+        raise HTTPException(400, "Invalid booking id")
+    async with store.vault_lock:
+        data = store.read_vault()
+        prev = data["items"].get(booking_id) or {}
+        files = prev.get("files") if isinstance(prev.get("files"), list) else []
+        cleaned = {f: getattr(body, f).strip() for f in VAULT_FIELDS if getattr(body, f).strip()}
+        if not cleaned and not files:
+            data["items"].pop(booking_id, None)
+        else:
+            entry = {**cleaned, "updatedAt": int(time.time() * 1000)}
+            if files:
+                entry["files"] = files
+            data["items"][booking_id] = entry
+        store.write_vault(data)
+        return data
+
+
+@router.post("/api/bookings/{booking_id}/files")
+async def upload_booking_file(booking_id: str, body: VaultFileIn, trip_slug: str | None = None, x_access_code: str | None = Header(default=None)):
+    store = get_store(trip_slug)
+    store.check_code(x_access_code)
+    if not BOOKING_ID_RE.fullmatch(booking_id):
+        raise HTTPException(400, "Invalid booking id")
+
+    raw_str = body.data.strip()
+    mime = body.mime.strip().lower()
+    m = DATA_URL_RE.match(raw_str)
+    if m:
+        mime = mime or m.group(1).lower()
+        b64_payload = m.group(2)
+    else:
+        b64_payload = raw_str
+
+    if mime not in VAULT_MIME_EXT:
+        raise HTTPException(400, "仅支持 PDF、JPG、PNG、WEBP 或 GIF 文件。")
+    try:
+        raw_bytes = base64.b64decode(b64_payload, validate=True)
+    except Exception:
+        raise HTTPException(400, "文件编码无效。")
+    if not raw_bytes or len(raw_bytes) > VAULT_MAX_FILE_BYTES:
+        raise HTTPException(400, "文件为空或超过 10 MB 上限。")
+    if not _verify_file_magic(mime, raw_bytes):
+        raise HTTPException(400, "文件内容与声明的格式不匹配。")
+
+    safe_name = re.sub(r"[\r\n\x00/\\]+", "_", body.name.strip())[:140] or f"voucher{VAULT_MIME_EXT[mime]}"
+
+    async with store.vault_lock:
+        data = store.read_vault()
+        total_files = sum(len(v.get("files") or []) for v in data["items"].values() if isinstance(v, dict))
+        if total_files >= VAULT_MAX_PER_TRIP:
+            raise HTTPException(400, "该行程上传的凭证数量已达上限。")
+        entry = dict(data["items"].get(booking_id) or {})
+        files = list(entry.get("files") or [])
+        if len(files) >= VAULT_MAX_PER_BOOKING:
+            raise HTTPException(400, "单项预订最多上传 15 个凭证文件。")
+
+        fid = "att_" + secrets.token_urlsafe(12)
+        ext = VAULT_MIME_EXT[mime]
+        store.private_dir.mkdir(parents=True, exist_ok=True)
+        store.attachments_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            store.private_dir.chmod(0o700)
+            store.attachments_dir.chmod(0o700)
+        except OSError:
+            pass
+        dest = store.attachments_dir / f"{fid}{ext}"
+        tmp = dest.with_suffix(".tmp")
+        tmp.write_bytes(raw_bytes)
+        try:
+            tmp.chmod(0o600)
+        except OSError:
+            pass
+        os.replace(tmp, dest)
+
+        meta = {
+            "id": fid,
+            "name": safe_name,
+            "mime": mime,
+            "size": len(raw_bytes),
+            "ts": int(time.time() * 1000),
+        }
+        files.append(meta)
+        entry["files"] = files
+        entry["updatedAt"] = meta["ts"]
+        data["items"][booking_id] = entry
+        store.write_vault(data)
+        return {"file": meta, "items": data["items"]}
+
+
+@router.get("/api/bookings/files/{file_id}")
+async def get_booking_file(file_id: str, trip_slug: str | None = None, x_access_code: str | None = Header(default=None)):
+    store = get_store(trip_slug)
+    store.check_code(x_access_code)
+    found = store.find_vault_file(file_id)
+    if not found:
+        raise HTTPException(404, "凭证文件不存在。")
+    _, meta, path = found
+    if not path.is_file():
+        raise HTTPException(404, "凭证文件已丢失。")
+    ascii_name = re.sub(r'[^A-Za-z0-9._ -]', "_", meta.get("name") or file_id).strip() or file_id
+    utf8_name = urllib.parse.quote(meta.get("name") or file_id, safe="")
+    headers = {
+        "Content-Disposition": f'inline; filename="{ascii_name}"; filename*=UTF-8\'\'{utf8_name}',
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, no-store",
+    }
+    return Response(path.read_bytes(), media_type=meta.get("mime") or "application/octet-stream", headers=headers)
+
+
+@router.post("/api/bookings/{booking_id}/files/{file_id}/delete")
+async def delete_booking_file(booking_id: str, file_id: str, trip_slug: str | None = None, x_access_code: str | None = Header(default=None)):
+    store = get_store(trip_slug)
+    store.check_code(x_access_code)
+    if not BOOKING_ID_RE.fullmatch(booking_id) or not FILE_ID_RE.fullmatch(file_id):
+        raise HTTPException(400, "Invalid id")
+    async with store.vault_lock:
+        data = store.read_vault()
+        entry = dict(data["items"].get(booking_id) or {})
+        files = list(entry.get("files") or [])
+        removed = [f for f in files if isinstance(f, dict) and f.get("id") == file_id]
+        if not removed:
+            raise HTTPException(404, "凭证文件不存在。")
+        remaining = [f for f in files if not (isinstance(f, dict) and f.get("id") == file_id)]
+        ext = VAULT_MIME_EXT.get(removed[0].get("mime", ""))
+        if ext:
+            path = (store.attachments_dir / f"{file_id}{ext}").resolve()
+            try:
+                path.relative_to(store.attachments_dir.resolve())
+                path.unlink(missing_ok=True)
+            except (ValueError, OSError):
+                pass
+        if remaining:
+            entry["files"] = remaining
+        else:
+            entry.pop("files", None)
+        has_text = any(str(entry.get(f) or "").strip() for f in VAULT_FIELDS)
+        if not has_text and not remaining:
+            data["items"].pop(booking_id, None)
+        else:
+            entry["updatedAt"] = int(time.time() * 1000)
+            data["items"][booking_id] = entry
+        store.write_vault(data)
+        return data
+
+
 @router.get("/api/plan/rev")
 async def plan_rev(trip_slug: str | None = None, x_access_code: str | None = Header(default=None)):
     store = get_store(trip_slug)
-    store.check_code(x_access_code)
-    return Response(json.dumps(store.plan_meta(), ensure_ascii=False), media_type="application/json", headers={"Cache-Control": "no-store"})
+    role = store.resolve_role(x_access_code, allow_public=True)
+    return Response(json.dumps(store.plan_meta(role), ensure_ascii=False), media_type="application/json", headers={"Cache-Control": "no-store", "Vary": "X-Access-Code"})
 
 
 @router.get("/api/plan")
 async def get_plan(en: int = 1, trip_slug: str | None = None, if_none_match: str | None = Header(default=None),
                    accept_encoding: str | None = Header(default=None), x_access_code: str | None = Header(default=None)):
     store = get_store(trip_slug)
-    store.check_code(x_access_code)
-    return store.plan_response("all" if en else "zh", if_none_match, accept_encoding)
+    role = store.resolve_role(x_access_code, allow_public=True)
+    return store.plan_response("all" if en else "zh", if_none_match, accept_encoding, role=role)
 
 
 @router.get("/api/plan/en")
 async def get_plan_en(trip_slug: str | None = None, if_none_match: str | None = Header(default=None),
                       accept_encoding: str | None = Header(default=None), x_access_code: str | None = Header(default=None)):
     store = get_store(trip_slug)
-    store.check_code(x_access_code)
-    return store.plan_response("en", if_none_match, accept_encoding)
+    role = store.resolve_role(x_access_code, allow_public=True)
+    return store.plan_response("en", if_none_match, accept_encoding, role=role)
 
 
 # One place's deep-dive article with its English. The URL carries the article's version (?v=, from guideV in the
@@ -1509,9 +1908,9 @@ async def get_plan_en(trip_slug: str | None = None, if_none_match: str | None = 
 async def get_guide(pid: str, trip_slug: str | None = None, accept_encoding: str | None = Header(default=None),
                     x_access_code: str | None = Header(default=None)):
     store = get_store(trip_slug)
-    store.check_code(x_access_code)
+    store.resolve_role(x_access_code, allow_public=True)
     raw = store.guide_body(pid)
-    headers = {"Cache-Control": "private, max-age=31536000, immutable", "Vary": "Accept-Encoding"}
+    headers = {"Cache-Control": "private, max-age=31536000, immutable", "Vary": "Accept-Encoding, X-Access-Code"}
     if "gzip" in (accept_encoding or ""):
         return Response(gzip.compress(raw, 6), media_type="application/json", headers={**headers, "Content-Encoding": "gzip"})
     return Response(raw, media_type="application/json", headers=headers)
@@ -1597,7 +1996,7 @@ async def decide(pid: str, body: DecideIn, trip_slug: str | None = None, x_acces
 @router.get("/api/place-photos/{pid}")
 async def place_photos(pid: str, trip_slug: str | None = None, x_access_code: str | None = Header(default=None)):
     store = get_store(trip_slug)
-    store.check_code(x_access_code)
+    role = store.resolve_role(x_access_code, allow_public=True)
     place = store.plan.trip.get("places", {}).get(pid)
     if not place:
         raise HTTPException(404, "Unknown place")
@@ -1607,6 +2006,10 @@ async def place_photos(pid: str, trip_slug: str | None = None, x_access_code: st
     entry = cache.get(pid)
     if entry and now - entry.get("ts", 0) < _GPHOTOS_TTL and entry.get("photos"):
         return {"enabled": bool(GOOGLE_PLACES_KEY), "cached": True, "capped": False, "photos": entry["photos"]}
+
+    # Guests on public itineraries only receive already-cached photos (never spend Google Places quota)
+    if role == "public":
+        return {"enabled": bool(GOOGLE_PLACES_KEY), "cached": bool(entry and entry.get("photos")), "capped": False, "photos": (entry or {}).get("photos", [])}
 
     if not GOOGLE_PLACES_KEY:
         return {"enabled": False, "cached": False, "capped": False, "photos": []}
@@ -1633,7 +2036,7 @@ async def place_photos(pid: str, trip_slug: str | None = None, x_access_code: st
 @router.get("/api/place-info/{pid}")
 async def place_info(pid: str, trip_slug: str | None = None, x_access_code: str | None = Header(default=None)):
     store = get_store(trip_slug)
-    store.check_code(x_access_code)
+    role = store.resolve_role(x_access_code, allow_public=True)
     place = store.plan.trip.get("places", {}).get(pid)
     if not place:
         raise HTTPException(404, "Unknown place")
@@ -1647,6 +2050,10 @@ async def place_info(pid: str, trip_slug: str | None = None, x_access_code: str 
     entry = cache.get(pid)
     if fresh(entry):
         return _ginfo_out(entry, enabled=bool(GOOGLE_PLACES_KEY), cached=True)
+
+    # Guests on public itineraries only receive already-cached info (never spend Google Places quota)
+    if role == "public":
+        return _ginfo_out(entry or {}, enabled=bool(GOOGLE_PLACES_KEY), cached=bool(entry))
 
     if not GOOGLE_PLACES_KEY:
         return _ginfo_out({}, enabled=False, cached=False)
@@ -1688,7 +2095,8 @@ async def list_trips():
             continue
         seen.add(slug)
         try:
-            t = get_store(slug).plan.trip
+            st = get_store(slug)
+            t = st.plan.trip
         except Exception:
             continue
         if not isinstance(t, dict) or t.get("hidden"):
@@ -1700,6 +2108,7 @@ async def list_trips():
             "titleEn": t.get("titleEn") or "",
             "dates": {k: (t.get("dates") or {}).get(k, "") for k in ("start", "end")},
             "countries": [{"zh": c.get("zh", ""), "en": c.get("en", "")} for c in cs.values() if isinstance(c, dict)],
+            "visibility": st.visibility(),
         })
     out.sort(key=lambda x: x["dates"]["start"] or "9999")
     return {"trips": out}

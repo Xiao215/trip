@@ -237,7 +237,29 @@ var UIEN={
   "年龄":"Age","要带":"Bring","最低 {n} 岁":"{n} and older","当天休息":"Closed that day","营业中":"Open","到店时没开":"Closed when you arrive","{d}休息":"Closed {d}",
   "{d}营业时间待查":"{d} hours unknown","休息":"closed","营业时间 · 你 {t} 到":"Hours · you arrive {t}","招牌":"Signature","菜品示意照片":"Photos show the dish, not this restaurant",
   "给店员看":"Show the staff","怎么点":"How to order","沿途节点":"Along the way","最晚折返":"Turn back by","这时还没到最远点就往回走，{t} 能回到起点":"Not at the farthest point by then? Head back to make {t}",
-  "时间不够":"Not enough time","按计划时间走不到 {p} 再回来":"The planned time isn't enough to reach {p} and back"
+  "时间不够":"Not enough time","按计划时间走不到 {p} 再回来":"The planned time isn't enough to reach {p} and back",
+  "同行人解锁":"Group access","同行人视图":"Group access","同行人视图 · 分享与锁定":"Group access · Share & lock",
+  "输入访问码以查看预订、准备清单、共享账本与行程助手。":"Enter the access code to unlock bookings, prep checklists, shared ledger, and trip assistant.",
+  "解锁":"Unlock","公开行程 + 私密详情已解锁":"Public itinerary · full group details unlocked","私密行程已解锁":"Private trip unlocked",
+  "复制公开行程链接":"Copy public itinerary link","复制同行人直达链接":"Copy one-tap group invite link",
+  "锁定 / 预览访客视图":"Lock / Preview as guest","退出并锁定":"Lock this device",
+  "已复制公开链接（不含预订、账本与个人准备）。":"Copied public link (itinerary only — no bookings, ledger, or prep).",
+  "已复制同行人链接（对方点开即自动解锁，且网址会自动隐藏访问码）。":"Copied invite link (unlocks automatically and strips the key from the URL).",
+  "复制失败，请手动复制地址栏。":"Could not copy — copy from the address bar instead.",
+  "已解锁完整行程":"Full group details unlocked","邀请链接已失效，当前以访客视图浏览":"Invite link expired — viewing public itinerary",
+  "访客视图":"Public view","公开行程":"Public itinerary","私密行程":"Private",
+  "私密预订详情":"Private booking details","仅同行人可见":"Group only","编辑":"Edit","完成":"Done",
+  "+ 添加确认号 / 凭证":"+ Add confirmation / voucher","确认号 / PNR":"Confirmation / PNR",
+  "预订平台 / 供应商":"Provider / Hotel / Airline","实付金额":"Exact paid",
+  "免费取消截止":"Cancellation deadline","准确地址":"Exact address",
+  "入住 / 取车 / 门禁说明":"Check-in / Pickup / Access","私密备注":"Private notes",
+  "保存":"Save","保存中…":"Saving…","取消":"Cancel","上传 PDF / 截图":"Upload PDF / photo",
+  "上传中…":"Uploading…","凭证附件":"Attached vouchers","私密预订凭证":"Private voucher",
+  "复制":"Copy","已复制确认号":"Confirmation number copied","已保存私密预订详情":"Saved private booking details",
+  "文件不能超过 10 MB。":"File must be 10 MB or smaller.","仅支持 PDF 或图片文件。":"Only PDF or image files are supported.",
+  "上传失败，请稍后重试。":"Upload failed. Please try again.","保存失败，请检查网络连接。":"Save failed. Check your connection.",
+  "打开凭证失败。":"Could not open attachment.","确定删除凭证「{n}」？":"Delete attachment “{n}”?",
+  "{n} 份凭证":"{n} file(s)"
 };
 
 function U(s,v){
@@ -549,6 +571,7 @@ function boot(trip){
   var view=gMatch?"guide":VIEWS[h]?h:DATES.indexOf(h)>=0||live?"day":VIEWS[saved.view]||saved.view==="day"?saved.view:"all";
   setView(view,date);
   loadMap();
+  if(!isGuest()&&backendAvailable()&&accessCode())loadVault();
   if(OUT.length&&auth().code())flush();
   paintOnline();
   setInterval(function(){if(state.view==="day"&&liveDate()===state.date)renderGlance();},60000);
@@ -717,7 +740,8 @@ function renderHeader(){
   var hasPrepData=!!((T.bookings&&T.bookings.length)||(T.prep&&T.prep.length)||hasEntry());
   if($("guideTab"))$("guideTab").hidden=!guideList.length;
   if($("photosTab"))$("photosTab").hidden=!archiveList.length;
-  if($("prepTab"))$("prepTab").hidden=!hasPrepData;
+  if($("prepTab"))$("prepTab").hidden=isGuest()||!hasPrepData;
+  applyAccessUI();
 
   var cNames=S.countries.map(function(c){var co=T.countries[c]||{};return en()?(co.en||c):(co.zh||co.en||c);});
   var ttl=en()&&T.titleEn?T.titleEn:(T.title||T.titleEn||"");
@@ -928,6 +952,7 @@ function renderAll(){
   renderJewels();
   renderReady();
   renderBudget();
+  if($("logSec"))$("logSec").hidden=isGuest();
 
   /* 04 / ROUTE LEGS */
   var routeSec=$("routeSec");
@@ -1301,6 +1326,7 @@ addEventListener("scroll",function(){
 },{passive:true});
 
 function setView(v,date){
+  if(isGuest()&&(v==="prep"||v==="money"))v="all";
   var was={view:state.view,date:state.date};
   state.view=v;
   if(date)state.date=date;
@@ -1342,6 +1368,7 @@ function setView(v,date){
 
   markStrip();
   if(v==="all")setTimeout(syncJewelArrows,30);
+  if(v==="prep"&&!isGuest())loadVault();
   if(v==="money")loadMoney();
   if(v==="guide")renderGuide();
   if(v==="photos")renderPhotos();
@@ -2977,7 +3004,7 @@ function loadPlaceInfo(id,cb){
   if(GINFO[id]){if(cb)cb(GINFO[id]);return;}
   if(GINFO_WAIT[id]){if(cb)GINFO_WAIT[id].push(cb);return;}
   GINFO_WAIT[id]=cb?[cb]:[];
-  fetch(planApi()+"/api/place-info/"+encodeURIComponent(id),{headers:{"X-Access-Code":accessCode()}})
+  fetch(planApi()+"/api/place-info/"+encodeURIComponent(id),{headers:authHeaders()})
     .then(function(r){return r.ok?r.json():null;})
     .then(function(j){
       if(j&&j.enabled===false)GINFO_OFF=true;
@@ -3041,7 +3068,7 @@ function loadGooglePhotos(id,cb){
   if(!id||GPHOTOS_OFF||GPHOTOS[id]||!backendAvailable()){if(cb)cb(0);return;}
   if(GPHOTOS_WAIT[id]){if(cb)GPHOTOS_WAIT[id].push(cb);return;}
   GPHOTOS_WAIT[id]=cb?[cb]:[];
-  fetch(planApi()+"/api/place-photos/"+encodeURIComponent(id),{headers:{"X-Access-Code":accessCode()}})
+  fetch(planApi()+"/api/place-photos/"+encodeURIComponent(id),{headers:authHeaders()})
     .then(function(r){return r.ok?r.json():null;})
     .then(function(j){
       if(j&&j.enabled===false)GPHOTOS_OFF=true;
@@ -3414,7 +3441,7 @@ function fetchGuide(id){
   return box.then(function(c){
     return (c?c.match(url):Promise.resolve(null)).then(function(r){
       if(r)return r.json();
-      return fetch(url,{headers:{"X-Access-Code":accessCode()}}).then(function(n){
+      return fetch(url,{headers:authHeaders()}).then(function(n){
         if(!n.ok)throw httpErr(n.status);
         if(!c)return n.json();
         var keep=n.clone();
@@ -4115,6 +4142,178 @@ function bkGroups(shown,today){
 }
 
 var OPEN_BK_ID="";
+var VAULT=store("nt-bk-vault")||{},VAULT_EDIT="",VAULT_BUSY={},VAULT_ERR={},vaultLoaded=false;
+var VAULT_FIELDS=[
+  ["ref","确认号 / PNR","text","SK-AB12CD"],
+  ["provider","预订平台 / 供应商","text","Booking.com / SAS"],
+  ["paid","实付金额","text","CA$1,240"],
+  ["cancel","免费取消截止","text","2027-06-25"],
+  ["address","准确地址","text","Bryggen 12, Bergen"],
+  ["checkin","入住 / 取车 / 门禁说明","text","15:00 · 4821#"]
+];
+function vaultHasContent(v){
+  if(!v)return false;
+  if(v.files&&v.files.length)return true;
+  return VAULT_FIELDS.some(function(f){return !!(v[f[0]]&&String(v[f[0]]).trim());})||!!(v.notes&&String(v.notes).trim());
+}
+function fmtSize(n){
+  if(!n)return "";
+  return n>=1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.round(n/1024))+" KB";
+}
+function loadVault(){
+  if(isGuest()||!backendAvailable()||!accessCode())return;
+  fetch(planApi()+"/api/bookings/details",{cache:"no-store",headers:authHeaders()}).then(function(r){
+    return r.ok?r.json():null;
+  }).then(function(j){
+    if(j&&j.items){VAULT=j.items;vaultLoaded=true;store("nt-bk-vault",VAULT);if(T)renderPrep();}
+  }).catch(function(){});
+}
+function saveVaultDetails(bid,payload){
+  VAULT_BUSY[bid]="save";VAULT_ERR[bid]="";OPEN_BK_ID=bid;renderPrep();
+  fetch(planApi()+"/api/bookings/"+encodeURIComponent(bid)+"/details",{
+    method:"POST",headers:Object.assign({"Content-Type":"application/json"},authHeaders()),
+    body:JSON.stringify(payload)
+  }).then(function(r){
+    return r.json().catch(function(){return {};}).then(function(j){
+      if(!r.ok)throw new Error(j.detail||U("保存失败，请检查网络连接。"));
+      return j;
+    });
+  }).then(function(j){
+    VAULT=j.items||{};store("nt-bk-vault",VAULT);
+    delete VAULT_BUSY[bid];delete VAULT_ERR[bid];VAULT_EDIT="";OPEN_BK_ID=bid;
+    renderPrep();infoToast(U("已保存私密预订详情"));
+  }).catch(function(e){
+    delete VAULT_BUSY[bid];VAULT_ERR[bid]=(e&&e.message)||U("保存失败，请检查网络连接。");OPEN_BK_ID=bid;renderPrep();
+  });
+}
+function uploadVaultFiles(bid,fileList){
+  var arr=[].slice.call(fileList||[]);if(!arr.length)return;
+  VAULT_ERR[bid]="";OPEN_BK_ID=bid;
+  function next(i){
+    if(i>=arr.length){delete VAULT_BUSY[bid];renderPrep();return;}
+    var f=arr[i],mime=(f.type||"").toLowerCase();
+    if(!mime&&/\.pdf$/i.test(f.name))mime="application/pdf";
+    if(!/^(application\/pdf|image\/(jpeg|png|webp|gif))$/.test(mime)){
+      delete VAULT_BUSY[bid];VAULT_ERR[bid]=U("仅支持 PDF 或图片文件。");renderPrep();return;
+    }
+    if(f.size>10*1024*1024){
+      delete VAULT_BUSY[bid];VAULT_ERR[bid]=U("文件不能超过 10 MB。");renderPrep();return;
+    }
+    VAULT_BUSY[bid]="upload";renderPrep();
+    var rd=new FileReader();
+    rd.onload=function(){
+      fetch(planApi()+"/api/bookings/"+encodeURIComponent(bid)+"/files",{
+        method:"POST",headers:Object.assign({"Content-Type":"application/json"},authHeaders()),
+        body:JSON.stringify({name:f.name,mime:mime,data:String(rd.result||"")})
+      }).then(function(r){
+        return r.json().catch(function(){return {};}).then(function(j){
+          if(!r.ok)throw new Error(j.detail||U("上传失败，请稍后重试。"));
+          return j;
+        });
+      }).then(function(j){
+        VAULT=j.items||{};store("nt-bk-vault",VAULT);next(i+1);
+      }).catch(function(e){
+        delete VAULT_BUSY[bid];VAULT_ERR[bid]=(e&&e.message)||U("上传失败，请稍后重试。");renderPrep();
+      });
+    };
+    rd.onerror=function(){delete VAULT_BUSY[bid];VAULT_ERR[bid]=U("上传失败，请稍后重试。");renderPrep();};
+    rd.readAsDataURL(f);
+  }
+  next(0);
+}
+function deleteVaultFile(bid,fid,name){
+  if(!confirm(U("确定删除凭证「{n}」？",{n:name})))return;
+  VAULT_BUSY[bid]="del";VAULT_ERR[bid]="";OPEN_BK_ID=bid;renderPrep();
+  fetch(planApi()+"/api/bookings/"+encodeURIComponent(bid)+"/files/"+encodeURIComponent(fid)+"/delete",{
+    method:"POST",headers:authHeaders()
+  }).then(function(r){
+    return r.json().catch(function(){return {};}).then(function(j){
+      if(!r.ok)throw new Error(j.detail||U("保存失败，请检查网络连接。"));
+      return j;
+    });
+  }).then(function(j){
+    VAULT=j.items||{};store("nt-bk-vault",VAULT);delete VAULT_BUSY[bid];OPEN_BK_ID=bid;renderPrep();
+  }).catch(function(e){
+    delete VAULT_BUSY[bid];VAULT_ERR[bid]=(e&&e.message)||U("保存失败，请检查网络连接。");OPEN_BK_ID=bid;renderPrep();
+  });
+}
+function openVaultFile(fid,name,mime){
+  fetch(planApi()+"/api/bookings/files/"+encodeURIComponent(fid),{headers:authHeaders()}).then(function(r){
+    if(!r.ok)throw new Error(U("打开凭证失败。"));
+    return r.blob();
+  }).then(function(blob){
+    var url=URL.createObjectURL(blob);
+    if(/^image\//.test(mime||blob.type||"")){
+      openLb([{ph:{src:url,alt:name||"",author:U("私密预订凭证")}}],0);
+      return;
+    }
+    var w=window.open(url,"_blank","noopener");
+    if(!w){
+      var a=document.createElement("a");a.href=url;a.download=name||fid;a.target="_blank";a.rel="noopener";
+      document.body.appendChild(a);a.click();a.remove();
+    }
+    setTimeout(function(){URL.revokeObjectURL(url);},120000);
+  }).catch(function(e){
+    infoToast((e&&e.message)||U("打开凭证失败。"));
+  });
+}
+function renderBookingVault(bid){
+  if(isGuest()||(!backendAvailable()&&!vaultHasContent(VAULT[bid])))return "";
+  var v=VAULT[bid]||{},has=vaultHasContent(v),editing=VAULT_EDIT===bid,busy=VAULT_BUSY[bid],err=VAULT_ERR[bid];
+  var canEdit=!!(backendAvailable()&&accessCode());
+  var lockSvg='<svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+  var h='<div class="bk-vault'+(has?" has":"")+'" data-vault="'+esc(bid)+'">';
+  h+='<div class="bk-vault-head"><span class="bk-vault-title">'+lockSvg+'<b>'+esc(U("私密预订详情"))+'</b><small>'+esc(U("仅同行人可见"))+'</small></span>';
+  if(canEdit){
+    h+='<button type="button" class="btn-secondary bk-v-toggle" data-v-edit="'+esc(bid)+'">'+esc(editing?U("取消"):has?U("编辑"):U("+ 添加确认号 / 凭证"))+'</button>';
+  }
+  h+='</div>';
+
+  if(editing){
+    h+='<form class="bk-v-form" data-v-form="'+esc(bid)+'">';
+    h+='<div class="bk-v-grid">'+VAULT_FIELDS.map(function(f){
+      return '<label class="bk-v-fld"><span>'+esc(U(f[1]))+'</span><input class="field" name="'+f[0]+'" type="'+f[2]+'" value="'+esc(v[f[0]]||"")+'" placeholder="'+esc(f[3])+'"></label>';
+    }).join("")+'</div>';
+    h+='<label class="bk-v-fld"><span>'+esc(U("私密备注"))+'</span><textarea class="field" name="notes" rows="2" maxlength="2000">'+esc(v.notes||"")+'</textarea></label>';
+    h+='<div class="bk-v-fbar"><button type="submit" class="btn-primary"'+(busy?" disabled":"")+'>'+esc(busy==="save"?U("保存中…"):U("保存"))+'</button>'+
+      '<button type="button" class="btn-secondary" data-v-edit="'+esc(bid)+'">'+esc(U("取消"))+'</button>'+
+      '<label class="btn-secondary bk-v-up'+(busy?" disabled":"")+'"><span>'+esc(busy==="upload"?U("上传中…"):U("上传 PDF / 截图"))+'</span><input type="file" data-v-file="'+esc(bid)+'" accept="application/pdf,image/jpeg,image/png,image/webp,image/gif" multiple hidden'+(busy?" disabled":"")+'></label>'+
+    '</div></form>';
+  }else if(has){
+    var rows=[];
+    VAULT_FIELDS.forEach(function(f){
+      var val=v[f[0]];if(!val)return;
+      var cp=f[0]==="ref"?'<button type="button" class="bk-v-cp" data-v-copy="'+esc(val)+'">'+esc(U("复制"))+'</button>':"";
+      rows.push('<div class="bk-v-row"><dt>'+esc(U(f[1]))+'</dt><dd><span class="'+(f[0]==="ref"?"mono":"")+'">'+esc(val)+'</span>'+cp+'</dd></div>');
+    });
+    if(v.notes)rows.push('<div class="bk-v-row"><dt>'+esc(U("私密备注"))+'</dt><dd class="bk-v-notes">'+esc(v.notes)+'</dd></div>');
+    if(rows.length)h+='<dl class="bk-v-dl">'+rows.join("")+'</dl>';
+  }
+
+  var files=v.files||[];
+  if(files.length||(canEdit&&has&&!editing)){
+    h+='<div class="bk-v-files">';
+    files.forEach(function(f){
+      var isPdf=(f.mime==="application/pdf");
+      h+='<span class="bk-v-chip">'+
+        '<button type="button" class="bk-v-open" data-v-open="'+esc(f.id)+'" data-v-name="'+esc(f.name)+'" data-v-mime="'+esc(f.mime)+'">'+
+          '<span class="bk-v-ext">'+(isPdf?"PDF":"IMG")+'</span>'+
+          '<span class="bk-v-fn">'+esc(f.name)+'</span>'+
+          (f.size?'<small class="mono">'+esc(fmtSize(f.size))+'</small>':'')+
+        '</button>'+
+        (canEdit?'<button type="button" class="bk-v-del" data-v-del="'+esc(f.id)+'" data-v-bid="'+esc(bid)+'" data-v-name="'+esc(f.name)+'" aria-label="Delete" title="'+esc(U("关闭"))+'">×</button>':'')+
+      '</span>';
+    });
+    if(canEdit&&has&&!editing){
+      h+='<label class="btn-secondary bk-v-up'+(busy?" disabled":"")+'"><span>'+esc(busy==="upload"?U("上传中…"):"+ "+U("上传 PDF / 截图"))+'</span><input type="file" data-v-file="'+esc(bid)+'" accept="application/pdf,image/jpeg,image/png,image/webp,image/gif" multiple hidden'+(busy?" disabled":"")+'></label>';
+    }
+    h+='</div>';
+  }
+  if(err)h+='<p class="bk-v-err" role="alert">'+esc(err)+'</p>';
+  h+='</div>';
+  return h;
+}
+
 function renderPrep(){
   var today=homeToday(),done=bookedIds(),shown=shownBookings();
   var entryHtml=renderEntry();
@@ -4134,12 +4333,18 @@ function renderPrep(){
     var tag="";
     if(g==="open"&&!isDone)tag=b.opens&&b.opens.slice(0,10)>today?U("{d} 开放",{d:md(b.opens.slice(0,10))}):(b.badge?L(b.badge):"");
     var when=bkWhen(b);
+    var vlt=VAULT[b.id],vTag="";
+    if(!isGuest()&&vlt){
+      var fCnt=(vlt.files||[]).length;
+      if(vlt.ref)vTag+='<span class="b-vtag mono">'+esc(vlt.ref)+'</span>';
+      if(fCnt)vTag+='<span class="b-vtag">'+esc(U("{n} 份凭证",{n:fCnt}))+'</span>';
+    }
     var h='<li class="bk-row'+(isDone?" done":"")+'">';
     h+=b.booked
       ?'<span class="bk-ck on" title="'+esc(U("全员已订"))+'">'+ICON.check+'</span>'
       :'<button type="button" class="bk-ck'+(isDone?" on":"")+'" data-tick="'+esc(b.id)+'" aria-pressed="'+isDone+'" aria-label="'+esc(U(isDone?"取消已订":"标记已订")+"："+plain(b.what))+'">'+ICON.check+'</button>';
     h+='<details class="booking" id="bk-'+esc(b.id)+'"'+(isOpen?" open":"")+'>';
-    h+='<summary><span class="b-main"><span class="b-title">'+tx(b.what)+(tag?'<span class="b-opens">'+esc(tag)+'</span>':'')+'</span>'+(b.cost?'<span class="b-line">'+tx(b.cost)+'</span>':'')+'</span>';
+    h+='<summary><span class="b-main"><span class="b-title">'+tx(b.what)+(tag?'<span class="b-opens">'+esc(tag)+'</span>':'')+vTag+'</span>'+(b.cost?'<span class="b-line">'+tx(b.cost)+'</span>':'')+'</span>';
     h+=(when?'<span class="b-when">'+esc(when)+'</span>':'')+'<svg class="b-chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></summary>';
     h+='<div class="b-body">';
     /* The ask button sits at the end of the first line of the body, so a booking with no links
@@ -4159,6 +4364,7 @@ function renderPrep(){
     if(b.booked)acts+='<span class="tag-chip ok">'+esc(U("全员已订"))+'</span>';
     extraLinks.forEach(function(l){acts+='<a class="btn-secondary" target="_blank" rel="noopener" href="'+esc(l[1])+'">'+esc(L(l[0]))+' ↗</a>';});
     if(acts)h+='<div class="b-acts">'+acts+'</div>';
+    h+=renderBookingVault(b.id);
     if(b.steps&&b.steps.length)h+='<details class="allsteps"><summary>'+esc(U("展开步骤"))+' ('+b.steps.length+') ▾</summary><ol class="steps-ol">'+b.steps.map(function(s){return '<li>'+tx(s)+'</li>';}).join("")+'</ol></details>';
     h+='</div></details></li>';
     return h;
@@ -4217,10 +4423,34 @@ function countPrep(){
 }
 
 $("prepView").addEventListener("change",function(e){
+  var vf=e.target.dataset&&e.target.dataset.vFile;
+  if(vf){uploadVaultFiles(vf,e.target.files);e.target.value="";return;}
   var id=e.target.dataset&&e.target.dataset.id;if(!id)return;
   var d=store("nt-check")||{};d[id]=e.target.checked;store("nt-check",d);countPrep();
 });
+$("prepView").addEventListener("submit",function(e){
+  var f=e.target.closest("[data-v-form]");if(!f)return;
+  e.preventDefault();
+  var bid=f.dataset.vForm,payload={};
+  VAULT_FIELDS.forEach(function(fld){payload[fld[0]]=(f.elements[fld[0]]&&f.elements[fld[0]].value||"").trim();});
+  payload.notes=(f.elements.notes&&f.elements.notes.value||"").trim();
+  saveVaultDetails(bid,payload);
+});
 $("prepView").addEventListener("click",function(e){
+  var ve=e.target.closest("[data-v-edit]");
+  if(ve){
+    var bid=ve.dataset.vEdit;
+    VAULT_EDIT=VAULT_EDIT===bid?"":bid;
+    OPEN_BK_ID=bid;delete VAULT_ERR[bid];renderPrep();return;
+  }
+  var vc=e.target.closest("[data-v-copy]");
+  if(vc){
+    copyText(vc.dataset.vCopy,function(ok){if(ok)infoToast(U("已复制确认号"));});return;
+  }
+  var vo=e.target.closest("[data-v-open]");
+  if(vo){openVaultFile(vo.dataset.vOpen,vo.dataset.vName,vo.dataset.vMime);return;}
+  var vd=e.target.closest("[data-v-del]");
+  if(vd){deleteVaultFile(vd.dataset.vBid,vd.dataset.vDel,vd.dataset.vName);return;}
   var pt=e.target.closest("[data-prof-tab]");if(pt){setProfileKey(pt.dataset.profTab);return;}
   var tk=e.target.closest("[data-tick]");
   if(tk){
@@ -5011,13 +5241,126 @@ if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){
   navigator.serviceWorker.register("sw.js").then(function(reg){reg.update();}).catch(function(){});
 }
 
-/* ---------- Live Plan Loading & Static JSON Mode ---------- */
-var PLAN={rev:null,last:null},planTimer=null;
+/* ---------- Live Plan Loading & Two-Tier Access (Public Itinerary + Inner Circle) ---------- */
+var PLAN={rev:null,last:null,access:null,visibility:null},planTimer=null;
+var ACCESS={role:"member",visibility:"private"};
+function isGuest(){return ACCESS.role==="public";}
 function accessCode(){try{return (JSON.parse(localStorage.getItem(sk("nt-chat-v1")))||{}).code||"";}catch(e){return "";}}
+function authHeaders(overrideCode){
+  var c=overrideCode!==undefined?(overrideCode||""):accessCode();
+  return c?{"X-Access-Code":c}:{};
+}
 function setAccessCode(c){
   if(window.tripAuth){window.tripAuth.setCode(c);return;}
-  try{var s=JSON.parse(localStorage.getItem(sk("nt-chat-v1")))||{};s.code=c;localStorage.setItem(sk("nt-chat-v1"),JSON.stringify(s));}catch(e){}
+  try{var s=JSON.parse(localStorage.getItem(sk("nt-chat-v1")))||{};s.code=c||null;localStorage.setItem(sk("nt-chat-v1"),JSON.stringify(s));}catch(e){}
 }
+function applyAccessUI(){
+  var guest=isGuest();
+  document.documentElement.classList.toggle("guest-mode",guest);
+  if($("moneyTab"))$("moneyTab").hidden=guest;
+  if($("askBtn"))$("askBtn").hidden=guest;
+  if($("logSec"))$("logSec").hidden=guest;
+  var hasPrepData=!!(T&&((T.bookings&&T.bookings.length)||(T.prep&&T.prep.length)||hasEntry()));
+  if($("prepTab"))$("prepTab").hidden=guest||!hasPrepData;
+  var ab=$("accessBtn");
+  if(ab){
+    var showBtn=!!planApi()&&CFG.mode!=="gate";
+    ab.hidden=!showBtn;
+    ab.classList.toggle("unlocked",!guest);
+    var tip=guest?U("同行人解锁"):U("同行人视图 · 分享与锁定");
+    ab.title=tip;ab.setAttribute("aria-label",tip);
+  }
+  if(guest&&(state.view==="prep"||state.view==="money")&&T)setView("all");
+}
+function shareUrl(withKey){
+  var base=location.origin+location.pathname+(location.search||"");
+  if(withKey){
+    var c=accessCode();
+    return base+"#key="+encodeURIComponent(c);
+  }
+  return base+"#all";
+}
+function copyText(txt,cb){
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(function(){cb(true);},function(){cb(false);});
+    return;
+  }
+  try{
+    var ta=document.createElement("textarea");ta.value=txt;ta.style.position="fixed";ta.style.opacity="0";
+    document.body.appendChild(ta);ta.select();var ok=document.execCommand("copy");ta.remove();cb(!!ok);
+  }catch(e){cb(false);}
+}
+function closeAccessModal(){
+  var m=$("accessModal");if(m)m.remove();
+}
+function openAccessModal(){
+  closeAccessModal();
+  var modal=document.createElement("div");
+  modal.id="accessModal";modal.className="access-modal";modal.setAttribute("role","dialog");modal.setAttribute("aria-modal","true");
+  var guest=isGuest(),isPubVis=ACCESS.visibility==="public-itinerary";
+  var closeBtn='<button type="button" class="access-close" id="accessClose" aria-label="'+esc(U("关闭"))+'"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></button>';
+  if(guest){
+    modal.innerHTML='<form class="access-card" id="accessForm">'+
+      '<div class="card-top"><span class="eyebrow">'+esc(U("访客视图").toUpperCase())+'</span>'+closeBtn+'</div>'+
+      '<h2>'+esc(U("同行人解锁"))+'</h2>'+
+      '<p class="access-desc">'+esc(U("输入访问码以查看预订、准备清单、共享账本与行程助手。"))+'</p>'+
+      '<div class="lock-row"><input class="field" id="accessIn" type="text" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="'+esc(U("输入访问码"))+'" aria-label="'+esc(U("访问码"))+'" required>'+
+      '<button type="submit" class="btn-primary">'+esc(U("解锁"))+'</button></div>'+
+      '<div class="load-bar" id="accessLoad" hidden><div class="load-bar-head"><span class="mono" id="accessProgTxt"></span></div><div class="progress-line"><span id="accessProgBar" style="width:20%"></span></div></div>'+
+      '<p class="access-msg err" id="accessErr" role="alert"></p></form>';
+  }else{
+    var code=accessCode();
+    modal.innerHTML='<div class="access-card">'+
+      '<div class="card-top"><span class="access-status">'+ICON.check+'<span>'+esc(isPubVis?U("公开行程 + 私密详情已解锁"):U("私密行程已解锁"))+'</span></span>'+closeBtn+'</div>'+
+      '<h2>'+esc(U("同行人视图"))+'</h2>'+
+      '<div class="access-actions">'+
+        (isPubVis?'<button type="button" class="btn-secondary" id="copyPubLink">'+esc(U("复制公开行程链接"))+'</button>':'')+
+        (code?'<button type="button" class="btn-secondary" id="copyInvLink">'+esc(U("复制同行人直达链接"))+'</button>':'')+
+        '<button type="button" class="btn-secondary" id="lockDeviceBtn">'+esc(isPubVis?U("锁定 / 预览访客视图"):U("退出并锁定"))+'</button>'+
+      '</div>'+
+      '<p class="access-msg" id="accessMsg" role="status"></p></div>';
+  }
+  document.body.appendChild(modal);
+  modal.addEventListener("click",function(e){if(e.target===modal)closeAccessModal();});
+  $("accessClose").addEventListener("click",closeAccessModal);
+  if(guest){
+    var inp=$("accessIn");inp.focus();
+    $("accessForm").addEventListener("submit",function(e){
+      e.preventDefault();
+      var code=inp.value.trim(),er=$("accessErr"),ll=$("accessLoad"),lt=$("accessProgTxt"),lb=$("accessProgBar");
+      if(!code)return;
+      er.textContent="";ll.hidden=false;lt.textContent=U("验证中…");lb.style.width="25%";
+      fetch(planApi()+"/api/check",{method:"POST",headers:{"X-Access-Code":code}}).then(function(r){
+        if(r.status===401){ll.hidden=true;er.textContent=U("访问码不正确。");inp.select();return;}
+        if(r.status===403){ll.hidden=true;er.textContent=U("该行程尚未配置独立访问码。");return;}
+        if(!r.ok){ll.hidden=true;er.textContent=U("无法连接行程服务器。");return;}
+        setAccessCode(code);window.__NT_BACKEND_UP=true;lt.textContent=U("正在载入行程…");lb.style.width="45%";
+        return fetchPlan(0,function(g,n){lt.textContent=U("正在载入行程…")+" "+kb(g,n);if(n)lb.style.width=Math.min(98,Math.round(g/n*100))+"%";}).then(function(p){
+          closeAccessModal();
+          GINFO_OFF=false;GPHOTOS_OFF=false;
+          Object.keys(GINFO).forEach(function(k){if(!GINFO[k]||!Object.keys(GINFO[k]).length)delete GINFO[k];});
+          Object.keys(GPHOTOS).forEach(function(k){if(!GPHOTOS[k]||!GPHOTOS[k].length)delete GPHOTOS[k];});
+          applyPlan(p);
+          loadVault();
+          document.dispatchEvent(new CustomEvent("trip:auth"));
+          infoToast(U("已解锁完整行程"));
+        },function(){ll.hidden=true;er.textContent=U("无法连接行程服务器。");});
+      },function(){ll.hidden=true;er.textContent=U("无法连接行程服务器。");});
+    });
+  }else{
+    var msg=$("accessMsg");
+    var cp=$("copyPubLink"),ci=$("copyInvLink"),ld=$("lockDeviceBtn");
+    if(cp)cp.addEventListener("click",function(){
+      copyText(shareUrl(false),function(ok){msg.className="access-msg "+(ok?"ok":"err");msg.textContent=ok?U("已复制公开链接（不含预订、账本与个人准备）。"):U("复制失败，请手动复制地址栏。");});
+    });
+    if(ci)ci.addEventListener("click",function(){
+      copyText(shareUrl(true),function(ok){msg.className="access-msg "+(ok?"ok":"err");msg.textContent=ok?U("已复制同行人链接（对方点开即自动解锁，且网址会自动隐藏访问码）。"):U("复制失败，请手动复制地址栏。");});
+    });
+    if(ld)ld.addEventListener("click",function(){closeAccessModal();lockOut();});
+  }
+}
+if($("accessBtn"))$("accessBtn").addEventListener("click",openAccessModal);
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&$("accessModal"))closeAccessModal();});
 var LOCALDEV=/^(\[::1\]|::1|localhost|127\.0\.0\.1)$/.test(location.hostname);
 var HAS_API_PARAM=!!new URLSearchParams(location.search).get("api");
 function planApi(){
@@ -5032,11 +5375,11 @@ function planApi(){
 
 var STALL=15000;
 function httpErr(n){var e=new Error(n);e.code=n;return e;}
-function fetchPlan(stall,progress,path){
+function fetchPlan(stall,progress,path,overrideCode){
   var c=window.AbortController?new AbortController():null,t=null;
   function wait(ms){clearTimeout(t);if(c)t=setTimeout(function(){c.abort();},ms||stall||STALL);}
   wait();
-  return fetch(planApi()+(path||"/api/plan"+(en()?"":"?en=0")),{cache:"no-cache",signal:c&&c.signal,headers:{"X-Access-Code":accessCode()}}).then(function(r){
+  return fetch(planApi()+(path||"/api/plan"+(en()?"":"?en=0")),{cache:"no-cache",signal:c&&c.signal,headers:authHeaders(overrideCode)}).then(function(r){
     if(!r.ok)throw httpErr(r.status);
     var total=+r.headers.get("X-Raw-Length")||0;
     if(!r.body||!r.body.getReader||!window.TextDecoder){wait(60000);return r.json();}
@@ -5052,8 +5395,11 @@ function kb(got,total){return Math.round(got/1024)+(total?" / "+Math.round(total
 
 var ENREV=null,enBusy=false;
 function keepPlan(p){
-  PLAN={rev:p.rev,last:p.last};if(p.en){EN=p.en;ENREV=p.rev;}
-  storeKept({rev:p.rev,last:p.last,trip:p.trip,en:EN,enRev:ENREV},p.trip);
+  var acc=p.access||ACCESS.role||"member",vis=p.visibility||ACCESS.visibility||"private";
+  PLAN={rev:p.rev,last:p.last,access:acc,visibility:vis};
+  ACCESS={role:acc,visibility:vis};
+  if(p.en){EN=p.en;ENREV=p.rev;}
+  storeKept({rev:p.rev,last:p.last,access:acc,visibility:vis,trip:p.trip,en:EN,enRev:ENREV},p.trip);
 }
 function keepEn(){
   try{var k=JSON.parse(localStorage.getItem(sk("nt-plan")));if(k&&k.rev===PLAN.rev){k.en=EN;k.enRev=ENREV;delete k.lean;storeKept(k,T||k.trip);}}catch(e){}
@@ -5070,7 +5416,7 @@ function storeKept(o,full){
       Object.keys(x).forEach(function(k){if(k!=="guide"&&k!=="guideSrc")y[k]=x[k];});places[id]=y;});
     Object.keys(o.trip).forEach(function(k){trip[k]=o.trip[k];});trip.places=places;
     var en={};Object.keys(o.en||{}).forEach(function(k){if(!drop[k])en[k]=o.en[k];});
-    localStorage.setItem(sk("nt-plan"),JSON.stringify({rev:o.rev,last:o.last,trip:trip,en:en,enRev:o.enRev,lean:1}));
+    localStorage.setItem(sk("nt-plan"),JSON.stringify({rev:o.rev,last:o.last,access:o.access,visibility:o.visibility,trip:trip,en:en,enRev:o.enRev,lean:1}));
   }catch(e){}
 }
 function ensureEn(later){
@@ -5124,20 +5470,36 @@ function publishedPlan(){
 
 function checkPlan(){
   if(navigator.onLine===false||!backendAvailable())return;
-  fetch(planApi()+"/api/plan/rev",{cache:"no-store",headers:{"X-Access-Code":accessCode()}}).then(function(r){
-    if(r.status===401){if(!LOCALDEV)lockOut();return null;}
+  fetch(planApi()+"/api/plan/rev",{cache:"no-store",headers:authHeaders()}).then(function(r){
+    if(r.status===401){if(!LOCALDEV||HAS_API_PARAM)lockOut();return null;}
     return r.ok?r.json():null;
-  }).then(function(j){if(j&&j.rev&&(j.rev!==PLAN.rev||PLAN.lean))return fetchPlan().then(applyPlan);}).catch(function(){});
+  }).then(function(j){
+    if(!j||!j.rev)return;
+    var tierChanged=(j.access&&j.access!==ACCESS.role)||(j.visibility&&j.visibility!==ACCESS.visibility);
+    if(j.rev!==PLAN.rev||PLAN.lean||tierChanged)return fetchPlan().then(applyPlan);
+  }).catch(function(){});
 }
 function applyPlan(p){
-  if(!p||(p.rev===PLAN.rev&&!PLAN.lean))return;
-  var quiet=!PLAN.rev||p.rev===PLAN.rev;keepPlan(p);
+  if(!p)return;
+  var nextAcc=p.access||ACCESS.role||"member",nextVis=p.visibility||ACCESS.visibility||"private";
+  var tierChanged=nextAcc!==ACCESS.role||nextVis!==ACCESS.visibility;
+  if(p.rev===PLAN.rev&&!PLAN.lean&&!tierChanged)return;
+  var quiet=!PLAN.rev||p.rev===PLAN.rev||tierChanged;
+  if(tierChanged)ENREV=null;
+  keepPlan(p);
   index(p.trip);
   if(DATES.indexOf(state.date)<0)state.date=DATES[0];
   var D=day();if(state.sel!=null&&(!D||state.sel>=D.segs.length))state.sel=null;
+  applyAccessUI();
   rerender();redrawMap();caption();
   ensureEn(true);
-  if(!quiet)planToast(p.last);
+  if(!quiet&&!isGuest())planToast(p.last);
+}
+function infoToast(msg){
+  var t=$("planToast");
+  if(!t){t=document.createElement("button");t.type="button";t.id="planToast";t.className="plan-toast";document.body.appendChild(t);t.addEventListener("click",function(){t.classList.remove("show");});}
+  t.innerHTML=ICON.check+'<span><b>'+esc(msg)+'</b></span>';
+  t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(function(){t.classList.remove("show");},4500);
 }
 function planToast(last){
   var t=$("planToast");
@@ -5153,7 +5515,18 @@ document.addEventListener("visibilitychange",function(){if(document.visibilitySt
 addEventListener("online",function(){if(T&&backendAvailable())checkPlan();});
 document.addEventListener("trip:plan",function(){if(T&&backendAvailable())fetchPlan().then(applyPlan).catch(function(){});});
 
-function lockOut(){try{localStorage.removeItem(sk("nt-plan"));}catch(e){}setAccessCode(null);location.reload();}
+function lockOut(){
+  try{
+    localStorage.removeItem(sk("nt-plan"));
+    localStorage.removeItem(sk("nt-money"));
+    localStorage.removeItem(sk("nt-money-out"));
+    localStorage.removeItem(sk("nt-bk-vault"));
+  }catch(e){}
+  VAULT={};VAULT_EDIT="";
+  setAccessCode(null);
+  document.dispatchEvent(new CustomEvent("trip:auth"));
+  location.reload();
+}
 /* The header (and its 中/EN switch) is hidden behind the trip list and the code screen, so their cards
    carry their own switch. The choice is saved like the header's and the page reloads in that language. */
 function cardLang(){return '<button type="button" class="card-lang" data-card-lang lang="'+(en()?"zh-Hans":"en")+'">'+(en()?"中文":"English")+'</button>';}
@@ -5190,9 +5563,11 @@ function showLock(msg){
 }
 
 function start(p){
+  ACCESS={role:p.access||"member",visibility:p.visibility||"private"};
   if(p.en&&Object.keys(p.en).length){EN=p.en;ENREV=p.lean?null:"enRev" in p?p.enRev:p.rev;}
-  if(p.rev)PLAN={rev:p.rev,last:p.last,lean:!!p.lean};
+  if(p.rev)PLAN={rev:p.rev,last:p.last,access:ACCESS.role,visibility:ACCESS.visibility,lean:!!p.lean};
   boot(p.trip);watchPlan();ensureEn(true);
+  document.dispatchEvent(new CustomEvent("trip:auth"));
 }
 
 /* ---------- Trip List (Shown When `?trip=` Is Omitted) ----------
@@ -5263,32 +5638,85 @@ if(CFG.mode==="gate"){
   return;
 }
 
+/* Self-stripping one-tap invite link (`#key=<code>` or `#all&key=<code>`): extract key and immediately
+   remove it from the URL fragment so sharing the browser URL later never leaks the access code. */
+var PENDING_KEY="";
+(function extractInviteKey(){
+  var raw=(location.hash||"").replace(/^#/,"");
+  if(!raw)return;
+  var parts=raw.split("&"),keep=[];
+  parts.forEach(function(seg){
+    if(/^key=/i.test(seg)){
+      try{PENDING_KEY=decodeURIComponent(seg.slice(4)).trim();}catch(e){PENDING_KEY=seg.slice(4).trim();}
+    }else if(seg){
+      keep.push(seg);
+    }
+  });
+  if(PENDING_KEY){
+    var cleanHash=keep.length?("#"+keep.join("&")):"";
+    try{history.replaceState(null,"",location.pathname+location.search+cleanHash);}catch(e){}
+  }
+})();
+
+function fetchProgress(g,n){
+  var bb=$("bootBytes"),br=$("bootBar");
+  if(bb)bb.textContent=kb(g,n);
+  if(br&&n)br.style.width=Math.min(96,Math.max(20,Math.round(g/n*100)))+"%";
+}
+function loadFromBackend(inviteExpired){
+  var hadCode=!!accessCode();
+  return fetchPlan(LOCALDEV?3500:0,fetchProgress).then(function(p){
+    keepPlan(p);
+    start(p);
+    if(inviteExpired&&isGuest())infoToast(U("邀请链接已失效，当前以访客视图浏览"));
+  }).catch(function(e){
+    var strictAuth=!LOCALDEV||HAS_API_PARAM;
+    if((e.code===401||e.code===403)&&hadCode&&strictAuth){
+      setAccessCode(null);
+      return fetchPlan(0,fetchProgress,"","").then(function(p){
+        keepPlan(p);start(p);
+      },function(e2){
+        window.__NT_BACKEND_UP=false;
+        if(e2.code===401||e2.code===403){showLock(e2.code===403?U("该行程尚未配置独立访问码。"):"");return;}
+        var bm=$("bootMsg");if(bm)bm.textContent=U("无法连接行程服务器。");
+      });
+    }
+    window.__NT_BACKEND_UP=false;
+    if((e.code===401||e.code===403)&&strictAuth){setAccessCode(null);showLock(e.code===403?U("该行程尚未配置独立访问码。"):"");return;}
+    if(e.code===404&&strictAuth){showLock(U("找不到该行程，请检查链接或行程代号。"));return;}
+    return publishedPlan().then(start).catch(function(e3){
+      console.error(e3);
+      var bm=$("bootMsg");if(bm)bm.textContent=e3&&e3.code===404?U("找不到该行程，请检查链接或行程代号。"):U("无法连接行程服务器。");
+    });
+  });
+}
+
 var kept=null;try{kept=JSON.parse(localStorage.getItem(sk("nt-plan")));}catch(e){}
 var HAS_CUSTOM_PLAN=!!(LOCALDEV&&new URLSearchParams(location.search).get("plan"));
-if(!planApi()||(LOCALDEV&&!HAS_API_PARAM&&(!accessCode()||HAS_CUSTOM_PLAN))){
+var hasSavedCode=!!accessCode();
+var cacheMatchesTier=!!(kept&&kept.trip&&((hasSavedCode&&kept.access!=="public")||(!hasSavedCode&&kept.access==="public")));
+
+if(!planApi()||(LOCALDEV&&!HAS_API_PARAM&&(!hasSavedCode&&!PENDING_KEY||HAS_CUSTOM_PLAN))){
   /* Standalone static JSON mode or local preview */
   window.__NT_BACKEND_UP=false;
   publishedPlan().then(start).catch(function(e){
     console.error(e);
     var bm=$("bootMsg");if(bm)bm.textContent=e&&e.code===404?U("找不到该行程，请检查链接或行程代号。"):U("无法连接行程服务器。");
   });
-}else if(kept&&kept.trip&&accessCode()){
-  start(kept);
-}else if(!accessCode()&&!LOCALDEV){
-  showLock();
-}else{
-  fetchPlan(LOCALDEV?3500:0,function(g,n){
-    var bb=$("bootBytes"),br=$("bootBar");
-    if(bb)bb.textContent=kb(g,n);
-    if(br&&n)br.style.width=Math.min(96,Math.max(20,Math.round(g/n*100)))+"%";
-  }).then(function(p){keepPlan(p);return p;}).catch(function(e){
-    window.__NT_BACKEND_UP=false;
-    if((e.code===401||e.code===403)&&!LOCALDEV){setAccessCode(null);showLock(e.code===403?U("该行程尚未配置独立访问码。"):"");return null;}
-    if(e.code===404&&!LOCALDEV){showLock(U("找不到该行程，请检查链接或行程代号。"));return null;}
-    return publishedPlan();
-  }).then(function(p){if(p)start(p);}).catch(function(e){
-    console.error(e);
-    var bm=$("bootMsg");if(bm)bm.textContent=e&&e.code===404?U("找不到该行程，请检查链接或行程代号。"):U("无法连接行程服务器。");
+}else if(PENDING_KEY){
+  fetch(planApi()+"/api/check",{method:"POST",headers:{"X-Access-Code":PENDING_KEY}}).then(function(r){
+    if(r.ok){
+      setAccessCode(PENDING_KEY);
+      window.__NT_BACKEND_UP=true;
+      return loadFromBackend(false);
+    }
+    return loadFromBackend(true);
+  },function(){
+    return loadFromBackend(false);
   });
+}else if(cacheMatchesTier){
+  start(kept);
+}else{
+  loadFromBackend(false);
 }
 })();

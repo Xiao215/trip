@@ -97,7 +97,9 @@ function clock(ts){return ts?new Date(ts).toLocaleTimeString(isEn()?"en-CA":"zh-
 
 /* ---------- Open / Close ---------- */
 function isOpen(){return chat.dataset.open==="true";}
+function isGuestMode(){return document.documentElement.classList.contains("guest-mode")||(fab&&fab.hidden);}
 function openChat(focus){
+  if(isGuestMode())return;
   if(!isOpen()){
     chat.dataset.open="true";chat.setAttribute("aria-hidden","false");
     scrim.classList.add("open");fab.setAttribute("aria-expanded","true");
@@ -154,7 +156,10 @@ $("chatHide").addEventListener("click",closeChat);
 $("chatNew").addEventListener("click",newChat);
 $("chatBack").addEventListener("click",function(){showList(true);});
 document.addEventListener("keydown",function(e){
-  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){e.preventDefault();if(isOpen())closeChat();else openChat();}
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){
+    if(isGuestMode())return;
+    e.preventDefault();if(isOpen())closeChat();else openChat();
+  }
   else if(e.key==="Escape"&&isOpen()){e.preventDefault();closeChat();}
 });
 
@@ -539,7 +544,14 @@ function paintPics(){var box=$("chatPics");box.hidden=!pics.length;
 $("chatPics").addEventListener("click",function(e){var b=e.target.closest("[data-unpic]");if(b){pics.splice(+b.dataset.unpic,1);paintPics();grow();}});
 text.addEventListener("input",grow);
 
-window.tripChat={ask:function(q){var C=active();if(C.quote&&!C.msgs.length){C.quote=null;save();paintQuote();}ask(q,null,null);},quote:startQuote,open:function(){openChat();}};
+document.addEventListener("trip:auth",function(){
+  var fresh=load(KEY)||{};
+  S.code=fresh.code||null;
+  if(isGuestMode()){closeChat();return;}
+  if(S.code){window.__NT_BACKEND_UP=true;needCode=false;join.hidden=true;checked=false;}
+});
+
+window.tripChat={ask:function(q){if(isGuestMode())return;var C=active();if(C.quote&&!C.msgs.length){C.quote=null;save();paintQuote();}ask(q,null,null);},quote:function(a,b){if(isGuestMode())return;startQuote(a,b);},open:function(){openChat();}};
 window.tripAuth={api:API,code:function(){return S.code||"";},
-  setCode:function(c){S.code=c||null;save();if(c){window.__NT_BACKEND_UP=true;join.hidden=true;}else{needCode=true;showJoin();}}};
+  setCode:function(c){S.code=c||null;save();if(c){window.__NT_BACKEND_UP=true;needCode=false;join.hidden=true;}else{needCode=true;if(!isGuestMode())showJoin();}}};
 })();
