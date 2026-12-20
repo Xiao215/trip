@@ -186,6 +186,16 @@ class Members:
                 return m
         return None
 
+    def lists(self, uid: str, email: str) -> bool:
+        """Whether this person is on the list: by their account, or by an email added ahead of time."""
+        email = norm_email(email)
+        return any(m.get("uid") == uid or (email and norm_email(m.get("email")) == email) for m in self.load()["members"])
+
+    def invite_open(self, token: str) -> bool:
+        """Whether an invite link can still be used."""
+        h, now = _hash(token or ""), time.time()
+        return any(hmac_eq(i.get("hash", ""), h) and i.get("exp", 0) > now and i.get("left", 0) > 0 for i in self.load()["invites"])
+
     def role_of(self, user: dict | None) -> str | None:
         m = self.entry(user)
         return m["role"] if m else None

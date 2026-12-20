@@ -102,9 +102,11 @@ The site's code is public (GitHub Pages). Each trip's plan, ledger, chats, files
 - **Visibility.** A trip is `public-itinerary` (the default) or `private`:
   - **`public-itinerary`:** anyone with the link sees the itinerary without signing in (overview, days, guide, photos). The server leaves out `bookings`, `prep`, `entry`, `budget` and anything under a `private` field before sending it. The ledger, assistant, private files and edits need a member.
   - **`private`:** only a sign-in card shows until a member signs in.
-- **Members.** People sign in with Google, and each trip has its own list of members, each either `owner` or `member`. Owners can invite people, remove them and switch the trip's visibility. An account that isn't on a trip's list sees only what a guest sees. People join in two ways:
-  - an owner adds their email (`plan.sh add-member`, or Members in the menu);
+- **Members, and who can sign in.** Each trip has its own list of approved emails, each one `owner` or `member`. Owners can invite people, remove them and switch the trip's visibility. People get on a list in two ways:
+  - an owner adds their email: Members in the menu under their avatar, or `plan.sh add-member`;
   - they open an invite link (valid 14 days for up to 10 people by default).
+
+  Only those people can sign in at all. A Google account whose email is on no trip's list on the server, and that holds no open invite, is refused at sign-in: the page shows "This account isn't on this trip" with that email and a button to use another account, and the server creates no account for it. Someone on another trip's list may sign in but sees only what a guest sees here.
 - **Names come from accounts.** Expenses, plan approvals and questions to the assistant carry the member's name from the server, not whatever a page sends.
 - **Private files.** In each booking on the Prep tab, members can keep confirmation numbers, addresses, door codes and uploaded tickets or receipts (up to 10 MB each). They're stored outside the plan, in the trip's `private/` folder on the server, and the plan never holds them.
 - **Signing in:**

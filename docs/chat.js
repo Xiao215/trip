@@ -293,10 +293,7 @@ function errLine(msg,retry){
 function note(msg){var d=document.createElement("div");d.className="mono";d.textContent=msg;add(d);scroll(true);return d;}
 function empty(){
   var e=document.createElement("div");e.className="l-empty";
-  e.innerHTML='<div class="l-hello">'+IC.search+'<p>'+
-    Z("可询问路线细节、行前准备，或让助手修改行程与记录开销（所有修改均需确认后生效）。",
-      "Ask about routes, logistics, or ask to update the plan or log a receipt. Every edit waits for your approval.")+
-    '</p></div><div class="l-suggest-list">'+
+  e.innerHTML='<div class="l-suggest-list">'+
     suggestList().map(function(q){return '<button type="button" data-suggest="1">'+esc(q)+"</button>";}).join("")+
     "</div>";
   log.appendChild(e);

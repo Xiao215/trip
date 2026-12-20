@@ -1617,11 +1617,13 @@ async def trip_health(store: Store, authorization: OptHeader = None):
 
 class GoogleIn(BaseModel):
     credential: str = Field(min_length=20, max_length=8000)
+    invite: str = Field(default="", max_length=200)  # the invite link's token, when signing in from one
 
 
 class DevSignInIn(BaseModel):
     email: str = Field(min_length=3, max_length=200)
     name: str = Field(default="", max_length=60)
+    invite: str = Field(default="", max_length=200)
 
 
 class MemberIn(BaseModel):
@@ -1701,6 +1703,22 @@ def _auth_rate_limit() -> None:
     _auth_hits.append(now)
 
 
+def _approve(store: TripStore, uid: str, email: str, invite: str, picture: str = "") -> None:
+    """Only people someone added may sign in: an email on any trip's member list on this server (added by an owner, or
+    with scripts/plan.sh add-member), or someone holding an open invite link to this trip. Anyone else gets a 403 and no
+    account is made for them."""
+    if invite and store.members.invite_open(invite):
+        return
+    for slug in trip_slugs():
+        try:
+            if get_store(slug).members.lists(uid, email):
+                return
+        except (HTTPException, SystemExit, ValueError, OSError):
+            continue
+    print(f"[auth] {email} isn't on any trip: sign-in refused", flush=True)
+    raise HTTPException(403, {"code": "not_listed", "email": email, "picture": picture})
+
+
 @router.post("/api/auth/google")
 async def auth_google(body: GoogleIn, store: Store):
     """Sign in with a Google ID token from Google Identity Services. Returns this server's login token and what the
@@ -1713,6 +1731,7 @@ async def auth_google(body: GoogleIn, store: Store):
     except Exception as e:
         print(f"[auth] Google sign-in refused: {e}", flush=True)
         raise HTTPException(401, "Google 登录没有通过，请再试一次。")
+    _approve(store, "g:" + info["sub"], info["email"], body.invite, info.get("picture", ""))
     user = ACCOUNTS.upsert("g:" + info["sub"], info["email"], info.get("name", ""), info.get("given_name", ""), info.get("picture", ""))
     token = ACCOUNTS.start_session(user["id"])
     print(f"[auth] {user['email']} signed in", flush=True)
@@ -1726,6 +1745,7 @@ async def auth_dev(body: DevSignInIn, req: Request, store: Store):
     if not AUTH_DEV_FAKE or host not in ("localhost", "127.0.0.1") or req.headers.get("x-forwarded-for"):
         raise HTTPException(404, "Not Found")
     email = norm_email(body.email)
+    _approve(store, "dev:" + email, email, body.invite)
     user = ACCOUNTS.upsert("dev:" + email, email, body.name or email.split("@")[0], (body.name or email.split("@")[0]).split(" ")[0])
     return _session_reply(store, ACCOUNTS.start_session(user["id"]), user)
 

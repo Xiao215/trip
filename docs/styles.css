@@ -4282,8 +4282,6 @@ body.lb-open { overflow: hidden; }
 .l-tools { font-family: var(--mono); font-size: 10.5px; color: var(--text-faint); }
 
 .l-empty { margin-top: auto; display: grid; gap: 8px; }
-.l-hello { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--text-dim); padding-bottom: 4px; }
-.l-hello svg { width: 16px; height: 16px; margin-top: 2px; fill: none; stroke: var(--fjord); stroke-width: 1.8; }
 .l-suggest-list { display: grid; gap: 6px; }
 .l-empty button[data-suggest] {
   padding: 8px 11px;
@@ -4368,7 +4366,8 @@ html.guest-mode #draftAsk { display: none !important; }
 /* Top-bar account chip: "Sign in" text for guests, photo + first name once signed in. */
 #accessBtn { gap: 6px; padding: 0 10px 0 10px; font-family: var(--sans, inherit); font-size: 12px; max-width: 160px; }
 #accessBtn .acc-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#accessBtn.signed { padding-left: 4px; }
+#accessBtn.signed { padding: 0 3px; }
+#accessBtn.signed.previewing { padding-right: 8px; }
 #accessBtn .ac-eye { width: 14px; height: 14px; stroke: var(--amber); }
 #accessBtn.previewing { border-color: color-mix(in srgb, var(--amber) 55%, var(--hairline)); background: var(--amber-soft); }
 .acc-av {
@@ -4379,6 +4378,14 @@ html.guest-mode #draftAsk { display: none !important; }
 }
 .acc-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .acc-av.lg { width: 34px; height: 34px; font-size: 14px; }
+.acc-av.top { width: 26px; height: 26px; font-size: 12px; }
+.acc-av.xl { width: 56px; height: 56px; font-size: 22px; }
+.not-on { text-align: center; justify-items: center; }
+.not-on .card-top { justify-self: stretch; }
+.not-on h1 { font-size: 22px; }
+.not-who { display: grid; justify-items: center; gap: 8px; }
+.not-who .mono { font-size: 12.5px; color: var(--text-dim); word-break: break-all; text-transform: none; letter-spacing: 0; }
+.not-on .btn-primary { justify-self: stretch; justify-content: center; }
 
 .acc-menu {
   position: absolute;
@@ -4518,7 +4525,6 @@ html.guest-mode #draftAsk { display: none !important; }
 .sign-google[hidden] { display: none; }
 .sign-inapp { display: grid; gap: 6px; padding: 12px; border-radius: var(--radius); background: var(--amber-soft); border: 1px solid color-mix(in srgb, var(--amber) 40%, var(--hairline)); }
 .sign-inapp b { font-size: 13px; }
-.sign-inapp p { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--text-dim); }
 .sign-inapp .btn-secondary { justify-self: start; }
 .sign-card.busy .sign-google, .sign-card.busy form { opacity: 0.45; pointer-events: none; }
 .link-btn { border: 0; background: none; padding: 0; font: inherit; font-size: 12px; color: var(--fjord); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }

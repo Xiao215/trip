@@ -120,6 +120,9 @@ function normEnPunct(s){return en()?String(s).replace(/、/g,", "):String(s);}
 function L(s){if(s==null)return "";var r=en()&&EN[s]!=null?EN[s]:en()&&GEN[s]!=null?GEN[s]:s;return normEnPunct(r);}
 
 var UIEN={
+  "不在本行程":"Not on this trip","待加入":"Not joined yet","添加邮箱":"Add email","邀请":"Invite","请在 Safari 或 Chrome 中打开":"Open this page in Safari or Chrome",
+  "这个账号不在本行程中":"This account isn't on this trip","请行程管理员添加这个邮箱。":"Ask the trip organizer to add this email.",
+  "换个账号":"Use another account","看公开行程":"View the itinerary","第一天":"Day 1","行程已保存在本设备":"Itinerary saved on this device","先添加同行成员":"Add travelers first",
   "我们的旅行":"Our trips","全部行程":"All trips","载入中…":"Loading…","请打开同行人分享的行程链接。":"Open the trip link your group shared.","暂时还没有行程。":"No trips yet.","已结束":"Finished","进行中":"Happening now","还有 {n} 天":"in {n} days","{n} 天":"{n} days","行程代号":"Trip ID","找不到该行程，请检查链接或行程代号。":"Trip not found. Check your link or trip ID.",
   "总览":"Overview","行程":"Itinerary","风物":"Guide","影像":"Photos","准备":"Prep","账本":"Ledger",
   "城市与风物志":"CITIES & DEEP-DIVES","沿途城市与风物深读":"Cities, History & Stories","沿途风物与人文深读":"Landmarks, History & Stories",
@@ -192,7 +195,6 @@ var UIEN={
   "{p} 张照片 · 覆盖 {s} 处地点 · {a} – {b}":"{p} photographs across {s} places · {a} – {b}",
   "全部":"All","全部照片":"All plates","每处一张":"One per place","第 {n} 天 →":"Day {n} →","第 {n} 天":"Day {n}","{n} 项待订":"{n} not booked yet",
   "全部同行人":"All travelers",
-  "选择护照类型以筛选对应的签证、电子旅行授权与入境步骤（仅保存在本设备）。":"Select a passport profile to filter visa, travel authorization, and entry steps (saved on this device).",
   "选择护照以查看对应的签证与入境步骤":"Choose your passport for visa & entry steps",
   "选护照":"Pick passport",
   "查看对应预订 →":"Open booking →",
@@ -201,15 +203,12 @@ var UIEN={
   "当地":"LOCAL","当地货币":"Local currency","按原价显示，不换算":"Original currencies as written","汇率约数 · {d}":"Approx. rates · {d}","汇率为约数":"Approximate rates",
   "已缓存 {a} / {b} 张高清照片":"{a} / {b} offline photos cached","正在下载 {a} / {b}…":"Downloading {a} / {b}…","下载离线照片（约 {m} MB）":"Cache photos offline (~{m} MB)",
   "{n} 张下载失败，联网后可重试":"{n} failed; retry with a stronger connection",
-  "行程、最近看过的天气与汇率在首次打开后自动保存在本设备":"Itinerary, recent weather, and FX rates save automatically on first visit",
-  "地图底图与行程助手需联网；出发前建议在 Google Maps 下载沿途离线地图":"Interactive map tiles and assistant need signal; download offline maps along the route in Google Maps before departure",
   "资料来源：":"Sources: ","天气数据：Open-Meteo":"Weather: Open-Meteo",
   "按 {c} 折算结算":"Settled in {c}",
   "无法连接行程服务器。":"Cannot reach the trip server.",
   "离线模式：显示上次同步记录；新记账目将在联网后自动同步。":"Offline: showing last synced ledger; new entries queue locally and sync when online.",
   "{n} 笔改动等待同步":"{n} change(s) waiting to sync",
   "同行成员":"Travelers","+ 添加成员":"+ Add name","添加":"Add",
-  "先在上方添加同行成员，即可开始记录每笔开销与分摊。":"Add travelers above to start logging shared expenses.",
   "累计支出":"Total spent","{n} 笔记录":"{n} entries","成员":"Traveler","已付":"Paid","应摊":"Share","差额":"Balance",
   "结清方案":"Settlement","{a} 支付给 {b}":"{a} → {b}","账目已平，无需转账。":"All balances settled.",
   "记一笔开销":"Log an expense","项目说明（例：超市采购、加油、晚餐）":"Description (e.g. groceries, fuel, dinner)","金额":"Amount","日期":"Date","谁付的":"Paid by","平摊给":"Split","保存记录":"Save expense",
@@ -234,18 +233,14 @@ var UIEN={
   "时间不够":"Not enough time","按计划时间走不到 {p} 再回来":"The planned time isn't enough to reach {p} and back",
   "同行人":"Group","公开视图":"Public",
   "公开链接":"Public link",
-  "已复制":"Copied","清除本机密码":"Forget access code",
-  "登录":"Sign in","同行人登录":"Group sign-in","账号与分享":"Account & sharing","我":"Me","管理员":"Owner","访客":"Guest",
-  "你还不是这个行程的成员。请向行程管理员要一个邀请链接。":"You're not on this trip's member list yet. Ask the trip owner for an invite link.",
-  "只看行程 · 不用登录":"Itinerary only, no sign-in","邀请同行人":"Invite someone",
-  "复制邀请链接 · 14 天内有效":"Copies an invite link, valid 14 days","成员":"Members","查看、添加或移除":"View, add or remove",
-  "退出登录":"Sign out","链接":"Link","还没登录过":"hasn't signed in yet","移除":"Remove","加邮箱（Gmail）":"Add an email (Gmail)",
-  "邮箱":"Email","添加":"Add","载入中…":"Loading…","生成中…":"Creating…","已复制 · 14 天内、最多 10 人可用":"Copied · valid 14 days, up to 10 people",
-  "确定移除这位成员？":"Remove this member?","同行人邀请":"Invitation","加入「{t}」":"Join {t}",
-  "用 Google 账号登录就能加入。登录一次，这台设备之后都会记住你。":"Sign in with your Google account to join. You only need to do it once on this device.",
-  "同行人登录后可以看预订、账本，也能用行程助手。登录一次，这台设备之后都会记住你。":"People on the trip sign in to see bookings, the expense log and the trip assistant. You only need to do it once on this device.",
-  "已登录：{e}":"Signed in as {e}","换个账号":"Use another account","请在浏览器中打开":"Open this page in your browser",
-  "微信、Instagram 等 App 里的内置浏览器不支持 Google 登录。点右上角「…」选「在浏览器打开」，或者复制链接到 Safari / Chrome。":"Google sign-in doesn't work inside apps like WeChat or Instagram. Tap ··· and choose Open in browser, or copy the link into Safari or Chrome.",
+  "已复制":"Copied",
+  "登录":"Sign in","我":"Me","管理员":"Owner","访客":"Guest",
+  "邀请同行人":"Invite someone",
+  "成员":"Members",
+  "退出登录":"Sign out","链接":"Link","移除":"Remove",
+  "邮箱":"Email","添加":"Add","载入中…":"Loading…",
+  "确定移除这位成员？":"Remove this member?","加入「{t}」":"Join {t}",
+  "已登录：{e}":"Signed in as {e}","换个账号":"Use another account",
   "复制链接":"Copy link","连接失败":"Connection problem","暂时连不上行程服务器":"Can't reach the trip server",
   "行程放在我们自己的小服务器上，这次没能连上。可能是：":"The trip lives on our own small server, and this time it didn't answer. Most likely:",
   "服务器可能在重启或更新，通常一两分钟就好。":"The server is restarting or updating. This usually takes a minute or two.",
@@ -253,15 +248,13 @@ var UIEN={
   "网络可能不稳定，换个网络或稍后再试。":"The network is unstable. Try another network, or try again later.",
   "离线":"Offline","你现在没有联网":"You're offline","这台设备上还没有保存过这个行程。联网后页面会自动重新载入。":"This trip hasn't been saved on this device yet. The page will reload by itself once you're back online.",
   "找不到行程":"Not found","找不到这个行程":"We couldn't find this trip","链接可能不完整，或者行程已经改名。请检查链接，或向发链接的人要一个新的。":"The link may be incomplete, or the trip was renamed. Check the link, or ask whoever sent it for a new one.",
-  "查看全部行程":"See all trips","重试":"Try again","隐私说明":"Privacy","复制下面的链接":"Copy the link below","测试登录":"Test sign-in","进入":"Enter",
+  "查看全部行程":"See all trips","重试":"Try again","隐私说明":"Privacy","测试登录":"Test sign-in","进入":"Enter",
   "先看看公开行程":"Just look at the itinerary","先不登录":"Not now","这个服务器还没有开启 Google 登录。":"Google sign-in isn't set up on this server yet.",
   "无法载入 Google 登录，请检查网络后重试。":"Couldn't load Google sign-in. Check your connection and try again.",
   "邀请链接已失效，请向行程管理员要新的。":"This invite link has expired. Ask the trip owner for a new one.",
-  "你还不是这个行程的成员，请向行程管理员要邀请链接。":"You're not a member of this trip yet. Ask the trip owner for an invite link.",
-  "欢迎，{n}":"Welcome, {n}","已登录。你还不是这个行程的成员，需要邀请链接。":"Signed in. You're not on this trip yet; you'll need an invite link.",
+  "欢迎，{n}":"Welcome, {n}",
   "登录已过期，请重新登录。":"Your sign-in expired. Please sign in again.",
-  "登录后才能用行程助手。":"Sign in to use the trip assistant.","公开行程":"Shared itinerary","这是分享给大家看的行程":"This is the itinerary we're sharing",
-  "路线、每天的安排、攻略和照片都在这里。预订、账本和行程助手只给同行人看。":"The route, each day's plan, guides and photos are all here. Bookings, the expense log and the trip assistant are for the people on the trip.",
+  "登录后才能用行程助手。":"Sign in to use the trip assistant.","公开行程":"Shared itinerary",
   "邀请链接已失效，当前以访客视图浏览":"Invite link expired — showing public itinerary",
   "私密预订详情":"Private booking details","仅同行人可见":"Group only","编辑":"Edit","完成":"Done",
   "+ 添加确认号 / 凭证":"+ Add confirmation / voucher","确认号 / PNR":"Confirmation / PNR",
@@ -781,9 +774,9 @@ function renderHeader(){
 
   var nextBk=P.later[0]||P.now[0]||null,open=P.shown.length-P.booked.length;
   var nx="";
-  if(isGuest()&&!live){
-    nx='<span class="ov-lbl">'+esc(U("公开行程"))+'</span><b class="ov-next-t">'+esc(U("这是分享给大家看的行程"))+'</b>'+
-      '<p>'+esc(U("路线、每天的安排、攻略和照片都在这里。预订、账本和行程助手只给同行人看。"))+'</p>';
+  var firstDay=(T.days||[])[0];
+  if(isGuest()&&!live&&firstDay){
+    nx='<span class="ov-lbl">'+esc(U("第一天"))+'</span><b class="ov-next-t">'+tx(firstDay.title)+'</b>';
   }else if(live){
     nx='<span class="ov-lbl">'+esc(U("今天"))+'</span><b class="ov-next-t">'+tx(BYDATE[live].title)+'</b>';
   }else if(nextBk){
@@ -4097,7 +4090,7 @@ function renderEntry(){
   }).join("")+'</div>';
 
   if(!pr){
-    h+='<div class="entry-top"><span class="entry-ic">'+ICON.passport+'</span><div class="entry-top-txt"><b>'+esc(U("选择护照以查看对应的签证与入境步骤"))+'</b><p>'+esc(U("选择护照类型以筛选对应的签证、电子旅行授权与入境步骤（仅保存在本设备）。"))+'</p></div></div>';
+    h+='<div class="entry-top"><span class="entry-ic">'+ICON.passport+'</span><div class="entry-top-txt"><b>'+esc(U("选择护照以查看对应的签证与入境步骤"))+'</b></div></div>';
     h+='<div class="entry-opts">'+profTabs.slice(1).map(function(pt){
       var pf=E.profiles[pt[0]];if(!pf)return "";
       var tone=pf.visa?"visa":"free";
@@ -5129,7 +5122,7 @@ function renderMoney(){
   '<button type="submit" class="'+(P.length?"btn-secondary":"btn-primary")+'">'+esc(U("添加"))+'</button></form></div>';
 
   if(!P.length){
-    h+='<p class="mny-note">'+esc(U("先在上方添加同行成员，即可开始记录每笔开销与分摊。"))+'</p>';
+    h+='<p class="mny-note">'+esc(U("先添加同行成员"))+'</p>';
   }else if(items.length){
     h+='<div class="mny-total-row"><span class="mono">'+esc(U("累计支出"))+' · '+esc(U("{n} 笔记录",{n:items.length}))+'</span><b>'+esc(fmtC(B.total,sc))+'</b></div>';
     h+='<ul class="mny-legend">'+MCAT.filter(function(c){return B.byCat[c[0]];}).map(function(c){
@@ -5255,14 +5248,13 @@ function renderOffline(){
     h+='<div class="load-bar" style="margin-top:6px"><div class="load-bar-head"><span class="mono">'+esc(U("正在下载 {a} / {b}…",{a:OFF.done,b:OFF.todo}))+'</span><span class="mono">'+pct+'%</span></div><div class="progress-line"><span style="width:'+pct+'%"></span></div></div>';
   }
   h+='<ul class="off-list">'+
-    '<li><span class="off-item-l"><span class="dot emerald"></span><span>'+esc(U("行程、最近看过的天气与汇率在首次打开后自动保存在本设备"))+'</span></span></li>'+
+    '<li><span class="off-item-l"><span class="dot emerald"></span><span>'+esc(U("行程已保存在本设备"))+'</span></span></li>'+
     '<li><span class="off-item-l"><span class="dot '+(all?"emerald":"sky")+'"></span><span>'+esc(U("已缓存 {a} / {b} 张高清照片",{a:OFF.have==null?"0":OFF.have,b:n}))+
       (OFF.fail&&!OFF.busy?' · <span style="color:var(--rose)">'+esc(U("{n} 张下载失败，联网后可重试",{n:OFF.fail}))+'</span>':'')+'</span></span>'+
       (all?'':'<button type="button" class="btn-secondary" id="offGet"'+(OFF.busy?" disabled":"")+'>'+esc(OFF.busy?U("正在下载 {a} / {b}…",{a:OFF.done,b:OFF.todo}):U("下载离线照片（约 {m} MB）",{m:Math.max(1,Math.round((n-(OFF.have||0))*0.27))}))+'</button>')+
     '</li>'+
     (gn?'<li><span class="off-item-l"><span class="dot '+(GOFF.have===gn?"emerald":"sky")+'"></span><span>'+esc(U("已缓存 {a} / {b} 篇深度专页",{a:GOFF.have||0,b:gn}))+'</span></span>'+
       (GOFF.have===gn?'':'<button type="button" class="btn-secondary" id="offGuides"'+(GOFF.busy?" disabled":"")+'>'+esc(GOFF.busy?U("正在下载…"):U("下载全部深度专页"))+'</button>')+'</li>':'')+
-    '<li><span class="off-item-l"><span class="dot amber"></span><span>'+esc(U("地图底图与行程助手需联网；出发前建议在 Google Maps 下载沿途离线地图"))+'</span></span></li>'+
   '</ul></div>';
   box.innerHTML=h;
 }
@@ -5332,8 +5324,8 @@ function applyAccessUI(){
     var u=sessionUser(),tip;
     ab.classList.toggle("signed",!!u);
     ab.classList.toggle("previewing",preview);
-    if(u){ab.innerHTML=avatarHtml(u)+'<span class="acc-name">'+esc(firstName()||U("我"))+'</span>'+(preview?ACC_SVG.eye:"");tip=U("账号与分享");}
-    else{ab.innerHTML='<span class="acc-name">'+esc(U("登录"))+'</span>';tip=U("同行人登录");}
+    if(u){ab.innerHTML=avatarHtml(u,"acc-av top")+(preview?ACC_SVG.eye:"");tip=u.name||u.email||firstName();}
+    else{ab.innerHTML='<span class="acc-name">'+esc(U("登录"))+'</span>';tip=U("登录");}
     ab.title=tip;ab.setAttribute("aria-label",tip);
   }
   if(guest&&(state.view==="prep"||state.view==="money")&&T)setView("all");
@@ -5380,8 +5372,7 @@ function renderAccessMenu(){
   var h="";
   if(u){
     h+='<div class="acc-who">'+avatarHtml(u,"acc-av lg")+'<span class="acc-txt"><b>'+esc(u.name||firstName())+'</b><small>'+esc(u.email||"")+'</small></span>'+
-      '<span class="acc-role'+(member?"":" off")+'">'+esc(owner?U("管理员"):member?U("同行人"):U("访客"))+'</span></div>';
-    if(!member)h+='<p class="acc-note">'+esc(U("你还不是这个行程的成员。请向行程管理员要一个邀请链接。"))+'</p>';
+      '<span class="acc-role'+(member?"":" off")+'">'+esc(owner?U("管理员"):member?U("同行人"):U("不在本行程"))+'</span></div>';
   }
   if(member&&isPubVis){
     h+='<div class="acc-seg" role="radiogroup">'+
@@ -5389,29 +5380,26 @@ function renderAccessMenu(){
       '<button type="button" role="radio" data-acc-mode="guest" aria-checked="'+(!!PREVIEW_GUEST)+'">'+esc(U("公开视图"))+'</button>'+
     '</div>';
   }
-  if(isPubVis)h+=accRow('data-acc-copy="pub"',ACC_SVG.link,U("公开链接"),U("只看行程 · 不用登录"));
+  if(isPubVis)h+=accRow('data-acc-copy="pub"',ACC_SVG.link,U("公开链接"));
   if(owner){
-    h+=accRow('data-acc-invite="1"',ACC_SVG.invite,U("邀请同行人"),U("复制邀请链接 · 14 天内有效"));
+    h+=accRow('data-acc-invite="1"',ACC_SVG.invite,U("邀请同行人"));
     h+='<button type="button" class="acc-row" data-acc-members="1"><span class="acc-ic">'+ACC_SVG.people+'</span>'+
-      '<span class="acc-txt"><b>'+esc(U("成员"))+'</b><small>'+esc(U("查看、添加或移除"))+'</small></span><span class="acc-end">›</span></button>'+
+      '<span class="acc-txt"><b>'+esc(U("成员"))+'</b></span><span class="acc-end">›</span></button>'+
       '<div class="acc-members" id="accMembers" hidden></div>';
   }
   h+='<p class="acc-manual" id="accManual" hidden></p>';
-  h+='<div class="acc-foot">'+(u?'<button type="button" class="acc-foot-btn" data-acc-signout="1">'+esc(U("退出登录"))+'</button>'
-    :'<button type="button" class="acc-foot-btn" data-acc-lock="1">'+esc(U("清除本机密码"))+'</button>')+'</div>';
+  if(u)h+='<div class="acc-foot"><button type="button" class="acc-foot-btn" data-acc-signout="1">'+esc(U("退出登录"))+'</button></div>';
   m.innerHTML=h;
 }
-function accCopied(row,ok,url,sub){
+function accCopied(row,ok,url){
   var end=row.querySelector(".acc-end");
   if(!ok){
     /* Copying after a network round trip can be refused (Safari): show the link to copy by hand. */
-    var sm0=row.querySelector("small");if(sm0)sm0.textContent=U("复制下面的链接");
     var mm=$("accManual");if(mm){mm.hidden=false;mm.innerHTML='<input class="field" readonly value="'+esc(url)+'" aria-label="'+esc(U("链接"))+'">';var i=mm.querySelector("input");i.focus();i.select();}
     return;
   }
   row.classList.add("copied");
   if(end)end.innerHTML=ACC_SVG.check+'<span>'+esc(U("已复制"))+'</span>';
-  if(sub){var sm=row.querySelector("small");if(sm)sm.textContent=sub;}
   clearTimeout(row._t);
   row._t=setTimeout(function(){row.classList.remove("copied");if(end)end.innerHTML=ACC_SVG.copy;},1800);
 }
@@ -5425,12 +5413,12 @@ function renderMembers(list){
   box.innerHTML=(list.members||[]).map(function(x){
     var a=x.account||{},nm=x.name||a.name||x.email;
     return '<div class="acc-mem">'+avatarHtml(a.email?a:{email:x.email},"acc-av")+
-      '<span class="acc-txt"><b>'+esc(nm)+'</b><small>'+esc(x.email+(x.joined?"":" · "+U("还没登录过")))+'</small></span>'+
+      '<span class="acc-txt"><b>'+esc(nm)+'</b><small>'+esc(x.email+(x.joined?"":" · "+U("待加入")))+'</small></span>'+
       '<span class="acc-role">'+esc(x.role==="owner"?U("管理员"):U("同行人"))+'</span>'+
       (a.id===me.id?'':'<button type="button" class="acc-x" data-acc-rm="'+esc(x.key)+'" aria-label="'+esc(U("移除"))+'" title="'+esc(U("移除"))+'">'+ACC_SVG.x+'</button>')+
     '</div>';
   }).join("")+
-  '<form class="acc-in-row" id="accAdd"><input class="field" id="accAddIn" type="email" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="'+esc(U("加邮箱（Gmail）"))+'" aria-label="'+esc(U("邮箱"))+'" required>'+
+  '<form class="acc-in-row" id="accAdd"><input class="field" id="accAddIn" type="email" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="'+esc(U("添加邮箱"))+'" aria-label="'+esc(U("邮箱"))+'" required>'+
   '<button type="submit" class="btn-secondary">'+esc(U("添加"))+'</button></form><p class="acc-err" id="accErr" role="alert"></p>';
 }
 function loadMembers(){
@@ -5463,10 +5451,9 @@ if($("accessMenu"))$("accessMenu").addEventListener("click",function(e){
   var iv=e.target.closest("[data-acc-invite]");
   if(iv){
     if(iv._busy)return;iv._busy=true;
-    var sm=iv.querySelector("small");if(sm)sm.textContent=U("生成中…");
     apiJson("/api/invites",{role:"member",days:14,uses:10}).then(function(j){
-      var url=inviteUrl(j.token);copyText(url,function(ok){accCopied(iv,ok,url,U("已复制 · 14 天内、最多 10 人可用"));});
-    },function(er){if(sm)sm.textContent=er.detail||U("无法连接行程服务器。");}).then(function(){iv._busy=false;});
+      var url=inviteUrl(j.token);copyText(url,function(ok){accCopied(iv,ok,url);});
+    },function(er){infoToast(er.detail||U("无法连接行程服务器。"));}).then(function(){iv._busy=false;});
     return;
   }
   if(e.target.closest("[data-acc-members]")){var mb=$("accMembers");if(mb&&!mb.hidden){mb.hidden=true;}else loadMembers();return;}
@@ -5476,8 +5463,7 @@ if($("accessMenu"))$("accessMenu").addEventListener("click",function(e){
     apiJson("/api/members/remove",{key:rm.dataset.accRm}).then(renderMembers,function(er){var x=$("accErr");if(x)x.textContent=er.detail||U("无法连接行程服务器。");});
     return;
   }
-  if(e.target.closest("[data-acc-signout]")){accOpen(false);signOut();return;}
-  if(e.target.closest("[data-acc-lock]")){accOpen(false);lockOut();}
+  if(e.target.closest("[data-acc-signout]")){accOpen(false);signOut();}
 });
 if($("accessMenu"))$("accessMenu").addEventListener("submit",function(e){
   if(e.target.id!=="accAdd")return;
@@ -5520,11 +5506,10 @@ function showSignIn(o){
   var ttl=(T&&(en()&&T.titleEn?T.titleEn:T.title))||(CFG.activeSlug?CFG.activeSlug.toUpperCase():U("私享行程"));
   var u=sessionUser();
   box.innerHTML='<div class="lock-card sign-card" id="signCard" role="dialog" aria-modal="true" aria-labelledby="signTtl">'+
-    '<div class="card-top"><span class="eyebrow">'+esc(invite?U("同行人邀请"):U("同行人登录"))+'</span>'+cardLang()+'</div>'+
+    '<div class="card-top"><span class="eyebrow">'+esc(invite?U("邀请"):U("登录"))+'</span>'+cardLang()+'</div>'+
     '<h1 id="signTtl">'+esc(invite?U("加入「{t}」",{t:ttl}):ttl)+'</h1>'+
-    '<p class="sign-lede">'+esc(invite?U("用 Google 账号登录就能加入。登录一次，这台设备之后都会记住你。"):U("同行人登录后可以看预订、账本，也能用行程助手。登录一次，这台设备之后都会记住你。"))+'</p>'+
     (u?'<p class="sign-as">'+avatarHtml(u,"acc-av")+'<span>'+esc(U("已登录：{e}",{e:u.email||u.name||""}))+'</span><button type="button" class="link-btn" data-sign-out>'+esc(U("换个账号"))+'</button></p>':'')+
-    (IN_APP?'<div class="sign-inapp"><b>'+esc(U("请在浏览器中打开"))+'</b><p>'+esc(U("微信、Instagram 等 App 里的内置浏览器不支持 Google 登录。点右上角「…」选「在浏览器打开」，或者复制链接到 Safari / Chrome。"))+'</p>'+
+    (IN_APP?'<div class="sign-inapp"><b>'+esc(U("请在 Safari 或 Chrome 中打开"))+'</b>'+
       '<button type="button" class="btn-secondary" data-sign-copy>'+esc(U("复制链接"))+'</button></div>':'')+
     '<div class="sign-google" id="signGoogle"'+(IN_APP?' hidden':'')+'></div>'+
     '<form class="lock-row" id="signDev" hidden><input class="field" id="signDevIn" type="email" placeholder="test@example.com" aria-label="Email" autocomplete="off"><button type="submit" class="btn-secondary">'+esc(U("测试登录"))+'</button></form>'+
@@ -5556,13 +5541,17 @@ function showSignIn(o){
 }
 function signInWith(path,body){
   signInErr("");signInBusy(true);
+  if(PENDING_INVITE)body.invite=PENDING_INVITE;
   fetch(planApi()+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).then(function(r){
     return r.json().catch(function(){return {};}).then(function(j){if(!r.ok){var e=httpErr(r.status);e.detail=j.detail;throw e;}return j;});
   }).then(function(j){
     setSession(j.token,j.user);ME=j;
     return PENDING_INVITE?acceptInvite():j;
   }).then(enterTrip,function(e){
-    signInBusy(false);signInErr((e&&e.detail)||U("无法连接行程服务器。"));
+    signInBusy(false);
+    var d=e&&e.detail;
+    if(d&&d.code==="not_listed"){showNotOnTrip({email:d.email,picture:d.picture});return;}
+    signInErr((typeof d==="string"&&d)||U("无法连接行程服务器。"));
   });
 }
 function acceptInvite(){
@@ -5574,11 +5563,40 @@ function acceptInvite(){
     return apiJson("/api/me");
   });
 }
+/* Someone not on this trip: refused at sign-in (o: {email, picture}), or signed in for another trip (o.signedIn). A trip
+   whose itinerary is public lets them carry on as a guest. */
+function showNotOnTrip(o){
+  var canView=!!T&&ACCESS.visibility==="public-itinerary";
+  var box=$("lock");if(!box){box=document.createElement("div");box.id="lock";document.body.appendChild(box);}
+  box.className="lock signin"+(canView?" overlay":"");
+  document.documentElement.classList.toggle("locked",!canView);
+  var ttl=(T&&(en()&&T.titleEn?T.titleEn:T.title))||(CFG.activeSlug?CFG.activeSlug.toUpperCase():"");
+  box.innerHTML='<div class="lock-card sign-card not-on" role="dialog" aria-modal="true" aria-labelledby="notTtl">'+
+    '<div class="card-top"><span class="eyebrow">'+esc(ttl)+'</span>'+cardLang()+'</div>'+
+    '<div class="not-who">'+avatarHtml({email:o.email,picture:o.picture,name:o.name},"acc-av xl")+'<span class="mono">'+esc(o.email||"")+'</span></div>'+
+    '<h1 id="notTtl">'+esc(U("这个账号不在本行程中"))+'</h1>'+
+    '<p class="sign-lede">'+esc(U("请行程管理员添加这个邮箱。"))+'</p>'+
+    '<button type="button" class="btn-primary" data-not-switch>'+esc(U("换个账号"))+'</button>'+
+    (canView?'<button type="button" class="link-btn sign-later" data-sign-later>'+esc(U("看公开行程"))+'</button>':'')+
+    '<a class="sign-priv" href="privacy.html" target="_blank" rel="noopener">'+esc(U("隐私说明"))+'</a>'+
+  '</div>';
+  box.onclick=function(e){
+    if((e.target===box&&canView)||e.target.closest("[data-sign-later]")){closeSignIn();return;}
+    if(e.target.closest("[data-not-switch]")){
+      if(o.signedIn){serverLogout();setSession(null);applyAccessUI();}
+      if(window.google&&google.accounts&&google.accounts.id)google.accounts.id.disableAutoSelect();
+      showSignIn({dismissable:canView});
+    }
+  };
+  var b=box.querySelector("[data-not-switch]");if(b)b.focus({preventScroll:true});
+}
 /* After signing in (and joining): load what this account may see. */
 function enterTrip(j){
   ME=j;if(j.auth)AUTHOPT=j.auth;
-  if(j.access==="none"){
-    showSignIn({msg:U("你还不是这个行程的成员，请向行程管理员要邀请链接。")});return;
+  if(j.access!=="member"){
+    applyAccessUI();
+    var su=j.user||sessionUser()||{};
+    showNotOnTrip({email:su.email,picture:su.picture,name:su.name,signedIn:true});return;
   }
   window.__NT_BACKEND_UP=true;PREVIEW_GUEST=false;
   var ll=$("lockLoad"),lt=$("lockProgTxt"),lb=$("lockProgBar");
@@ -5596,7 +5614,7 @@ function enterTrip(j){
       if(p.access==="member")loadVault();
       document.dispatchEvent(new CustomEvent("trip:auth"));
     }else{keepPlan(p);start(p);}
-    infoToast(p.access==="member"?U("欢迎，{n}",{n:firstName()}):U("已登录。你还不是这个行程的成员，需要邀请链接。"));
+    infoToast(U("欢迎，{n}",{n:firstName()}));
   },function(){signInBusy(false);if(ll)ll.hidden=true;signInErr(U("无法连接行程服务器。"));});
 }
 window.tripSignIn=function(){showSignIn({dismissable:true});};
@@ -5747,7 +5765,7 @@ function lockOut(){
   document.dispatchEvent(new CustomEvent("trip:auth"));
   location.reload();
 }
-/* The header (and its 中/EN switch) is hidden behind the trip list and the code screen, so their cards
+/* The header (and its 中/EN switch) is hidden behind the trip list and the sign-in card, so their cards
    carry their own switch. The choice is saved like the header's and the page reloads in that language. */
 function cardLang(){return '<button type="button" class="card-lang" data-card-lang lang="'+(en()?"zh-Hans":"en")+'">'+(en()?"中文":"English")+'</button>';}
 document.addEventListener("click",function(e){
@@ -5910,8 +5928,9 @@ function loadFromBackend(inviteExpired){
     if(e.code===403&&sessionTok()&&strictAuth){
       /* Signed in, but not on this private trip's member list. */
       window.__NT_BACKEND_UP=false;
-      if(PENDING_INVITE)return acceptInvite().then(function(j){return j.access==="member"?loadFromBackend(false):showLock(U("你还不是这个行程的成员，请向行程管理员要邀请链接。"));},function(){showLock("");});
-      showLock(U("你还不是这个行程的成员，请向行程管理员要邀请链接。"));return;
+      var su=sessionUser()||{},notOn=function(){showNotOnTrip({email:su.email,picture:su.picture,name:su.name,signedIn:true});};
+      if(PENDING_INVITE)return acceptInvite().then(function(j){return j.access==="member"?loadFromBackend(false):notOn();},function(){showLock("");});
+      notOn();return;
     }
     if((e.code===401||e.code===403)&&hadLogin&&strictAuth){
       infoToast(U("登录已过期，请重新登录。"));
