@@ -139,11 +139,15 @@ LOOP_END_KM = 0.3  # and whose ends are this close (a start on a quay or in a pa
 
 
 def _seg_place(sg, end, places):
-    """The place a stop is at, or where a move ends (end=-1) or starts (end=0), if it's a place id with a position."""
+    """The place a stop is at, or where a move or another free-time block ends (end=-1) or starts (end=0), if it's a
+    place id with a position."""
     if sg.get("t") == "stop":
         pid = sg.get("place")
     elif sg.get("t") == "move" and sg.get("path"):
         pid = sg["path"][end]
+    elif sg.get("t") == "wander":
+        ps = [p.get("place") for p in sg.get("picks") or [] if isinstance(p, dict) and (places.get(p.get("place")) or {}).get("ll")]
+        pid = ps[end] if ps else None
     else:
         pid = None
     return pid if isinstance(pid, str) and (places.get(pid) or {}).get("ll") else None

@@ -28,6 +28,7 @@ Ask one question first: **does it matter when you are there?**
 | Getting from A to B | a **move** |
 | Two or more places nearby that you see from outside or pop into briefly (squares, streets, monuments, viewpoints, free churches, gardens, shop streets), in no fixed order | a **free-time block** (`t: "wander"`) |
 | One area you roam on its own, with nothing else nearby worth listing | a **stop** (`kind: city`) |
+| One stop whose text names several sights to walk past ("along Stengade, then the cathedral and the priory") | **free time**, one pick per sight: the text was already describing a walk |
 | Something worth doing that isn't in the plan | an **option** on the day |
 
 Things that **don't** make something a stop:

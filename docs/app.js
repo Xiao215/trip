@@ -2480,14 +2480,16 @@ function wanderFrom(D,s){
     var k=T.days.indexOf(D),pd=k>0?T.days[k-1]:null,st=pd?pd.segs.filter(function(x){return x.t==="stop"&&x.kind==="stay";}):[];
     pv=st[st.length-1];if(!pv)return null;
   }
-  var id=pv.t==="stop"?pv.place:pv.t==="move"&&pv.path?pv.path[pv.path.length-1]:null;
+  var id=pv.t==="stop"?pv.place:pv.t==="move"&&pv.path?pv.path[pv.path.length-1]:pv.t==="wander"?wanderEdge(pv,-1):null;
   return typeof id==="string"&&N[id]?id:null;
 }
 function wanderTo(D,s){
   var nx=D.segs[s.i+1];if(!nx)return null;
-  var id=nx.t==="stop"?nx.place:nx.t==="move"&&nx.path?nx.path[0]:null;
+  var id=nx.t==="stop"?nx.place:nx.t==="move"&&nx.path?nx.path[0]:nx.t==="wander"?wanderEdge(nx,0):null;
   return typeof id==="string"&&N[id]?id:null;
 }
+/* Another free-time block next to this one starts or ends at its first or last place. */
+function wanderEdge(w,end){var ps=(w.picks||[]).filter(function(p){return N[p.place];});return ps.length?ps[end<0?ps.length-1:0].place:null;}
 /* The suggested loop: start, the places in the plan's order, end; with the walk on each leg. */
 function wanderRoute(D,s){
   if(s._route&&s._route.d===D.date)return s._route;
@@ -2517,20 +2519,6 @@ function nextFixed(D,s){
   return null;
 }
 function wanderPts(s){return (s.picks||[]).map(function(p){return N[p.place];}).filter(Boolean);}
-/* The shaded area: a ~180 m circle around every place, wrapped in one convex outline. */
-function wanderZone(s){
-  if(s._zone)return s._zone;
-  var ps=wanderPts(s),pts=[];if(!ps.length)return (s._zone=[]);
-  var k=Math.cos(ps[0][0]*Math.PI/180),R=0.18;
-  ps.forEach(function(p){for(var a=0;a<16;a++){var t=a/16*2*Math.PI;pts.push([p[0]+R/111.2*Math.sin(t),p[1]+R/(111.32*k)*Math.cos(t)]);}});
-  pts.sort(function(a,b){return a[1]-b[1]||a[0]-b[0];});
-  function cross(o,a,b){return ((a[1]-o[1])*k)*(b[0]-o[0])-(a[0]-o[0])*((b[1]-o[1])*k);}
-  var lo=[],up=[];
-  pts.forEach(function(p){while(lo.length>=2&&cross(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p);});
-  for(var i=pts.length-1;i>=0;i--){var p=pts[i];while(up.length>=2&&cross(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p);}
-  lo.pop();up.pop();
-  return (s._zone=lo.concat(up));
-}
 /* Opening hours against the clock, on the day only. */
 function pickOpen(p,now){
   if(!p.hours)return null;
@@ -2820,20 +2808,18 @@ function drawLoop(s){
       icons:[{icon:{path:"M 0,-1 0,1",strokeOpacity:.95,strokeColor:"#15803d",strokeWeight:2.6,scale:3},offset:"0",repeat:"14px"}]}));
   }
 }
+/* The block on the map is a soft band along its route: that's where you'll be, give or take a street. Opened, a
+   wide light band under the dashed loop; on the whole day, a narrower one you can click to open the block. */
 function drawZone(s,strong){
-  var z=wanderZone(s);if(z.length<3)return;
-  /* A bright green over a white edge: it has to read on satellite imagery as well as on a street map. */
-  var col="#22c55e",op=strong?.55:.7,w=strong?1.4:1.6,fo=strong?.06:.08;
+  var pts=loopLine(day(),s);if(pts.length<2)return;
+  var col="#22c55e",w=strong?26:10,op=strong?.2:.38;
   function openIt(){var r=document.querySelector('#rows li.wd[data-g="'+s.i+'"] > .grp-row');if(r&&!r.parentNode.classList.contains("open"))r.click();}
   if(lMap){
-    window.L.polygon(z,{color:"#ffffff",weight:w+3,opacity:op*.7,fill:false,interactive:false}).addTo(lLayer);
-    var pg=window.L.polygon(z,{color:col,weight:w,opacity:op,dashArray:"7,6",fillColor:col,fillOpacity:fo,interactive:!strong}).addTo(lLayer);
-    if(!strong)pg.on("click",openIt);return;
+    var pl=window.L.polyline(pts,{color:col,weight:w,opacity:op,lineCap:"round",lineJoin:"round",interactive:!strong}).addTo(lLayer);
+    if(!strong)pl.on("click",openIt);return;
   }
   if(map&&G){
-    var path=z.map(function(p){return {lat:p[0],lng:p[1]};});
-    lines.push(new G.Polygon({map:map,paths:path,strokeColor:"#ffffff",strokeOpacity:op*.7,strokeWeight:w+3,fillOpacity:0,clickable:false,zIndex:1}));
-    var gp=new G.Polygon({map:map,paths:path,strokeColor:col,strokeOpacity:op,strokeWeight:w,fillColor:col,fillOpacity:fo,clickable:!strong,zIndex:2});
+    var gp=new G.Polyline({map:map,path:pts.map(function(p){return {lat:p[0],lng:p[1]};}),strokeColor:col,strokeOpacity:op,strokeWeight:w,clickable:!strong,zIndex:2});
     if(!strong)gp.addListener("click",openIt);lines.push(gp);
   }
 }
@@ -5180,7 +5166,7 @@ function focusPts(F){
   var a=[];if(!F)return a;
   F.segs.forEach(function(s){
     if(s.t==="move"){if(s.mode==="flight"&&s.pts&&s.pts.length>1)a.push(s.pts[0],s.pts[s.pts.length-1]);else if(s.pts)a=a.concat(s.pts);}
-    else if(s.t==="wander")a=a.concat(wanderZone(s));
+    else if(s.t==="wander")a=a.concat(loopLine(day(),s));
     else if(s.pts&&s.pts.length>1)a=a.concat(s.pts);
     else if(s.place)a.push(LL(s.place));
   });
