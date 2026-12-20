@@ -17,6 +17,9 @@ if(HAS_OVERRIDE){
 var LOCALDEV=/^(\[::1\]|::1|localhost|127\.0\.0\.1)$/.test(location.hostname);
 
 var KEY=PFX+"chat-v1",HISTORY=20;
+/* Credentials come from the page (app.js): the account's login token, or the old shared code. */
+function signedIn(){return !!(window.tripSession&&window.tripSession.token());}
+function hdrs(extra){var h=window.tripSession?window.tripSession.headers():{};if(!h.Authorization&&!h["X-Access-Code"]&&S.code)h["X-Access-Code"]=S.code;return Object.assign(h,extra||{});}
 function isEn(){
   if(window.tripApp&&window.tripApp.lang)return window.tripApp.lang()==="en";
   try{return JSON.parse(localStorage.getItem("nt-names"))!=="zh";}catch(e){return true;}
@@ -115,7 +118,7 @@ function closeChat(){
   scrim.classList.remove("open");fab.setAttribute("aria-expanded","false");
   text.blur();sheetOff();setBadge();
 }
-function typeHere(){if(isOpen()&&!listing)(join.hidden?text:$("joinCode")).focus({preventScroll:true});}
+function typeHere(){if(isOpen()&&!listing)(join.hidden?text:join.querySelector("button")).focus({preventScroll:true});}
 
 var phone=matchMedia("(max-width:820px)"),layer=chat.parentNode,vv=window.visualViewport,heldY=0,held=false,pushed=false;
 function sheetOn(){
@@ -346,10 +349,10 @@ $("chatList").addEventListener("click",function(e){var t;
 function canProbeHealth(){
   if(!API)return false;
   if(window.__NT_BACKEND_UP===false)return false;
-  if(LOCALDEV&&!HAS_OVERRIDE&&!S.code)return false;
+  if(LOCALDEV&&!HAS_OVERRIDE&&!S.code&&!signedIn())return false;
   return true;
 }
-function showJoin(){join.hidden=!(needCode&&!S.code);}
+function showJoin(){join.hidden=!(needCode&&!S.code&&!signedIn());}
 var status={state:canProbeHealth()?"":"local",local:false};
 function showStatus(){
   var st=status.state;
@@ -378,7 +381,7 @@ function repaint(m){if(cur&&cur.m===m){paintBot(cur.el,m,true);return;}
 function decide(id,approve){
   var hit=findCard(id);if(!hit||hit.p.card.state!=="waiting")return;
   var c=hit.p.card;c.state="sending";repaint(hit.m);
-  fetch(API+"/api/plan/proposals/"+encodeURIComponent(id),{method:"POST",headers:{"Content-Type":"application/json","X-Access-Code":S.code||""},
+  fetch(API+"/api/plan/proposals/"+encodeURIComponent(id),{method:"POST",headers:hdrs({"Content-Type":"application/json"}),
     body:JSON.stringify({approve:approve,name:""})})
   .then(function(r){return r.json().catch(function(){return {};}).then(function(j){
     if(r.status===410){c.state="expired";c.error=j.detail;return;}
@@ -404,14 +407,11 @@ function startQuote(q){
   save();render();showList(false);openChat();
 }
 
-join.addEventListener("submit",function(e){
-  e.preventDefault();var code=$("joinCode").value.trim(),err=$("joinErr");if(!code)return;err.textContent=Z("验证中…","Checking…");
-  fetch(API+"/api/check",{method:"POST",headers:{"X-Access-Code":code}}).then(function(r){
-    if(r.status===401){err.textContent=Z("访问码不正确","Incorrect access code");return;}
-    if(!r.ok)throw new Error();
-    S.code=code;window.__NT_BACKEND_UP=true;status={state:"ok"};showStatus();save();err.textContent="";join.hidden=true;
-    if(pending){var w=pending;pending=null;ask(w.q,w.imgs,w.qte);}else text.focus();
-  }).catch(function(){err.textContent=Z("连不上行程服务器","Cannot reach server");});
+join.addEventListener("click",function(e){
+  if(e.target.closest("[data-join-signin]")&&window.tripSignIn)window.tripSignIn();
+});
+document.addEventListener("trip:auth",function(){
+  if(pending&&(signedIn()||S.code)){var w=pending;pending=null;join.hidden=true;ask(w.q,w.imgs,w.qte);}
 });
 
 function history(C){
@@ -443,7 +443,7 @@ function ask(q,imgs,qte){
   var C=active();
   if(qte===undefined){qte=C.quote||null;if(C.quote){C.quote=null;save();paintQuote();}}
   if(busy){enqueue(q,imgs,qte);return;}
-  if(needCode&&!S.code){pending={q:q,imgs:imgs,qte:qte};showJoin();$("joinCode").focus();return;}
+  if(needCode&&!S.code&&!signedIn()){pending={q:q,imgs:imgs,qte:qte};showJoin();return;}
   var my=gen;stick=true;
   var um={role:"user",content:q,ts:Date.now()};if(qte)um.quote=qte;if(imgs.length)um.thumbs=imgs.map(function(i){return i.thumb;});
   C.msgs.push(um);C.ts=Date.now();save();
@@ -467,10 +467,10 @@ function ask(q,imgs,qte){
     if(raf){cancelAnimationFrame(raf);raf=0;}
     m.ts=Date.now();m.stopped=stopped||undefined;cur=null;C.msgs.push(m);C.ts=Date.now();save();paintBot(el,m,false);
   }
-  fetch(API+"/api/chat",{method:"POST",signal:ctrl&&ctrl.signal,headers:{"Content-Type":"application/json","X-Access-Code":S.code||""},
+  fetch(API+"/api/chat",{method:"POST",signal:ctrl&&ctrl.signal,headers:hdrs({"Content-Type":"application/json"}),
     body:JSON.stringify({name:"",messages:withPhotos(history(C),q,imgs,qte),context:ctx})})
   .then(function(r){
-    if(r.status===401){S.code=null;needCode=true;save();throw new Error(Z("请输入访问码后再提问。","Enter the access code to ask the assistant."));}
+    if(r.status===401){S.code=null;needCode=true;save();throw new Error(Z("请先登录后再提问。","Sign in to ask the assistant."));}
     if(!r.ok)return r.json().catch(function(){return {};}).then(function(j){throw new Error(j.detail||Z("服务器错误（"+r.status+"）","Server error ("+r.status+")"));});
     var reader=r.body.getReader(),dec=new TextDecoder(),buf="";
     function handle(ev){
@@ -500,7 +500,7 @@ function ask(q,imgs,qte){
     if(m.parts.length){finish(false,true);if(here())errLine(msg);}
     else{cur=null;el.remove();C.msgs.pop();save();
       if(!here())return;
-      if(needCode&&!S.code){uEl.remove();pending={q:q,imgs:imgs,qte:qte};showJoin();errLine(msg);}
+      if(needCode&&!S.code&&!signedIn()){uEl.remove();pending={q:q,imgs:imgs,qte:qte};showJoin();errLine(msg);}
       else errLine(msg,function(){uEl.remove();ask(q,imgs,qte);});}
   })
   .then(function(){if(my!==gen)return;ctrl=null;setBusy(false);setBadge(true);scroll();next();});
@@ -548,10 +548,11 @@ document.addEventListener("trip:auth",function(){
   var fresh=load(KEY)||{};
   S.code=fresh.code||null;
   if(isGuestMode()){closeChat();return;}
-  if(S.code){window.__NT_BACKEND_UP=true;needCode=false;join.hidden=true;checked=false;}
+  if(S.code||signedIn()){window.__NT_BACKEND_UP=true;needCode=false;join.hidden=true;checked=false;}
 });
 
 window.tripChat={ask:function(q){if(isGuestMode())return;var C=active();if(C.quote&&!C.msgs.length){C.quote=null;save();paintQuote();}ask(q,null,null);},quote:function(a,b){if(isGuestMode())return;startQuote(a,b);},open:function(){openChat();}};
-window.tripAuth={api:API,code:function(){return S.code||"";},
+/* code() is truthy whenever this device can call member-only endpoints (a login or the old shared code). */
+window.tripAuth={api:API,code:function(){return S.code||(signedIn()?"session":"");},
   setCode:function(c){S.code=c||null;save();if(c){window.__NT_BACKEND_UP=true;needCode=false;join.hidden=true;}else{needCode=true;if(!isGuestMode())showJoin();}}};
 })();

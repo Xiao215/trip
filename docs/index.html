@@ -67,11 +67,7 @@
       </button>
 
       <div class="acc" id="accessBox" hidden>
-        <button type="button" class="util-btn icon-only" id="accessBtn" aria-haspopup="true" aria-expanded="false" aria-controls="accessMenu" title="Share & access" data-i18n-title="分享与权限" aria-label="Share & access" data-i18n-aria-label="分享与权限">
-          <svg class="ui-ic ac-lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-          <svg class="ui-ic ac-unlock" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.7-1.5"/></svg>
-          <svg class="ui-ic ac-eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-        </button>
+        <button type="button" class="util-btn acc-btn" id="accessBtn" aria-haspopup="true" aria-expanded="false" aria-controls="accessMenu" title="Sign in" data-i18n-title="同行人登录" aria-label="Sign in" data-i18n-aria-label="同行人登录"><span class="acc-name" data-i18n="登录">登录</span></button>
         <div class="acc-menu" id="accessMenu" hidden></div>
       </div>
 
@@ -325,12 +321,10 @@
     <div class="chat-log" id="chatLog" aria-live="polite"></div>
     <div class="chat-list" id="chatList"></div>
 
-    <form class="chat-join" id="chatJoin" hidden>
-      <span data-i18n="访问码">访问码</span>
-      <input class="field" id="joinCode" type="text" spellcheck="false" autocapitalize="none" autocomplete="off" aria-label="Access code" data-i18n-aria-label="访问码" placeholder="Access code" data-i18n-placeholder="输入访问码" style="flex:1">
-      <button type="submit" class="btn-secondary" data-i18n="验证">验证</button>
-      <span class="mny-err" id="joinErr" role="alert"></span>
-    </form>
+    <div class="chat-join" id="chatJoin" hidden>
+      <span data-i18n="登录后才能用行程助手。" style="flex:1">登录后才能用行程助手。</span>
+      <button type="button" class="btn-secondary" data-join-signin data-i18n="登录">登录</button>
+    </div>
 
     <form class="composer" id="chatForm">
       <div class="chat-quote" id="chatQuote" hidden></div>

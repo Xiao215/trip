@@ -12,12 +12,49 @@
 #   scripts/plan.sh get-visibility japan-2028   # print visibility mode for <slug>
 #   scripts/plan.sh invite-link japan-2028      # print public + one-tap group invite URLs for <slug>
 #   scripts/plan.sh list                        # list all live trips stored on the Pi
+#
+# Members (Google sign-in):
+#   scripts/plan.sh members [slug]                          # who is on the trip, and open invite links
+#   scripts/plan.sh add-member <slug> <email> [owner|member]  # they join on their first Google sign-in
+#   scripts/plan.sh remove-member <slug> <email>
+#   scripts/plan.sh invite <slug> [days] [owner|member]     # print a one-time-use-per-person invite link
+#
+# set-code / get-code / invite-link are for the old shared access codes (LEGACY_ACCESS_CODES on the Pi).
 set -euo pipefail
 PI_HOST=${PI_HOST:-xiao215@pi.tail3d8516.ts.net}
 SITE_URL=${SITE_URL:-https://xiao215.github.io/trip/}
 S='~/services/trip'
 DEFAULT_SLUG=${DEFAULT_TRIP:-nordic-2027}
 cd "$(dirname "$0")/.."
+
+# POST a JSON body to the Pi's admin members endpoint for <slug>, with the admin token that never leaves the Pi.
+admin_members() {
+  local slug=$1 body=$2 ep
+  if [ "$slug" = "$DEFAULT_SLUG" ] || [ "$slug" = "default" ]; then
+    ep="http://127.0.0.1:8791/api/admin/members"
+  else
+    ep="http://127.0.0.1:8791/t/$slug/api/admin/members"
+  fi
+  printf '%s' "$body" | ssh "$PI_HOST" "curl -sS -X POST $ep -H 'Content-Type: application/json' \
+    -H \"X-Admin-Token: \$(cat $S/data/admin.token 2>/dev/null || grep -s '^ADMIN_TOKEN=' $S/.env | cut -d= -f2-)\" \
+    --data-binary @-"
+}
+show_members() {
+  python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+if "detail" in d:
+    sys.exit("error: " + str(d["detail"]))
+for m in d.get("members", []):
+    a = m.get("account") or {}
+    nm = a.get("name") or m.get("name") or ""
+    st = "joined" if m.get("joined") else "not signed in yet"
+    print("%-7s %-36s %-24s %s" % (m["role"], m["email"], nm, st))
+if d.get("invites"):
+    print("%d open invite link(s)" % len(d["invites"]))
+'
+}
+json_body() { python3 -c 'import json, sys; print(json.dumps(dict(zip(sys.argv[1::2], sys.argv[2::2]))))' "$@"; }
 
 cmd=${1:-}
 case "$cmd" in
@@ -124,11 +161,36 @@ PY
     echo "Public itinerary link: ${base}#all"
     echo "One-tap group link:    ${base}#key=${enc}"
     ;;
+  members)
+    slug=${2:-$DEFAULT_SLUG}
+    [[ "$slug" =~ ^[a-z0-9][a-z0-9_-]{0,39}$ ]] || { echo "usage: scripts/plan.sh members [slug]" >&2; exit 2; }
+    admin_members "$slug" '{"op":"list"}' | show_members
+    ;;
+  add-member)
+    slug=${2:-}; email=${3:-}; role=${4:-member}
+    [[ "$slug" =~ ^[a-z0-9][a-z0-9_-]{0,39}$ && -n "$email" ]] || { echo "usage: scripts/plan.sh add-member <slug> <email> [owner|member]" >&2; exit 2; }
+    [[ "$role" = "owner" || "$role" = "member" ]] || { echo "role must be 'owner' or 'member'" >&2; exit 2; }
+    admin_members "$slug" "$(json_body op add email "$email" role "$role")" | show_members
+    ;;
+  remove-member)
+    slug=${2:-}; email=${3:-}
+    [[ "$slug" =~ ^[a-z0-9][a-z0-9_-]{0,39}$ && -n "$email" ]] || { echo "usage: scripts/plan.sh remove-member <slug> <email>" >&2; exit 2; }
+    admin_members "$slug" "$(json_body op remove email "$email")" | show_members
+    ;;
+  invite)
+    slug=${2:-}; days=${3:-14}; role=${4:-member}
+    [[ "$slug" =~ ^[a-z0-9][a-z0-9_-]{0,39}$ && "$days" =~ ^[0-9]+$ ]] || { echo "usage: scripts/plan.sh invite <slug> [days] [owner|member]" >&2; exit 2; }
+    [[ "$role" = "owner" || "$role" = "member" ]] || { echo "role must be 'owner' or 'member'" >&2; exit 2; }
+    out=$(admin_members "$slug" "{\"op\":\"invite\",\"days\":$days,\"role\":\"$role\"}")
+    tok=$(printf '%s' "$out" | python3 -c 'import json, sys; d = json.load(sys.stdin); print(d.get("token") or sys.exit("error: " + str(d.get("detail", d))))')
+    echo "Invite link ($role, valid $days days, up to 10 people):"
+    echo "${SITE_URL%/}/?trip=$slug#invite=$tok"
+    ;;
   list)
     ssh "$PI_HOST" "echo 'default ($DEFAULT_SLUG):' && ls -ld $S/data/plan 2>/dev/null || true; if [ -d $S/data/trips ]; then echo 'named trips:'; ls -1 $S/data/trips; fi"
     ;;
   *)
-    echo "usage: scripts/plan.sh pull [slug] | push \"what changed\" [slug] | set-code <slug> <code> | get-code <slug> | set-visibility <slug> <public-itinerary|private> | get-visibility [slug] | invite-link [slug] | list" >&2
+    echo "usage: scripts/plan.sh pull [slug] | push \"what changed\" [slug] | members [slug] | add-member <slug> <email> [owner|member] | remove-member <slug> <email> | invite <slug> [days] [owner|member] | set-visibility <slug> <public-itinerary|private> | get-visibility [slug] | list | set-code <slug> <code> | get-code <slug> | invite-link [slug]" >&2
     exit 2
     ;;
 esac

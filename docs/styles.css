@@ -4331,14 +4331,20 @@ html.guest-mode #draftAsk { display: none !important; }
 
 .acc { position: relative; }
 .acc.open #accessBtn { border-color: var(--fjord); }
-#accessBtn .ac-unlock,
-#accessBtn .ac-eye { display: none; }
-#accessBtn.unlocked .ac-lock { display: none; }
-#accessBtn.unlocked .ac-unlock { display: block; stroke: var(--emerald); }
-#accessBtn.previewing .ac-lock,
-#accessBtn.previewing .ac-unlock { display: none; }
-#accessBtn.previewing .ac-eye { display: block; stroke: var(--amber); }
+/* Top-bar account chip: "Sign in" text for guests, photo + first name once signed in. */
+#accessBtn { gap: 6px; padding: 0 10px 0 10px; font-family: var(--sans, inherit); font-size: 12px; max-width: 160px; }
+#accessBtn .acc-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#accessBtn.signed { padding-left: 4px; }
+#accessBtn .ac-eye { width: 14px; height: 14px; stroke: var(--amber); }
 #accessBtn.previewing { border-color: color-mix(in srgb, var(--amber) 55%, var(--hairline)); background: var(--amber-soft); }
+.acc-av {
+  width: 22px; height: 22px; flex-shrink: 0; border-radius: 50%; overflow: hidden;
+  display: inline-grid; place-items: center;
+  background: color-mix(in srgb, var(--fjord) 18%, var(--surface-2)); color: var(--text);
+  font-size: 11px; font-weight: 600; line-height: 1;
+}
+.acc-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.acc-av.lg { width: 34px; height: 34px; font-size: 14px; }
 
 .acc-menu {
   position: absolute;
@@ -4444,14 +4450,49 @@ html.guest-mode #draftAsk { display: none !important; }
 }
 .acc-foot-btn:hover { color: var(--rose); }
 
-/* Guest inline unlock form inside popover */
-.acc-unlock-form { display: grid; gap: 8px; padding: 4px; }
-.acc-head { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-faint); }
 .acc-in-row { display: flex; gap: 6px; }
 .acc-in-row .field { flex: 1; min-width: 0; height: 32px; padding: 0 9px; font-size: 13px; }
 .acc-in-row .btn-primary { height: 32px; padding: 0 11px; font-size: 12.5px; flex-shrink: 0; }
 .acc-err { margin: 0; font-size: 11.5px; color: var(--rose); }
 .acc-err:empty { display: none; }
+
+/* Signed-in header of the account menu, members list */
+.acc-who { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px; padding: 6px 6px 8px; border-bottom: 1px solid var(--hairline); margin-bottom: 2px; }
+.acc-role { font-size: 10.5px; font-family: var(--mono); letter-spacing: 0.03em; padding: 2px 6px; border-radius: 999px; background: var(--emerald-soft); color: var(--emerald); white-space: nowrap; }
+.acc-role.off { background: var(--surface-2); color: var(--text-faint); }
+.acc-note { margin: 0; padding: 2px 6px 4px; font-size: 11.5px; line-height: 1.4; color: var(--text-dim); }
+.acc-signin { margin: 0 6px 4px; height: 32px; font-size: 12.5px; }
+.acc-members { display: grid; gap: 2px; padding: 2px 4px 6px; max-height: 280px; overflow: auto; }
+.acc-members[hidden] { display: none; }
+.acc-mem { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 5px 4px; }
+.acc-mem .acc-txt small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acc-x { width: 24px; height: 24px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-faint); cursor: pointer; display: grid; place-items: center; }
+.acc-x:hover { background: var(--surface-2); color: var(--rose); }
+.acc-x svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.acc-members .acc-in-row { margin-top: 6px; }
+.acc-members .acc-in-row .btn-secondary { height: 32px; padding: 0 11px; font-size: 12.5px; flex-shrink: 0; }
+.acc-manual { margin: 0; padding: 0 6px 4px; }
+.acc-manual[hidden] { display: none; }
+.acc-manual .field { width: 100%; height: 30px; font-size: 11.5px; }
+
+/* Sign-in card: full screen for a private trip, a dimmed overlay over the itinerary otherwise. */
+.lock.overlay { background: color-mix(in srgb, var(--bg) 55%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: menuIn 160ms cubic-bezier(0.22, 1, 0.36, 1); }
+.sign-card h1 { margin: 0; }
+.sign-lede { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--text-dim); }
+.sign-as { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12.5px; color: var(--text-dim); }
+.sign-as span:not(.acc-av) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sign-google { min-height: 44px; display: flex; justify-content: center; }
+.sign-google[hidden] { display: none; }
+.sign-inapp { display: grid; gap: 6px; padding: 12px; border-radius: var(--radius); background: var(--amber-soft); border: 1px solid color-mix(in srgb, var(--amber) 40%, var(--hairline)); }
+.sign-inapp b { font-size: 13px; }
+.sign-inapp p { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--text-dim); }
+.sign-inapp .btn-secondary { justify-self: start; }
+.sign-code summary { cursor: pointer; font-size: 12px; color: var(--text-faint); }
+.sign-code[hidden] { display: none; }
+.sign-code .lock-row { margin-top: 8px; }
+.sign-card.busy .sign-google, .sign-card.busy form { opacity: 0.45; pointer-events: none; }
+.link-btn { border: 0; background: none; padding: 0; font: inherit; font-size: 12px; color: var(--fjord); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.sign-later { justify-self: center; color: var(--text-faint); }
 
 /* Bare page: the list of trips, each a row that opens it. */
 .gate-card { width: min(480px, 100%); gap: 14px; }

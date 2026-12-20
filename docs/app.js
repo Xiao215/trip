@@ -36,7 +36,7 @@ var KCOL={
 
 /* ---------- Small Utilities ---------- */
 var $=function(id){return document.getElementById(id);};
-var GLOBAL_KEYS={"nt-theme":1,"nt-names":1,"nt-cur":1,"nt-fx":1};
+var GLOBAL_KEYS={"nt-theme":1,"nt-names":1,"nt-cur":1,"nt-fx":1,"nt-session":1};
 function sk(k){if(GLOBAL_KEYS[k])return k;return k.indexOf("nt-")===0?PFX+k.slice(3):PFX+k;}
 function store(k,v){var key=sk(k);try{if(v===undefined)return JSON.parse(localStorage.getItem(key));localStorage.setItem(key,JSON.stringify(v));}catch(e){return null;}}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
@@ -241,7 +241,28 @@ var UIEN={
   "同行人解锁":"Group access","分享与权限":"Share & access","同行人":"Group","公开视图":"Public",
   "公开链接":"Public link","仅行程 · 免密码":"Itinerary only, no password",
   "同行人链接":"Group link","点开自动解锁":"Auto-unlocks all details",
-  "已复制":"Copied","清除本机密码":"Sign out","解锁":"Unlock",
+  "已复制":"Copied","清除本机密码":"Forget access code","解锁":"Unlock",
+  "登录":"Sign in","同行人登录":"Group sign-in","账号与分享":"Account & sharing","我":"Me","管理员":"Owner","访客":"Guest",
+  "你还不是这个行程的成员。请向行程管理员要一个邀请链接。":"You're not on this trip's member list yet. Ask the trip owner for an invite link.",
+  "这台设备用访问码解锁。改用 Google 登录，记账和改行程时会记下你的名字。":"This device is unlocked with the shared code. Sign in with Google so expenses and plan changes carry your name.",
+  "用 Google 登录":"Sign in with Google","只看行程 · 不用登录":"Itinerary only, no sign-in","邀请同行人":"Invite someone",
+  "复制邀请链接 · 14 天内有效":"Copies an invite link, valid 14 days","成员":"Members","查看、添加或移除":"View, add or remove",
+  "退出登录":"Sign out","链接":"Link","还没登录过":"hasn't signed in yet","移除":"Remove","加邮箱（Gmail）":"Add an email (Gmail)",
+  "邮箱":"Email","添加":"Add","载入中…":"Loading…","生成中…":"Creating…","已复制 · 14 天内、最多 10 人可用":"Copied · valid 14 days, up to 10 people",
+  "确定移除这位成员？":"Remove this member?","同行人邀请":"Invitation","加入「{t}」":"Join {t}",
+  "用 Google 账号登录就能加入。登录一次，这台设备之后都会记住你。":"Sign in with your Google account to join. You only need to do it once on this device.",
+  "同行人登录后可以看预订、账本，也能用行程助手。登录一次，这台设备之后都会记住你。":"People on the trip sign in to see bookings, the expense log and the trip assistant. You only need to do it once on this device.",
+  "已登录：{e}":"Signed in as {e}","换个账号":"Use another account","请在浏览器中打开":"Open this page in your browser",
+  "微信、Instagram 等 App 里的内置浏览器不支持 Google 登录。点右上角「…」选「在浏览器打开」，或者复制链接到 Safari / Chrome。":"Google sign-in doesn't work inside apps like WeChat or Instagram. Tap ··· and choose Open in browser, or copy the link into Safari or Chrome.",
+  "复制链接":"Copy link","复制下面的链接":"Copy the link below","测试登录":"Test sign-in","有访问码？":"Have an access code?","进入":"Enter",
+  "先看看公开行程":"Just look at the itinerary","先不登录":"Not now","这个服务器还没有开启 Google 登录。":"Google sign-in isn't set up on this server yet.",
+  "无法载入 Google 登录，请检查网络后重试。":"Couldn't load Google sign-in. Check your connection and try again.",
+  "邀请链接已失效，请向行程管理员要新的。":"This invite link has expired. Ask the trip owner for a new one.",
+  "你还不是这个行程的成员，请向行程管理员要邀请链接。":"You're not a member of this trip yet. Ask the trip owner for an invite link.",
+  "欢迎，{n}":"Welcome, {n}","已登录。你还不是这个行程的成员，需要邀请链接。":"Signed in. You're not on this trip yet; you'll need an invite link.",
+  "登录已过期，请重新登录。":"Your sign-in expired. Please sign in again.","请先登录后再提问。":"Sign in to ask the assistant.",
+  "登录后才能用行程助手。":"Sign in to use the trip assistant.","公开行程":"Shared itinerary","这是分享给大家看的行程":"This is the itinerary we're sharing",
+  "路线、每天的安排、攻略和照片都在这里。预订、账本和行程助手只给同行人看。":"The route, each day's plan, guides and photos are all here. Bookings, the expense log and the trip assistant are for the people on the trip.",
   "已解锁完整行程":"Group details unlocked","邀请链接已失效，当前以访客视图浏览":"Invite link expired — showing public itinerary",
   "私密预订详情":"Private booking details","仅同行人可见":"Group only","编辑":"Edit","完成":"Done",
   "+ 添加确认号 / 凭证":"+ Add confirmation / voucher","确认号 / PNR":"Confirmation / PNR",
@@ -566,7 +587,7 @@ function boot(trip){
   var view=gMatch?"guide":VIEWS[h]?h:DATES.indexOf(h)>=0||live?"day":VIEWS[saved.view]||saved.view==="day"?saved.view:"all";
   setView(view,date);
   loadMap();
-  if(!isGuest()&&backendAvailable()&&accessCode())loadVault();
+  if(!isGuest()&&backendAvailable()&&hasCreds())loadVault();
   if(OUT.length&&auth().code())flush();
   paintOnline();
   setInterval(function(){if(state.view==="day"&&liveDate()===state.date)renderGlance();},60000);
@@ -761,7 +782,10 @@ function renderHeader(){
 
   var nextBk=P.later[0]||P.now[0]||null,open=P.shown.length-P.booked.length;
   var nx="";
-  if(live){
+  if(isGuest()&&!live){
+    nx='<span class="ov-lbl">'+esc(U("公开行程"))+'</span><b class="ov-next-t">'+esc(U("这是分享给大家看的行程"))+'</b>'+
+      '<p>'+esc(U("路线、每天的安排、攻略和照片都在这里。预订、账本和行程助手只给同行人看。"))+'</p>';
+  }else if(live){
     nx='<span class="ov-lbl">'+esc(U("今天"))+'</span><b class="ov-next-t">'+tx(BYDATE[live].title)+'</b>';
   }else if(nextBk){
     var shortBk=bkShort(nextBk.what),od=nextBk.opens&&nextBk.opens.slice(0,10);
@@ -2990,7 +3014,7 @@ var GINFO={},GINFO_WAIT={},GINFO_OFF=false;
 function backendAvailable(){
   if(!planApi())return false;
   if(window.__NT_BACKEND_UP===false)return false;
-  if(LOCALDEV&&!HAS_API_PARAM&&!accessCode())return false;
+  if(LOCALDEV&&!HAS_API_PARAM&&!hasCreds())return false;
   return true;
 }
 
@@ -4157,7 +4181,7 @@ function fmtSize(n){
   return n>=1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.round(n/1024))+" KB";
 }
 function loadVault(){
-  if(isGuest()||!backendAvailable()||!accessCode())return;
+  if(isGuest()||!backendAvailable()||!hasCreds())return;
   fetch(planApi()+"/api/bookings/details",{cache:"no-store",headers:authHeaders()}).then(function(r){
     return r.ok?r.json():null;
   }).then(function(j){
@@ -4256,7 +4280,7 @@ function openVaultFile(fid,name,mime){
 function renderBookingVault(bid){
   if(isGuest()||(!backendAvailable()&&!vaultHasContent(VAULT[bid])))return "";
   var v=VAULT[bid]||{},has=vaultHasContent(v),editing=VAULT_EDIT===bid,busy=VAULT_BUSY[bid],err=VAULT_ERR[bid];
-  var canEdit=!!(backendAvailable()&&accessCode());
+  var canEdit=!!(backendAvailable()&&hasCreds());
   var lockSvg='<svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
   var h='<div class="bk-vault'+(has?" has":"")+'" data-vault="'+esc(bid)+'">';
   h+='<div class="bk-vault-head"><span class="bk-vault-title">'+lockSvg+'<b>'+esc(U("私密预订详情"))+'</b><small>'+esc(U("仅同行人可见"))+'</small></span>';
@@ -4964,7 +4988,8 @@ function ledgerCurrencies(){
   return out;
 }
 var MNY=store("nt-money")||{people:[],items:[]},OUT=store("nt-money-out")||[],mState={status:"",err:""},mTimer=null,flushing=null,formKey=null;
-function auth(){return window.tripAuth||{api:"",code:function(){return "";},setCode:function(){}};}
+/* chat.js defines window.tripAuth; until it has loaded, answer from this page's own credentials. */
+function auth(){return window.tripAuth||{api:planApi(),code:function(){return hasCreds()?"session":"";},setCode:setAccessCode};}
 function settleCur(){return CUR==="local"?(CFG.defaultCurrency||(T&&T.defaultCurrency)||"CAD"):CUR;}
 function fxTo(v,from,to){return FX&&FX[from]&&FX[to]?v/FX[from]*FX[to]:null;}
 function fmtC(v,code,typed){
@@ -5000,7 +5025,7 @@ function settleUp(ppl){
 }
 
 function mApi(path,opts){
-  var A=auth();opts=opts||{};var h={"X-Access-Code":A.code()};if(opts.body)h["Content-Type"]="application/json";
+  var A=auth();opts=opts||{};var h=authHeaders();if(opts.body)h["Content-Type"]="application/json";
   return fetch(A.api+path,{method:opts.body||opts.post?"POST":"GET",headers:h,body:opts.body?JSON.stringify(opts.body):undefined}).then(function(r){
     return r.json().catch(function(){return {};}).then(function(j){
       if(r.ok)return j;
@@ -5120,7 +5145,7 @@ function renderMoney(){
 
 function renderMoneyForm(){
   var P=MNY.people,f=$("moneyAdd"),mcurs=ledgerCurrencies(),key=P.join("\u0001")+"|"+NM+"|"+mcurs.join(",");if(!P.length||key===formKey)return;formKey=key;
-  var me=store("nt-me"),day0=mDay(),cur=countryCur(cOf(day0))||settleCur();
+  var me=(ME&&ME.ledgerName&&P.indexOf(ME.ledgerName)>=0?ME.ledgerName:null)||store("nt-me")||(ME&&ME.name&&P.indexOf(ME.name)>=0?ME.name:null),day0=mDay(),cur=countryCur(cOf(day0))||settleCur();
   f.innerHTML='<span class="mono">'+esc(U("记一笔开销"))+'</span>'+
     '<input class="field" name="what" required maxlength="80" placeholder="'+esc(U("项目说明（例：超市采购、加油、晚餐）"))+'" style="width:100%">'+
     '<div class="mny-row">'+
@@ -5244,13 +5269,55 @@ var ACCESS={role:"member",visibility:"private"};
 var PREVIEW_GUEST=new URLSearchParams(location.search).get("view")==="public";
 function isGuest(){return ACCESS.role==="public"||PREVIEW_GUEST;}
 function accessCode(){try{return (JSON.parse(localStorage.getItem(sk("nt-chat-v1")))||{}).code||"";}catch(e){return "";}}
-function authHeaders(overrideCode){
-  var c=overrideCode!==undefined?(overrideCode||""):accessCode();
-  return c?{"X-Access-Code":c}:{};
+/* ---------- Accounts (Google Sign-In) ----------
+   One login for every trip on the server: the backend's login token and the account it belongs to are kept in
+   "nt-session" (a global key, not per trip) and sent as `Authorization: Bearer …`. ME is what the server says about
+   this trip: {access, tripRole, name, ledgerName, user}. The old shared code (`X-Access-Code`) still works while the
+   server allows it. */
+var ME=null,AUTHOPT=null,PENDING_INVITE="";
+function sessionTok(){var s=store("nt-session");return (s&&s.token)||"";}
+function sessionUser(){var s=store("nt-session");return (s&&s.user)||null;}
+function setSession(tok,user){
+  if(tok){store("nt-session",{token:tok,user:user||null});return;}
+  try{localStorage.removeItem("nt-session");}catch(e){}
+  ME=null;
 }
+function hasCreds(){return !!(sessionTok()||accessCode());}
+/* overrideCode "" asks without any credentials (the guest retry after a refused login). */
+function authHeaders(overrideCode){
+  var h={};
+  if(overrideCode==="")return h;
+  var t=sessionTok();if(t)h.Authorization="Bearer "+t;
+  var c=overrideCode!==undefined?overrideCode:accessCode();
+  if(c)h["X-Access-Code"]=c;
+  return h;
+}
+/* For chat.js, which sends the same credentials. */
+window.tripSession={token:sessionTok,user:sessionUser,headers:function(){return authHeaders();},me:function(){return ME;}};
 function setAccessCode(c){
   if(window.tripAuth){window.tripAuth.setCode(c);return;}
   try{var s=JSON.parse(localStorage.getItem(sk("nt-chat-v1")))||{};s.code=c||null;localStorage.setItem(sk("nt-chat-v1"),JSON.stringify(s));}catch(e){}
+}
+function firstName(){
+  var u=sessionUser()||{};
+  return (ME&&ME.name)||u.given||String(u.name||"").split(" ")[0]||String(u.email||"").split("@")[0]||"";
+}
+function avatarHtml(u,cls){
+  u=u||{};var ini=(String(u.given||u.name||u.email||"?").trim().charAt(0)||"?").toUpperCase();
+  return '<span class="'+(cls||"acc-av")+'" aria-hidden="true">'+(u.picture?'<img src="'+esc(u.picture)+'" alt="" referrerpolicy="no-referrer">':esc(ini))+'</span>';
+}
+function refreshMe(){
+  if(!sessionTok()||!backendAvailable())return Promise.resolve(ME);
+  return fetch(planApi()+"/api/me",{cache:"no-store",headers:authHeaders()}).then(function(r){
+    if(r.status===401){setSession(null);applyAccessUI();return null;}
+    return r.ok?r.json():null;
+  }).then(function(j){
+    if(!j)return ME;
+    ME=j;if(j.auth)AUTHOPT=j.auth;
+    if(j.user)store("nt-session",{token:sessionTok(),user:j.user});
+    applyAccessUI();if(state.view==="money")renderMoney();
+    return ME;
+  }).catch(function(){return ME;});
 }
 function applyAccessUI(){
   var guest=isGuest(),preview=ACCESS.role==="member"&&PREVIEW_GUEST;
@@ -5262,25 +5329,24 @@ function applyAccessUI(){
   if($("prepTab"))$("prepTab").hidden=guest||!hasPrepData;
   var box=$("accessBox"),ab=$("accessBtn");
   if(box&&ab){
-    var showBtn=!!planApi()&&CFG.mode!=="gate";
-    box.hidden=!showBtn;
-    ab.classList.toggle("unlocked",!guest);
+    box.hidden=!(planApi()&&CFG.mode!=="gate");
+    var u=sessionUser(),legacy=!u&&!!accessCode(),tip;
+    ab.classList.toggle("signed",!!u||legacy);
     ab.classList.toggle("previewing",preview);
-    var tip=ACCESS.role==="public"?U("同行人解锁"):U("分享与权限");
+    if(u){ab.innerHTML=avatarHtml(u)+'<span class="acc-name">'+esc(firstName()||U("我"))+'</span>'+(preview?ACC_SVG.eye:"");tip=U("账号与分享");}
+    else if(legacy){ab.innerHTML='<span class="acc-name">'+esc(U("同行人"))+'</span>'+(preview?ACC_SVG.eye:"");tip=U("分享与权限");}
+    else{ab.innerHTML='<span class="acc-name">'+esc(U("登录"))+'</span>';tip=U("同行人登录");}
     ab.title=tip;ab.setAttribute("aria-label",tip);
   }
   if(guest&&(state.view==="prep"||state.view==="money")&&T)setView("all");
 }
-function shareUrl(withKey){
+function shareUrl(){
   var sp=new URLSearchParams(location.search);
   sp.delete("view");
-  var qs=sp.toString(),base=location.origin+location.pathname+(qs?"?"+qs:"");
-  if(withKey){
-    var c=accessCode();
-    return base+"#key="+encodeURIComponent(c);
-  }
-  return base+"#all";
+  var qs=sp.toString();
+  return location.origin+location.pathname+(qs?"?"+qs:"")+"#all";
 }
+function inviteUrl(tok){return shareUrl().replace(/#all$/,"")+"#invite="+encodeURIComponent(tok);}
 function copyText(txt,cb){
   if(navigator.clipboard&&navigator.clipboard.writeText){
     navigator.clipboard.writeText(txt).then(function(){cb(true);},function(){cb(false);});
@@ -5304,94 +5370,263 @@ function setGuestPreview(on){
 }
 var ACC_SVG={
   link:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
-  key:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6M15.5 7.5 18 10"/></svg>',
+  invite:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>',
+  people:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
   copy:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
-  check:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>'
+  check:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>',
+  eye:'<svg class="ui-ic ac-eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>',
+  x:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>'
 };
+function accRow(attr,ic,title,sub){
+  return '<button type="button" class="acc-row" '+attr+'><span class="acc-ic">'+ic+'</span>'+
+    '<span class="acc-txt"><b>'+esc(title)+'</b>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</span><span class="acc-end">'+ACC_SVG.copy+'</span></button>';
+}
 function renderAccessMenu(){
   var m=$("accessMenu");if(!m)return;
-  if(ACCESS.role==="public"){
-    m.innerHTML='<form class="acc-unlock-form" id="accessForm">'+
-      '<span class="acc-head">'+esc(U("同行人解锁"))+'</span>'+
-      '<div class="acc-in-row"><input class="field" id="accessIn" type="text" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="'+esc(U("输入访问码"))+'" aria-label="'+esc(U("访问码"))+'" required>'+
-      '<button type="submit" class="btn-primary" id="accessGo">'+esc(U("解锁"))+'</button></div>'+
-      '<p class="acc-err" id="accessErr" role="alert"></p></form>';
-    var f=$("accessForm"),inp=$("accessIn"),er=$("accessErr"),go=$("accessGo");
-    f.addEventListener("submit",function(e){
-      e.preventDefault();
-      var code=inp.value.trim();if(!code)return;
-      er.textContent="";go.disabled=true;go.textContent="…";
-      fetch(planApi()+"/api/check",{method:"POST",headers:{"X-Access-Code":code}}).then(function(r){
-        if(r.status===401){go.disabled=false;go.textContent=U("解锁");er.textContent=U("访问码不正确。");inp.select();return;}
-        if(r.status===403){go.disabled=false;go.textContent=U("解锁");er.textContent=U("该行程尚未配置独立访问码。");return;}
-        if(!r.ok){go.disabled=false;go.textContent=U("解锁");er.textContent=U("无法连接行程服务器。");return;}
-        setAccessCode(code);window.__NT_BACKEND_UP=true;PREVIEW_GUEST=false;
-        return fetchPlan().then(function(p){
-          accOpen(false);
-          GINFO_OFF=false;GPHOTOS_OFF=false;
-          Object.keys(GINFO).forEach(function(k){if(!GINFO[k]||!Object.keys(GINFO[k]).length)delete GINFO[k];});
-          Object.keys(GPHOTOS).forEach(function(k){if(!GPHOTOS[k]||!GPHOTOS[k].length)delete GPHOTOS[k];});
-          morph(function(){applyPlan(p);});
-          loadVault();
-          document.dispatchEvent(new CustomEvent("trip:auth"));
-          infoToast(U("已解锁完整行程"));
-        },function(){go.disabled=false;go.textContent=U("解锁");er.textContent=U("无法连接行程服务器。");});
-      },function(){go.disabled=false;go.textContent=U("解锁");er.textContent=U("无法连接行程服务器。");});
-    });
-    return;
-  }
-  var isPubVis=ACCESS.visibility==="public-itinerary",code=accessCode();
+  var u=sessionUser(),isPubVis=ACCESS.visibility==="public-itinerary",member=ACCESS.role==="member",owner=!!(ME&&ME.tripRole==="owner");
   var h="";
-  if(isPubVis){
+  if(u){
+    h+='<div class="acc-who">'+avatarHtml(u,"acc-av lg")+'<span class="acc-txt"><b>'+esc(u.name||firstName())+'</b><small>'+esc(u.email||"")+'</small></span>'+
+      '<span class="acc-role'+(member?"":" off")+'">'+esc(owner?U("管理员"):member?U("同行人"):U("访客"))+'</span></div>';
+    if(!member)h+='<p class="acc-note">'+esc(U("你还不是这个行程的成员。请向行程管理员要一个邀请链接。"))+'</p>';
+  }else if(accessCode()){
+    h+='<p class="acc-note">'+esc(U("这台设备用访问码解锁。改用 Google 登录，记账和改行程时会记下你的名字。"))+'</p>'+
+      '<button type="button" class="btn-primary acc-signin" data-acc-signin="1">'+esc(U("用 Google 登录"))+'</button>';
+  }
+  if(member&&isPubVis){
     h+='<div class="acc-seg" role="radiogroup">'+
       '<button type="button" role="radio" data-acc-mode="member" aria-checked="'+(!PREVIEW_GUEST)+'">'+esc(U("同行人"))+'</button>'+
       '<button type="button" role="radio" data-acc-mode="guest" aria-checked="'+(!!PREVIEW_GUEST)+'">'+esc(U("公开视图"))+'</button>'+
     '</div>';
-    h+='<button type="button" class="acc-row" data-acc-copy="pub">'+
-      '<span class="acc-ic">'+ACC_SVG.link+'</span>'+
-      '<span class="acc-txt"><b>'+esc(U("公开链接"))+'</b><small>'+esc(U("仅行程 · 免密码"))+'</small></span>'+
-      '<span class="acc-end">'+ACC_SVG.copy+'</span></button>';
   }
-  if(code){
-    h+='<button type="button" class="acc-row" data-acc-copy="inv">'+
-      '<span class="acc-ic">'+ACC_SVG.key+'</span>'+
-      '<span class="acc-txt"><b>'+esc(U("同行人链接"))+'</b><small>'+esc(U("点开自动解锁"))+'</small></span>'+
-      '<span class="acc-end">'+ACC_SVG.copy+'</span></button>';
+  if(isPubVis)h+=accRow('data-acc-copy="pub"',ACC_SVG.link,U("公开链接"),U("只看行程 · 不用登录"));
+  if(owner){
+    h+=accRow('data-acc-invite="1"',ACC_SVG.invite,U("邀请同行人"),U("复制邀请链接 · 14 天内有效"));
+    h+='<button type="button" class="acc-row" data-acc-members="1"><span class="acc-ic">'+ACC_SVG.people+'</span>'+
+      '<span class="acc-txt"><b>'+esc(U("成员"))+'</b><small>'+esc(U("查看、添加或移除"))+'</small></span><span class="acc-end">›</span></button>'+
+      '<div class="acc-members" id="accMembers" hidden></div>';
   }
-  h+='<div class="acc-foot"><button type="button" class="acc-foot-btn" data-acc-lock="1">'+esc(U("清除本机密码"))+'</button></div>';
+  h+='<p class="acc-manual" id="accManual" hidden></p>';
+  h+='<div class="acc-foot">'+(u?'<button type="button" class="acc-foot-btn" data-acc-signout="1">'+esc(U("退出登录"))+'</button>'
+    :'<button type="button" class="acc-foot-btn" data-acc-lock="1">'+esc(U("清除本机密码"))+'</button>')+'</div>';
   m.innerHTML=h;
+}
+function accCopied(row,ok,url,sub){
+  var end=row.querySelector(".acc-end");
+  if(!ok){
+    /* Copying after a network round trip can be refused (Safari): show the link to copy by hand. */
+    var sm0=row.querySelector("small");if(sm0)sm0.textContent=U("复制下面的链接");
+    var mm=$("accManual");if(mm){mm.hidden=false;mm.innerHTML='<input class="field" readonly value="'+esc(url)+'" aria-label="'+esc(U("链接"))+'">';var i=mm.querySelector("input");i.focus();i.select();}
+    return;
+  }
+  row.classList.add("copied");
+  if(end)end.innerHTML=ACC_SVG.check+'<span>'+esc(U("已复制"))+'</span>';
+  if(sub){var sm=row.querySelector("small");if(sm)sm.textContent=sub;}
+  clearTimeout(row._t);
+  row._t=setTimeout(function(){row.classList.remove("copied");if(end)end.innerHTML=ACC_SVG.copy;},1800);
+}
+function apiJson(path,body){
+  return fetch(planApi()+path,{method:body?"POST":"GET",cache:"no-store",headers:Object.assign(body?{"Content-Type":"application/json"}:{},authHeaders()),body:body?JSON.stringify(body):undefined})
+    .then(function(r){return r.json().catch(function(){return {};}).then(function(j){if(r.ok)return j;var e=httpErr(r.status);e.detail=j.detail;throw e;});});
+}
+function renderMembers(list){
+  var box=$("accMembers");if(!box)return;
+  var me=sessionUser()||{};
+  box.innerHTML=(list.members||[]).map(function(x){
+    var a=x.account||{},nm=x.name||a.name||x.email;
+    return '<div class="acc-mem">'+avatarHtml(a.email?a:{email:x.email},"acc-av")+
+      '<span class="acc-txt"><b>'+esc(nm)+'</b><small>'+esc(x.email+(x.joined?"":" · "+U("还没登录过")))+'</small></span>'+
+      '<span class="acc-role">'+esc(x.role==="owner"?U("管理员"):U("同行人"))+'</span>'+
+      (a.id===me.id?'':'<button type="button" class="acc-x" data-acc-rm="'+esc(x.key)+'" aria-label="'+esc(U("移除"))+'" title="'+esc(U("移除"))+'">'+ACC_SVG.x+'</button>')+
+    '</div>';
+  }).join("")+
+  '<form class="acc-in-row" id="accAdd"><input class="field" id="accAddIn" type="email" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="'+esc(U("加邮箱（Gmail）"))+'" aria-label="'+esc(U("邮箱"))+'" required>'+
+  '<button type="submit" class="btn-secondary">'+esc(U("添加"))+'</button></form><p class="acc-err" id="accErr" role="alert"></p>';
+}
+function loadMembers(){
+  var box=$("accMembers");if(!box)return;
+  box.hidden=false;box.innerHTML='<p class="acc-note">'+esc(U("载入中…"))+'</p>';
+  apiJson("/api/members").then(renderMembers,function(e){box.innerHTML='<p class="acc-err">'+esc(e.detail||U("无法连接行程服务器。"))+'</p>';});
 }
 function accOpen(on){
   var m=$("accessMenu"),b=$("accessBtn"),box=$("accessBox");
   if(!m||!b||!box||on===!m.hidden)return;
-  if(on){curOpen(false);renderAccessMenu();}
+  if(on){curOpen(false);renderAccessMenu();refreshMe().then(function(){if(!m.hidden&&!m.contains(document.activeElement))renderAccessMenu();});}
   b.setAttribute("aria-expanded",on);box.classList.toggle("open",on);m.hidden=!on;
-  if(on){var inp=$("accessIn");if(inp)inp.focus({preventScroll:true});}
 }
-if($("accessBtn"))$("accessBtn").addEventListener("click",function(){accOpen($("accessMenu").hidden);});
+/* Ends the login on the server too (waits up to 2 s for it, since lockOut reloads the page). */
+function serverLogout(){
+  var t=sessionTok();if(!t)return Promise.resolve();
+  var req=fetch(planApi()+"/api/auth/logout",{method:"POST",keepalive:true,headers:{Authorization:"Bearer "+t}}).catch(function(){});
+  return Promise.race([req,new Promise(function(ok){setTimeout(ok,2000);})]);
+}
+function signOut(){serverLogout().then(function(){setSession(null);lockOut();});}
+if($("accessBtn"))$("accessBtn").addEventListener("click",function(){
+  if(!hasCreds()){showSignIn({dismissable:true});return;}
+  accOpen($("accessMenu").hidden);
+});
 if($("accessMenu"))$("accessMenu").addEventListener("click",function(e){
   var md=e.target.closest("[data-acc-mode]");
   if(md){setGuestPreview(md.dataset.accMode==="guest");return;}
   var cp=e.target.closest("[data-acc-copy]");
-  if(cp){
-    var url=shareUrl(cp.dataset.accCopy==="inv");
-    copyText(url,function(ok){
-      if(!ok)return;
-      cp.classList.add("copied");
-      var end=cp.querySelector(".acc-end");
-      if(end)end.innerHTML=ACC_SVG.check+'<span>'+esc(U("已复制"))+'</span>';
-      clearTimeout(cp._t);
-      cp._t=setTimeout(function(){
-        cp.classList.remove("copied");
-        if(end)end.innerHTML=ACC_SVG.copy;
-      },1600);
-    });
+  if(cp){var url=shareUrl();copyText(url,function(ok){accCopied(cp,ok,url);});return;}
+  var iv=e.target.closest("[data-acc-invite]");
+  if(iv){
+    if(iv._busy)return;iv._busy=true;
+    var sm=iv.querySelector("small");if(sm)sm.textContent=U("生成中…");
+    apiJson("/api/invites",{role:"member",days:14,uses:10}).then(function(j){
+      var url=inviteUrl(j.token);copyText(url,function(ok){accCopied(iv,ok,url,U("已复制 · 14 天内、最多 10 人可用"));});
+    },function(er){if(sm)sm.textContent=er.detail||U("无法连接行程服务器。");}).then(function(){iv._busy=false;});
     return;
   }
+  if(e.target.closest("[data-acc-members]")){var mb=$("accMembers");if(mb&&!mb.hidden){mb.hidden=true;}else loadMembers();return;}
+  var rm=e.target.closest("[data-acc-rm]");
+  if(rm){
+    if(!confirm(U("确定移除这位成员？")))return;
+    apiJson("/api/members/remove",{key:rm.dataset.accRm}).then(renderMembers,function(er){var x=$("accErr");if(x)x.textContent=er.detail||U("无法连接行程服务器。");});
+    return;
+  }
+  if(e.target.closest("[data-acc-signin]")){accOpen(false);showSignIn({dismissable:true});return;}
+  if(e.target.closest("[data-acc-signout]")){accOpen(false);signOut();return;}
   if(e.target.closest("[data-acc-lock]")){accOpen(false);lockOut();}
+});
+if($("accessMenu"))$("accessMenu").addEventListener("submit",function(e){
+  if(e.target.id!=="accAdd")return;
+  e.preventDefault();var inp=$("accAddIn"),er=$("accErr"),v=inp.value.trim();if(!v)return;
+  apiJson("/api/members",{email:v,role:"member"}).then(function(j){renderMembers(j);var i2=$("accAddIn");if(i2)i2.focus();},function(x){if(er)er.textContent=x.detail||U("无法连接行程服务器。");});
 });
 document.addEventListener("pointerdown",function(e){var box=$("accessBox");if(box&&!box.contains(e.target))accOpen(false);});
 document.addEventListener("keydown",function(e){var m=$("accessMenu");if(e.key==="Escape"&&m&&!m.hidden)accOpen(false);});
+
+/* ---------- Sign-In Card ----------
+   Shown for a private trip, an invite link, or the top bar's 登录 button. Google's own button signs in; inside
+   in-app browsers (WeChat, Instagram, …) Google refuses, so the card says to open the page in a real browser. */
+var IN_APP=/MicroMessenger|WeChat|Instagram|FBAN|FBAV|FB_IAB|FBIOS|\bLine\/|KAKAOTALK|Snapchat|TikTok|musical_ly|BytedanceWebview|Twitter|LinkedInApp|Weibo|\bQQ\/|DingTalk|Lark\/|Feishu/i.test(navigator.userAgent||"");
+function authOptions(){
+  if(AUTHOPT)return Promise.resolve(AUTHOPT);
+  return fetch(planApi()+"/api/health",{cache:"no-store"}).then(function(r){return r.ok?r.json():{};}).then(function(j){AUTHOPT=j.auth||{};return AUTHOPT;},function(){return {};});
+}
+var GSI_P=null;
+function loadGsi(){
+  if(window.google&&google.accounts&&google.accounts.id)return Promise.resolve();
+  if(GSI_P)return GSI_P;
+  GSI_P=new Promise(function(ok,no){
+    var s=document.createElement("script");s.src="https://accounts.google.com/gsi/client";s.async=true;
+    s.onload=function(){ok();};s.onerror=function(){GSI_P=null;no(new Error("gsi"));};document.head.appendChild(s);
+  });
+  return GSI_P;
+}
+function closeSignIn(){
+  var box=$("lock");if(box&&box.classList.contains("signin"))box.remove();
+  if(T)document.documentElement.classList.remove("locked");
+}
+function signInErr(msg){var er=$("signErr");if(er)er.textContent=msg||"";}
+function signInBusy(on){var c=$("signCard");if(c)c.classList.toggle("busy",!!on);}
+function showSignIn(o){
+  o=o||{};
+  var invite=!!(o.invite||PENDING_INVITE);
+  var box=$("lock");if(!box){box=document.createElement("div");box.id="lock";document.body.appendChild(box);}
+  box.className="lock signin"+(o.dismissable&&T?" overlay":"");
+  if(!(o.dismissable&&T))document.documentElement.classList.add("locked");
+  var ttl=(T&&(en()&&T.titleEn?T.titleEn:T.title))||CFG.lockTitle||(CFG.activeSlug?CFG.activeSlug.toUpperCase():U("私享行程"));
+  var u=sessionUser();
+  box.innerHTML='<div class="lock-card sign-card" id="signCard" role="dialog" aria-modal="true" aria-labelledby="signTtl">'+
+    '<div class="card-top"><span class="eyebrow">'+esc(invite?U("同行人邀请"):U("同行人登录"))+'</span>'+cardLang()+'</div>'+
+    '<h1 id="signTtl">'+esc(invite?U("加入「{t}」",{t:ttl}):ttl)+'</h1>'+
+    '<p class="sign-lede">'+esc(invite?U("用 Google 账号登录就能加入。登录一次，这台设备之后都会记住你。"):U("同行人登录后可以看预订、账本，也能用行程助手。登录一次，这台设备之后都会记住你。"))+'</p>'+
+    (u?'<p class="sign-as">'+avatarHtml(u,"acc-av")+'<span>'+esc(U("已登录：{e}",{e:u.email||u.name||""}))+'</span><button type="button" class="link-btn" data-sign-out>'+esc(U("换个账号"))+'</button></p>':'')+
+    (IN_APP?'<div class="sign-inapp"><b>'+esc(U("请在浏览器中打开"))+'</b><p>'+esc(U("微信、Instagram 等 App 里的内置浏览器不支持 Google 登录。点右上角「…」选「在浏览器打开」，或者复制链接到 Safari / Chrome。"))+'</p>'+
+      '<button type="button" class="btn-secondary" data-sign-copy>'+esc(U("复制链接"))+'</button></div>':'')+
+    '<div class="sign-google" id="signGoogle"'+(IN_APP?' hidden':'')+'></div>'+
+    '<form class="lock-row" id="signDev" hidden><input class="field" id="signDevIn" type="email" placeholder="test@example.com" aria-label="Email" autocomplete="off"><button type="submit" class="btn-secondary">'+esc(U("测试登录"))+'</button></form>'+
+    '<details class="sign-code" id="signCode" hidden><summary>'+esc(U("有访问码？"))+'</summary>'+
+      '<form class="lock-row" id="lockForm"><input class="field" id="lockIn" type="text" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="'+esc(U("输入访问码"))+'" aria-label="'+esc(U("访问码"))+'" required>'+
+      '<button type="submit" class="btn-secondary">'+esc(U("进入"))+'</button></form></details>'+
+    '<div class="load-bar" id="lockLoad" hidden><div class="load-bar-head"><span class="mono" id="lockProgTxt"></span></div><div class="progress-line"><span id="lockProgBar" style="width:15%"></span></div></div>'+
+    '<p class="lock-err" id="signErr" role="alert">'+esc(o.msg||"")+'</p>'+
+    (o.dismissable&&T?'<button type="button" class="link-btn sign-later" data-sign-later>'+esc(invite?U("先看看公开行程"):U("先不登录"))+'</button>':'')+
+  '</div>';
+  box.onclick=function(e){
+    if(e.target===box&&o.dismissable&&T){closeSignIn();return;}
+    if(e.target.closest("[data-sign-later]")){closeSignIn();return;}
+    if(e.target.closest("[data-sign-out]")){serverLogout();setSession(null);showSignIn(o);return;}
+    var cpb=e.target.closest("[data-sign-copy]");
+    if(cpb){var url=PENDING_INVITE?inviteUrl(PENDING_INVITE):shareUrl();copyText(url,function(ok){cpb.textContent=ok?U("已复制"):url;});}
+  };
+  authOptions().then(function(opt){
+    var g=$("signGoogle"),dv=$("signDev"),cd=$("signCode");
+    if(dv&&opt.dev)dv.hidden=false;
+    if(cd&&opt.legacy&&!invite)cd.hidden=false;
+    if(!g||IN_APP)return;
+    if(!opt.google){g.hidden=true;if(!opt.dev&&!opt.legacy)signInErr(U("这个服务器还没有开启 Google 登录。"));return;}
+    loadGsi().then(function(){
+      google.accounts.id.initialize({client_id:opt.google,callback:function(r){signInWith("/api/auth/google",{credential:r.credential});},ux_mode:"popup",itp_support:true,use_fedcm_for_button:true});
+      google.accounts.id.renderButton(g,{theme:"outline",size:"large",shape:"pill",text:"continue_with",locale:en()?"en":"zh_CN",width:Math.max(220,Math.min(340,(g.clientWidth||300)))});
+    },function(){signInErr(U("无法载入 Google 登录，请检查网络后重试。"));});
+  });
+  var dvf=$("signDev");
+  dvf.addEventListener("submit",function(e){e.preventDefault();var v=$("signDevIn").value.trim();if(v)signInWith("/api/auth/dev",{email:v});});
+  $("lockForm").addEventListener("submit",function(e){e.preventDefault();codeSignIn($("lockIn").value.trim());});
+  if(!o.dismissable){var fi=box.querySelector("button,input");if(fi)fi.focus({preventScroll:true});}
+}
+function signInWith(path,body){
+  signInErr("");signInBusy(true);
+  fetch(planApi()+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).then(function(r){
+    return r.json().catch(function(){return {};}).then(function(j){if(!r.ok){var e=httpErr(r.status);e.detail=j.detail;throw e;}return j;});
+  }).then(function(j){
+    setSession(j.token,j.user);ME=j;
+    return PENDING_INVITE?acceptInvite():j;
+  }).then(enterTrip,function(e){
+    signInBusy(false);signInErr((e&&e.detail)||U("无法连接行程服务器。"));
+  });
+}
+function acceptInvite(){
+  var tok=PENDING_INVITE;PENDING_INVITE="";
+  return apiJson("/api/invites/accept",{token:tok}).catch(function(e){
+    if(e.code===410)infoToast(U("邀请链接已失效，请向行程管理员要新的。"));
+    else if(e.code!==401)infoToast(e.detail||U("无法连接行程服务器。"));
+    if(e.code===401)throw e;
+    return apiJson("/api/me");
+  });
+}
+/* After signing in (and joining): load what this account may see. */
+function enterTrip(j){
+  ME=j;if(j.auth)AUTHOPT=j.auth;
+  if(j.access==="none"){
+    showSignIn({msg:U("你还不是这个行程的成员，请向行程管理员要邀请链接。")});return;
+  }
+  window.__NT_BACKEND_UP=true;PREVIEW_GUEST=false;
+  var ll=$("lockLoad"),lt=$("lockProgTxt"),lb=$("lockProgBar");
+  if(ll){ll.hidden=false;lt.textContent=U("正在载入行程…");}
+  return fetchPlan(0,function(g,n){if(lt)lt.textContent=U("正在载入行程…")+" "+kb(g,n);if(lb&&n)lb.style.width=Math.min(98,Math.round(g/n*100))+"%";}).then(function(p){
+    var wasUp=!!T;
+    closeSignIn();
+    document.documentElement.classList.remove("locked");
+    if(wasUp){
+      GINFO_OFF=false;GPHOTOS_OFF=false;
+      Object.keys(GINFO).forEach(function(k){if(!GINFO[k]||!Object.keys(GINFO[k]).length)delete GINFO[k];});
+      Object.keys(GPHOTOS).forEach(function(k){if(!GPHOTOS[k]||!GPHOTOS[k].length)delete GPHOTOS[k];});
+      morph(function(){applyPlan(p);});
+      applyAccessUI();
+      if(p.access==="member")loadVault();
+      document.dispatchEvent(new CustomEvent("trip:auth"));
+    }else{keepPlan(p);start(p);}
+    infoToast(p.access==="member"?U("欢迎，{n}",{n:firstName()}):U("已登录。你还不是这个行程的成员，需要邀请链接。"));
+  },function(){signInBusy(false);if(ll)ll.hidden=true;signInErr(U("无法连接行程服务器。"));});
+}
+/* The old shared access code, while the server still accepts it. */
+function codeSignIn(code){
+  if(!code)return;
+  signInErr("");signInBusy(true);
+  fetch(planApi()+"/api/check",{method:"POST",headers:{"X-Access-Code":code}}).then(function(r){
+    if(r.status===401){signInBusy(false);signInErr(U("访问码不正确。"));var i=$("lockIn");if(i)i.select();return;}
+    if(r.status===404){signInBusy(false);signInErr(U("找不到该行程，请检查链接或行程代号。"));return;}
+    if(!r.ok){signInBusy(false);signInErr(U("无法连接行程服务器。"));return;}
+    setAccessCode(code);
+    return enterTrip({access:"member"});
+  },function(){signInBusy(false);signInErr(U("无法连接行程服务器。"));});
+}
+window.tripSignIn=function(){showSignIn({dismissable:true});};
 var LOCALDEV=/^(\[::1\]|::1|localhost|127\.0\.0\.1)$/.test(location.hostname);
 var HAS_API_PARAM=!!new URLSearchParams(location.search).get("api");
 function planApi(){
@@ -5554,7 +5789,7 @@ function lockOut(){
     localStorage.removeItem(sk("nt-bk-vault"));
   }catch(e){}
   VAULT={};VAULT_EDIT="";
-  setAccessCode(null);
+  setAccessCode(null);setSession(null);
   document.dispatchEvent(new CustomEvent("trip:auth"));
   location.reload();
 }
@@ -5565,33 +5800,7 @@ document.addEventListener("click",function(e){
   if(!e.target.closest("[data-card-lang]"))return;
   store("nt-names",en()?"zh":"local");location.reload();
 });
-function showLock(msg){
-  var box=$("lock");if(!box){box=document.createElement("div");box.id="lock";box.className="lock";document.body.appendChild(box);}
-  document.documentElement.classList.add("locked");
-  var eye=CFG.lockEyebrow||(T&&T.titleEn)||U("私享行程链接");
-  var ttl=CFG.lockTitle||(T&&(en()&&T.titleEn?T.titleEn:T.title))||(CFG.activeSlug?CFG.activeSlug.toUpperCase():(en()?"Private Itinerary":"私享行程"));
-  box.innerHTML='<form class="lock-card" id="lockForm"><div class="card-top"><span class="eyebrow">'+esc(String(eye).toUpperCase())+'</span>'+cardLang()+'</div><h1>'+esc(ttl)+'</h1>'+
-    '<div class="lock-row"><input class="field" id="lockIn" type="text" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="'+esc(U("输入访问码"))+'" aria-label="'+esc(U("访问码"))+'" required>'+
-    '<button type="submit" class="btn-primary">'+esc(U("进入"))+'</button></div>'+
-    '<div class="load-bar" id="lockLoad" hidden><div class="load-bar-head"><span class="mono" id="lockProgTxt"></span></div><div class="progress-line"><span id="lockProgBar" style="width:15%"></span></div></div>'+
-    '<p class="lock-err" id="lockErr">'+esc(msg||"")+'</p></form>';
-  var inp=$("lockIn");inp.focus();
-  $("lockForm").addEventListener("submit",function(e){
-    e.preventDefault();var code=inp.value.trim(),er=$("lockErr"),ll=$("lockLoad"),lt=$("lockProgTxt"),lb=$("lockProgBar");
-    if(!code)return;
-    er.textContent="";ll.hidden=false;lt.textContent=U("验证中…");lb.style.width="25%";
-    fetch(planApi()+"/api/check",{method:"POST",headers:{"X-Access-Code":code}}).then(function(r){
-      if(r.status===401){ll.hidden=true;er.textContent=U("访问码不正确。");inp.select();return;}
-      if(r.status===404){ll.hidden=true;er.textContent=U("找不到该行程，请检查链接或行程代号。");return;}
-      if(r.status===403){ll.hidden=true;er.textContent=U("该行程尚未配置独立访问码。");return;}
-      if(!r.ok){ll.hidden=true;er.textContent=U("无法连接行程服务器。");return;}
-      setAccessCode(code);window.__NT_BACKEND_UP=true;lt.textContent=U("正在载入行程…");lb.style.width="45%";
-      return fetchPlan(0,function(g,n){lt.textContent=U("正在载入行程…")+" "+kb(g,n);if(n)lb.style.width=Math.min(98,Math.round(g/n*100))+"%";}).then(function(p){
-        keepPlan(p);box.remove();document.documentElement.classList.remove("locked");start(p);
-      },function(){ll.hidden=true;er.textContent=U("无法连接行程服务器。");});
-    },function(){ll.hidden=true;er.textContent=U("无法连接行程服务器。");});
-  });
-}
+function showLock(msg){showSignIn({msg:msg});}
 
 function start(p){
   ACCESS={role:p.access||"member",visibility:p.visibility||"private"};
@@ -5599,6 +5808,8 @@ function start(p){
   if(p.rev)PLAN={rev:p.rev,last:p.last,access:ACCESS.role,visibility:ACCESS.visibility,lean:!!p.lean};
   boot(p.trip);watchPlan();ensureEn(true);
   document.dispatchEvent(new CustomEvent("trip:auth"));
+  refreshMe();
+  if(PENDING_INVITE)showSignIn({invite:true,dismissable:true});
 }
 
 /* ---------- Trip List (Shown When `?trip=` Is Omitted) ----------
@@ -5679,11 +5890,13 @@ var PENDING_KEY="";
   parts.forEach(function(seg){
     if(/^key=/i.test(seg)){
       try{PENDING_KEY=decodeURIComponent(seg.slice(4)).trim();}catch(e){PENDING_KEY=seg.slice(4).trim();}
+    }else if(/^invite=/i.test(seg)){
+      try{PENDING_INVITE=decodeURIComponent(seg.slice(7)).trim();}catch(e){PENDING_INVITE=seg.slice(7).trim();}
     }else if(seg){
       keep.push(seg);
     }
   });
-  if(PENDING_KEY){
+  if(PENDING_KEY||PENDING_INVITE){
     var cleanHash=keep.length?("#"+keep.join("&")):"";
     try{history.replaceState(null,"",location.pathname+location.search+cleanHash);}catch(e){}
   }
@@ -5695,25 +5908,32 @@ function fetchProgress(g,n){
   if(br&&n)br.style.width=Math.min(96,Math.max(20,Math.round(g/n*100)))+"%";
 }
 function loadFromBackend(inviteExpired){
-  var hadCode=!!accessCode();
+  var hadCode=hasCreds();
   return fetchPlan(LOCALDEV?3500:0,fetchProgress).then(function(p){
     keepPlan(p);
     start(p);
     if(inviteExpired&&isGuest())infoToast(U("邀请链接已失效，当前以访客视图浏览"));
   }).catch(function(e){
     var strictAuth=!LOCALDEV||HAS_API_PARAM;
+    if(e.code===403&&sessionTok()&&strictAuth){
+      /* Signed in, but not on this private trip's member list. */
+      window.__NT_BACKEND_UP=false;
+      if(PENDING_INVITE)return acceptInvite().then(function(j){return j.access==="member"?loadFromBackend(false):showLock(U("你还不是这个行程的成员，请向行程管理员要邀请链接。"));},function(){showLock("");});
+      showLock(U("你还不是这个行程的成员，请向行程管理员要邀请链接。"));return;
+    }
     if((e.code===401||e.code===403)&&hadCode&&strictAuth){
-      setAccessCode(null);
+      if(sessionTok())infoToast(U("登录已过期，请重新登录。"));
+      setAccessCode(null);setSession(null);
       return fetchPlan(0,fetchProgress,"","").then(function(p){
         keepPlan(p);start(p);
       },function(e2){
         window.__NT_BACKEND_UP=false;
-        if(e2.code===401||e2.code===403){showLock(e2.code===403?U("该行程尚未配置独立访问码。"):"");return;}
+        if(e2.code===401||e2.code===403){showLock("");return;}
         var bm=$("bootMsg");if(bm)bm.textContent=U("无法连接行程服务器。");
       });
     }
     window.__NT_BACKEND_UP=false;
-    if((e.code===401||e.code===403)&&strictAuth){setAccessCode(null);showLock(e.code===403?U("该行程尚未配置独立访问码。"):"");return;}
+    if((e.code===401||e.code===403)&&strictAuth){setAccessCode(null);showLock("");return;}
     if(e.code===404&&strictAuth){showLock(U("找不到该行程，请检查链接或行程代号。"));return;}
     return publishedPlan().then(start).catch(function(e3){
       console.error(e3);
@@ -5724,10 +5944,10 @@ function loadFromBackend(inviteExpired){
 
 var kept=null;try{kept=JSON.parse(localStorage.getItem(sk("nt-plan")));}catch(e){}
 var HAS_CUSTOM_PLAN=!!(LOCALDEV&&new URLSearchParams(location.search).get("plan"));
-var hasSavedCode=!!accessCode();
+var hasSavedCode=hasCreds();
 var cacheMatchesTier=!!(kept&&kept.trip&&((hasSavedCode&&kept.access!=="public")||(!hasSavedCode&&kept.access==="public")));
 
-if(!planApi()||(LOCALDEV&&!HAS_API_PARAM&&(!hasSavedCode&&!PENDING_KEY||HAS_CUSTOM_PLAN))){
+if(!planApi()||(LOCALDEV&&!HAS_API_PARAM&&(!hasSavedCode&&!PENDING_KEY&&!PENDING_INVITE||HAS_CUSTOM_PLAN))){
   /* Standalone static JSON mode or local preview */
   window.__NT_BACKEND_UP=false;
   publishedPlan().then(start).catch(function(e){
@@ -5745,6 +5965,9 @@ if(!planApi()||(LOCALDEV&&!HAS_API_PARAM&&(!hasSavedCode&&!PENDING_KEY||HAS_CUST
   },function(){
     return loadFromBackend(false);
   });
+}else if(PENDING_INVITE&&sessionTok()){
+  /* Already signed in on this device: join straight away, then load what the trip now shows. */
+  acceptInvite().then(function(){return loadFromBackend(false);},function(){return loadFromBackend(false);});
 }else if(cacheMatchesTier){
   start(kept);
 }else{
