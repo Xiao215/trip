@@ -254,7 +254,14 @@ var UIEN={
   "同行人登录后可以看预订、账本，也能用行程助手。登录一次，这台设备之后都会记住你。":"People on the trip sign in to see bookings, the expense log and the trip assistant. You only need to do it once on this device.",
   "已登录：{e}":"Signed in as {e}","换个账号":"Use another account","请在浏览器中打开":"Open this page in your browser",
   "微信、Instagram 等 App 里的内置浏览器不支持 Google 登录。点右上角「…」选「在浏览器打开」，或者复制链接到 Safari / Chrome。":"Google sign-in doesn't work inside apps like WeChat or Instagram. Tap ··· and choose Open in browser, or copy the link into Safari or Chrome.",
-  "复制链接":"Copy link","隐私说明":"Privacy","复制下面的链接":"Copy the link below","测试登录":"Test sign-in","有访问码？":"Have an access code?","进入":"Enter",
+  "复制链接":"Copy link","连接失败":"Connection problem","暂时连不上行程服务器":"Can't reach the trip server",
+  "行程放在我们自己的小服务器上，这次没能连上。可能是：":"The trip lives on our own small server, and this time it didn't answer. Most likely:",
+  "服务器可能在重启或更新，通常一两分钟就好。":"The server is restarting or updating. This usually takes a minute or two.",
+  "浏览器插件（比如广告拦截）或 App 内置浏览器可能拦住了连接，换 Safari 或 Chrome 打开试试。":"A browser extension (like an ad blocker) or an app's built-in browser blocked the connection. Try opening the link in Safari or Chrome.",
+  "网络可能不稳定，换个网络或稍后再试。":"The network is unstable. Try another network, or try again later.",
+  "离线":"Offline","你现在没有联网":"You're offline","这台设备上还没有保存过这个行程。联网后页面会自动重新载入。":"This trip hasn't been saved on this device yet. The page will reload by itself once you're back online.",
+  "找不到行程":"Not found","找不到这个行程":"We couldn't find this trip","链接可能不完整，或者行程已经改名。请检查链接，或向发链接的人要一个新的。":"The link may be incomplete, or the trip was renamed. Check the link, or ask whoever sent it for a new one.",
+  "查看全部行程":"See all trips","重试":"Try again","隐私说明":"Privacy","复制下面的链接":"Copy the link below","测试登录":"Test sign-in","有访问码？":"Have an access code?","进入":"Enter",
   "先看看公开行程":"Just look at the itinerary","先不登录":"Not now","这个服务器还没有开启 Google 登录。":"Google sign-in isn't set up on this server yet.",
   "无法载入 Google 登录，请检查网络后重试。":"Couldn't load Google sign-in. Check your connection and try again.",
   "邀请链接已失效，请向行程管理员要新的。":"This invite link has expired. Ask the trip owner for a new one.",
@@ -5908,6 +5915,47 @@ function fetchProgress(g,n){
   if(bb)bb.textContent=kb(g,n);
   if(br&&n)br.style.width=Math.min(96,Math.max(20,Math.round(g/n*100)))+"%";
 }
+/* The trip couldn't load at all (no saved copy to fall back on): replace the loading bar and skeletons with a
+   plain explanation and a way out, so it doesn't look like it's still loading. Offline, it reloads by itself
+   once the connection is back. */
+var FAIL_IC={
+  cloud:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 2 20 20"/><path d="M5.78 5.78A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.31-.2"/><path d="M21.53 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7 7 0 0 0 9.5 5.06"/></svg>',
+  wifi:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h.01"/><path d="M8.5 16.43a5 5 0 0 1 7 0"/><path d="M5 12.86a10 10 0 0 1 5.17-2.69"/><path d="M19 12.86a10 10 0 0 0-2-1.43"/><path d="M2 8.82a15 15 0 0 1 4.18-2.65"/><path d="M22 8.82a15 15 0 0 0-11.29-3.76"/><path d="m2 2 20 20"/></svg>',
+  map:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.1 4.4 9 2 3 4.7v16.8L9 19l6 2.7 6-2.7V8.8"/><path d="M9 2v17M15 7v14.7"/><path d="m22 2-5 5M17 2l5 5"/></svg>'
+};
+function bootFail(code){
+  var bs=$("bootState");if(!bs)return;
+  var offline=navigator.onLine===false,missing=code===404;
+  var kind=missing?"missing":offline?"offline":"down";
+  document.documentElement.classList.add("boot-failed");
+  var why=kind==="down"?'<ul class="bf-why">'+
+      '<li>'+esc(U("服务器可能在重启或更新，通常一两分钟就好。"))+'</li>'+
+      '<li>'+esc(U("浏览器插件（比如广告拦截）或 App 内置浏览器可能拦住了连接，换 Safari 或 Chrome 打开试试。"))+'</li>'+
+      '<li>'+esc(U("网络可能不稳定，换个网络或稍后再试。"))+'</li>'+
+    '</ul>':'';
+  var t={
+    down:[FAIL_IC.cloud,U("连接失败"),U("暂时连不上行程服务器"),U("行程放在我们自己的小服务器上，这次没能连上。可能是：")],
+    offline:[FAIL_IC.wifi,U("离线"),U("你现在没有联网"),U("这台设备上还没有保存过这个行程。联网后页面会自动重新载入。")],
+    missing:[FAIL_IC.map,U("找不到行程"),U("找不到这个行程"),U("链接可能不完整，或者行程已经改名。请检查链接，或向发链接的人要一个新的。")]
+  }[kind];
+  bs.innerHTML='<div class="boot-fail bf-'+kind+'" role="alert">'+
+    '<span class="bf-ic">'+t[0]+'</span>'+
+    '<span class="eyebrow">'+esc(t[1])+'</span>'+
+    '<h2>'+esc(t[2])+'</h2>'+
+    '<p>'+esc(t[3])+'</p>'+why+
+    '<div class="bf-acts">'+
+      (missing?'<a class="btn-primary" href="./">'+esc(U("查看全部行程"))+'</a>'
+        :'<button type="button" class="btn-primary" data-bf-retry>'+esc(U("重试"))+'</button>')+
+      (kind==="down"?'<button type="button" class="btn-secondary" data-bf-copy>'+esc(U("复制链接"))+'</button>':'')+
+    '</div></div>';
+  bs.hidden=false;
+  bs.onclick=function(e){
+    if(e.target.closest("[data-bf-retry]")){var b=e.target.closest("[data-bf-retry]");b.disabled=true;b.textContent=U("载入中…");location.reload();return;}
+    var cp=e.target.closest("[data-bf-copy]");
+    if(cp)copyText(location.href,function(ok){cp.textContent=ok?U("已复制"):location.href;});
+  };
+  if(offline)addEventListener("online",function(){location.reload();},{once:true});
+}
 function loadFromBackend(inviteExpired){
   var hadCode=hasCreds();
   return fetchPlan(LOCALDEV?3500:0,fetchProgress).then(function(p){
@@ -5930,7 +5978,7 @@ function loadFromBackend(inviteExpired){
       },function(e2){
         window.__NT_BACKEND_UP=false;
         if(e2.code===401||e2.code===403){showLock("");return;}
-        var bm=$("bootMsg");if(bm)bm.textContent=U("无法连接行程服务器。");
+        bootFail(e2&&e2.code);
       });
     }
     window.__NT_BACKEND_UP=false;
@@ -5938,7 +5986,7 @@ function loadFromBackend(inviteExpired){
     if(e.code===404&&strictAuth){showLock(U("找不到该行程，请检查链接或行程代号。"));return;}
     return publishedPlan().then(start).catch(function(e3){
       console.error(e3);
-      var bm=$("bootMsg");if(bm)bm.textContent=e3&&e3.code===404?U("找不到该行程，请检查链接或行程代号。"):U("无法连接行程服务器。");
+      bootFail(e3&&e3.code);
     });
   });
 }
@@ -5953,7 +6001,7 @@ if(!planApi()||(LOCALDEV&&!HAS_API_PARAM&&(!hasSavedCode&&!PENDING_KEY&&!PENDING
   window.__NT_BACKEND_UP=false;
   publishedPlan().then(start).catch(function(e){
     console.error(e);
-    var bm=$("bootMsg");if(bm)bm.textContent=e&&e.code===404?U("找不到该行程，请检查链接或行程代号。"):U("无法连接行程服务器。");
+    bootFail(e&&e.code);
   });
 }else if(PENDING_KEY){
   fetch(planApi()+"/api/check",{method:"POST",headers:{"X-Access-Code":PENDING_KEY}}).then(function(r){

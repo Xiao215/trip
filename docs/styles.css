@@ -478,6 +478,43 @@ code {
   gap: 12px;
 }
 
+/* The trip couldn't load: a calm card instead of a loading bar that never finishes. */
+html.boot-failed .nav-tabs,
+html.boot-failed #askBtn,
+html.boot-failed #accessBox,
+html.boot-failed #curBox,
+html.boot-failed #mapCol { display: none !important; }
+html.boot-failed .app { grid-template-columns: minmax(0, 1fr); }
+.boot-fail {
+  width: min(520px, 100%);
+  margin: clamp(32px, 10vh, 96px) auto 0;
+  padding: 28px;
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--card-shadow);
+  animation: menuIn 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.boot-fail h2 { font-size: 22px; letter-spacing: -0.02em; }
+.boot-fail p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--text-dim); text-wrap: pretty; }
+.bf-ic {
+  width: 44px; height: 44px; margin-bottom: 6px;
+  display: grid; place-items: center;
+  border-radius: var(--radius);
+  background: var(--amber-soft); color: var(--amber);
+}
+.bf-offline .bf-ic { background: var(--fjord-soft); color: var(--fjord); }
+.bf-missing .bf-ic { background: var(--rose-soft); color: var(--rose); }
+.bf-ic svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.bf-why { margin: 2px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.bf-why li { position: relative; padding-left: 16px; font-size: 13.5px; line-height: 1.5; color: var(--text-dim); }
+.bf-why li::before { content: ""; position: absolute; left: 2px; top: 0.68em; width: 5px; height: 5px; border-radius: 50%; background: var(--text-faint); }
+.bf-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.bf-acts a { text-decoration: none; }
+
 .skeleton {
   background: var(--mat);
   border: 1px solid var(--hairline);
