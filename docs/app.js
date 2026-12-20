@@ -254,7 +254,7 @@ var UIEN={
   "同行人登录后可以看预订、账本，也能用行程助手。登录一次，这台设备之后都会记住你。":"People on the trip sign in to see bookings, the expense log and the trip assistant. You only need to do it once on this device.",
   "已登录：{e}":"Signed in as {e}","换个账号":"Use another account","请在浏览器中打开":"Open this page in your browser",
   "微信、Instagram 等 App 里的内置浏览器不支持 Google 登录。点右上角「…」选「在浏览器打开」，或者复制链接到 Safari / Chrome。":"Google sign-in doesn't work inside apps like WeChat or Instagram. Tap ··· and choose Open in browser, or copy the link into Safari or Chrome.",
-  "复制链接":"Copy link","复制下面的链接":"Copy the link below","测试登录":"Test sign-in","有访问码？":"Have an access code?","进入":"Enter",
+  "复制链接":"Copy link","隐私说明":"Privacy","复制下面的链接":"Copy the link below","测试登录":"Test sign-in","有访问码？":"Have an access code?","进入":"Enter",
   "先看看公开行程":"Just look at the itinerary","先不登录":"Not now","这个服务器还没有开启 Google 登录。":"Google sign-in isn't set up on this server yet.",
   "无法载入 Google 登录，请检查网络后重试。":"Couldn't load Google sign-in. Check your connection and try again.",
   "邀请链接已失效，请向行程管理员要新的。":"This invite link has expired. Ask the trip owner for a new one.",
@@ -5545,6 +5545,7 @@ function showSignIn(o){
     '<div class="load-bar" id="lockLoad" hidden><div class="load-bar-head"><span class="mono" id="lockProgTxt"></span></div><div class="progress-line"><span id="lockProgBar" style="width:15%"></span></div></div>'+
     '<p class="lock-err" id="signErr" role="alert">'+esc(o.msg||"")+'</p>'+
     (o.dismissable&&T?'<button type="button" class="link-btn sign-later" data-sign-later>'+esc(invite?U("先看看公开行程"):U("先不登录"))+'</button>':'')+
+    '<a class="sign-priv" href="privacy.html" target="_blank" rel="noopener">'+esc(U("隐私说明"))+'</a>'+
   '</div>';
   box.onclick=function(e){
     if(e.target===box&&o.dismissable&&T){closeSignIn();return;}

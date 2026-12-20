@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Privacy · Trip Planner</title>
+<meta name="description" content="What the trip planner keeps when you sign in, where it lives, and who can see it.">
+<meta name="theme-color" id="themeMeta" content="#eef2f5">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231F5678'/%3E%3Cpath d='M4 23l7-10 4 5 5-9 8 14z' fill='%23ffffff'/%3E%3Ccircle cx='23' cy='8' r='2.5' fill='%23F59E0B'/%3E%3C/svg%3E">
+<script>
+/* Same saved theme and language as the planner itself (nt-theme, nt-names). */
+(function(){
+  try{var t=JSON.parse(localStorage.getItem("nt-theme"));if(t==="dark"||t==="light"){document.documentElement.dataset.theme=t;document.getElementById("themeMeta").content=t==="dark"?"#0b1015":"#eef2f5";}}catch(e){}
+  try{if(JSON.parse(localStorage.getItem("nt-names"))==="zh")document.documentElement.lang="zh-Hans";}catch(e){}
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="tokens.css">
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--fjord); text-underline-offset: 2px; }
+:root[data-theme="dark"] a { color: var(--ice); }
+
+/* One language at a time: <span data-l="en"> / <span data-l="zh"> pairs. */
+html[lang="en"] [data-l="zh"], html[lang="zh-Hans"] [data-l="en"] { display: none !important; }
+
+.bar {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  height: var(--nav-h); padding: 0 max(16px, env(safe-area-inset-left));
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--hairline);
+}
+.brand { display: inline-flex; align-items: center; gap: 9px; color: var(--text); text-decoration: none; font-weight: 600; font-size: 14px; letter-spacing: -0.01em; }
+.brand svg { width: 24px; height: 24px; flex-shrink: 0; }
+.brand rect { fill: var(--fjord); }
+.brand path { fill: #fff; }
+.brand circle { fill: #f59e0b; }
+.tools { display: flex; gap: 6px; }
+.tool {
+  height: 32px; min-width: 32px; padding: 0 10px;
+  display: inline-grid; place-items: center;
+  border: 1px solid var(--hairline); border-radius: var(--radius);
+  background: var(--surface); color: var(--text);
+  font: 500 11px var(--mono); cursor: pointer;
+  transition: border-color var(--t-fast);
+}
+.tool:hover { border-color: var(--fjord); }
+.tool svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tool .sun { display: none; }
+:root[data-theme="dark"] .tool .sun { display: block; }
+:root[data-theme="dark"] .tool .moon { display: none; }
+
+main { width: min(720px, 100%); margin: 0 auto; padding: 44px 20px 72px; }
+
+.eyebrow { font: 500 11px/1.4 var(--mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-faint); }
+h1 { margin: 10px 0 0; font-size: clamp(30px, 6vw, 42px); font-weight: 600; line-height: 1.12; letter-spacing: -0.03em; text-wrap: balance; }
+.lede { margin: 14px 0 0; font-size: 17px; line-height: 1.55; color: var(--text-dim); max-width: 60ch; text-wrap: pretty; }
+.updated { margin-top: 14px; font: 400 11.5px var(--mono); color: var(--text-faint); }
+
+.glance {
+  margin-top: 32px;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;
+}
+.g {
+  padding: 16px; border: 1px solid var(--hairline); border-radius: var(--radius-lg);
+  background: var(--surface); box-shadow: var(--card-shadow);
+}
+.g-ic {
+  width: 30px; height: 30px; border-radius: var(--radius-sm);
+  display: grid; place-items: center; margin-bottom: 12px;
+}
+.g-ic svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.g:nth-child(1) .g-ic { background: var(--fjord-soft); color: var(--fjord); }
+.g:nth-child(2) .g-ic { background: var(--emerald-soft); color: var(--emerald); }
+.g:nth-child(3) .g-ic { background: var(--amber-soft); color: var(--amber); }
+.g b { display: block; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; }
+.g p { margin: 5px 0 0; font-size: 13px; line-height: 1.5; color: var(--text-dim); }
+
+.doc {
+  margin-top: 28px; padding: 6px 28px;
+  border: 1px solid var(--hairline); border-radius: var(--radius-lg);
+  background: var(--surface); box-shadow: var(--card-shadow);
+}
+section { padding: 24px 0; }
+section + section { border-top: 1px solid var(--hairline); }
+section h2 { margin: 6px 0 10px; font-size: 18px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.3; }
+section p { margin: 0 0 10px; color: var(--text-dim); text-wrap: pretty; }
+section p:last-child { margin-bottom: 0; }
+section strong { color: var(--text); font-weight: 600; }
+ul.dots { margin: 4px 0 12px; padding: 0; list-style: none; display: grid; gap: 8px; }
+ul.dots li { position: relative; padding-left: 18px; color: var(--text-dim); }
+ul.dots li::before { content: ""; position: absolute; left: 2px; top: 0.72em; width: 6px; height: 6px; border-radius: 50%; background: var(--fjord); opacity: 0.55; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 12px; }
+.chip { padding: 3px 9px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--hairline); font-size: 12.5px; color: var(--text); }
+
+.back { display: inline-flex; align-items: center; gap: 6px; margin-top: 28px; font-size: 14px; font-weight: 500; text-decoration: none; }
+.back:hover { text-decoration: underline; }
+
+@media (max-width: 640px) {
+  main { padding-top: 32px; }
+  .glance { grid-template-columns: 1fr; }
+  .g { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: start; }
+  .g-ic { margin: 0; grid-row: span 2; }
+  .doc { padding: 4px 18px; }
+}
+@media print {
+  .bar, .back { display: none; }
+  body { background: #fff; }
+  .g, .doc { box-shadow: none; }
+}
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <a class="brand" href="./" aria-label="Trip planner">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7"/><path d="M4 23l7-10 4 5 5-9 8 14z"/><circle cx="23" cy="8" r="2.5"/></svg>
+    <span>Trip</span>
+  </a>
+  <div class="tools">
+    <button type="button" class="tool" id="langBtn"><span data-l="en">中文</span><span data-l="zh">EN</span></button>
+    <button type="button" class="tool" id="themeBtn" aria-label="Switch theme">
+      <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+      <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+    </button>
+  </div>
+</header>
+
+<main>
+  <div class="eyebrow"><span data-l="en">Privacy</span><span data-l="zh">隐私说明</span></div>
+  <h1><span data-l="en">What we keep, and who sees it</span><span data-l="zh">我们保存什么、谁能看到</span></h1>
+  <p class="lede">
+    <span data-l="en">This is a small trip planner run by one person for a group of friends traveling together. It isn't a business, it has no ads, and it doesn't track you. Here's everything it does with your information.</span>
+    <span data-l="zh">这是一个人为一起旅行的朋友们做的小行程网站。不是商业产品，没有广告，也不追踪你。下面是它对你的信息做的全部事情。</span>
+  </p>
+  <div class="updated"><span data-l="en">Last updated December 20, 2026</span><span data-l="zh">更新于 2026 年 12 月 20 日</span></div>
+
+  <div class="glance">
+    <div class="g">
+      <span class="g-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></span>
+      <b><span data-l="en">Just looking? Nothing kept.</span><span data-l="zh">只是看看？什么都不存</span></b>
+      <p><span data-l="en">The shared itinerary needs no account, and nothing about you is saved.</span><span data-l="zh">公开行程不用登录，也不会保存你的任何信息。</span></p>
+    </div>
+    <div class="g">
+      <span class="g-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
+      <b><span data-l="en">Only the group sees trip details</span><span data-l="zh">行程细节只给同行人看</span></b>
+      <p><span data-l="en">Bookings, receipts, files and the expense log are for trip members only.</span><span data-l="zh">预订、收据、文件和账本只有同行人能看到。</span></p>
+    </div>
+    <div class="g">
+      <span class="g-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg></span>
+      <b><span data-l="en">Never sold or shared</span><span data-l="zh">绝不出售或分享</span></b>
+      <p><span data-l="en">No ads, no analytics, no tracking cookies. Ever.</span><span data-l="zh">没有广告、没有统计分析、没有追踪 Cookie。</span></p>
+    </div>
+  </div>
+
+  <div class="doc">
+    <section>
+      <div class="eyebrow">01</div>
+      <h2><span data-l="en">When you sign in with Google</span><span data-l="zh">用 Google 登录时</span></h2>
+      <p><span data-l="en">Google tells us only these things about you, and we ask for nothing else (no contacts, files, calendar or mail):</span><span data-l="zh">Google 只告诉我们下面这些，我们不会要别的（不会读你的通讯录、文件、日历或邮件）：</span></p>
+      <div class="chips">
+        <span class="chip"><span data-l="en">Name</span><span data-l="zh">名字</span></span>
+        <span class="chip"><span data-l="en">Email address</span><span data-l="zh">邮箱</span></span>
+        <span class="chip"><span data-l="en">Profile photo</span><span data-l="zh">头像</span></span>
+        <span class="chip"><span data-l="en">Google account ID</span><span data-l="zh">Google 账号 ID</span></span>
+      </div>
+      <p><span data-l="en">We use them to recognize you, check that you're on a trip's member list, show your name and photo in the top bar, and put your name on the expenses you log and the plan changes you approve.</span><span data-l="zh">这些只用来认出你、确认你在行程成员名单里、在顶栏显示你的名字和头像，以及在你记的账和你确认的行程修改上写上你的名字。</span></p>
+      <p><span data-l="en">After you sign in, your browser keeps a login token so you stay signed in. The server keeps only a scrambled (hashed) copy of it. A login ends when you sign out, or after 90 days without using it.</span><span data-l="zh">登录后，浏览器会保存一个登录凭证，这样你不用每次重新登录。服务器上只存它加密（哈希）后的副本。退出登录，或 90 天没用过，凭证就失效。</span></p>
+    </section>
+
+    <section>
+      <div class="eyebrow">02</div>
+      <h2><span data-l="en">What trip members add</span><span data-l="zh">同行人自己添加的内容</span></h2>
+      <p><span data-l="en">People on a trip can add things to it:</span><span data-l="zh">同行人可以往行程里加：</span></p>
+      <ul class="dots">
+        <li><span data-l="en">Expenses in the shared ledger, and receipt photos</span><span data-l="zh">共享账本里的开销和收据照片</span></li>
+        <li><span data-l="en">Booking details: confirmation numbers, addresses, check-in codes, notes</span><span data-l="zh">预订详情：确认号、地址、入住密码、备注</span></li>
+        <li><span data-l="en">Uploaded files such as booking PDFs and tickets</span><span data-l="zh">上传的文件，比如预订 PDF 和票</span></li>
+        <li><span data-l="en">Questions to the trip assistant</span><span data-l="zh">问行程助手的问题</span></li>
+      </ul>
+      <p><span data-l="en"><strong>Only that trip's members can see these.</strong> Someone with the public link sees the route and daily plan, never bookings, files or money.</span><span data-l="zh"><strong>这些只有该行程的成员能看到。</strong>拿到公开链接的人只能看到路线和每天的安排，看不到预订、文件和账目。</span></p>
+    </section>
+
+    <section>
+      <div class="eyebrow">03</div>
+      <h2><span data-l="en">Where it's stored</span><span data-l="zh">存在哪里</span></h2>
+      <p><span data-l="en">Everything lives on a small private server run by the trip organizer, with a private backup. None of it goes into the website's public code on GitHub.</span><span data-l="zh">所有内容都存在行程组织者自己的一台小型私人服务器上，并有一份私人备份。这些内容都不会进入网站在 GitHub 上公开的代码。</span></p>
+      <p><span data-l="en">Your browser also remembers your settings (language, theme, currency) and a copy of the trip so it still opens offline. That stays on your device.</span><span data-l="zh">你的浏览器还会记住你的设置（语言、主题、货币）和一份行程副本，方便离线打开。这些只留在你的设备上。</span></p>
+    </section>
+
+    <section>
+      <div class="eyebrow">04</div>
+      <h2><span data-l="en">Services the page uses</span><span data-l="zh">网页用到的外部服务</span></h2>
+      <p><span data-l="en">Like any website, the page loads a few things from other services. They see a normal web request from your device, just as they would on any other site:</span><span data-l="zh">和其他网站一样，页面会从几个外部服务加载内容。它们看到的只是你设备发出的普通网页请求：</span></p>
+      <ul class="dots">
+        <li><span data-l="en"><strong>Google</strong>: sign-in, fonts and place photos</span><span data-l="zh"><strong>Google</strong>：登录、字体和地点照片</span></li>
+        <li><span data-l="en"><strong>Open-Meteo</strong>: weather forecasts</span><span data-l="zh"><strong>Open-Meteo</strong>：天气预报</span></li>
+        <li><span data-l="en"><strong>Map tiles, Wikimedia and Unsplash</strong>: maps and photos</span><span data-l="zh"><strong>地图瓦片、Wikimedia 和 Unsplash</strong>：地图和照片</span></li>
+      </ul>
+      <p><span data-l="en">The trip assistant answers using <strong>Anthropic's Claude</strong>. When a member asks it something, the question, any attached photo and the relevant parts of the trip are sent to Claude to get the answer. It may also search the web for the question.</span><span data-l="zh">行程助手由 <strong>Anthropic 的 Claude</strong> 回答。同行人提问时，问题、附带的照片和行程里相关的部分会发给 Claude 来生成回答。它也可能为这个问题上网搜索。</span></p>
+    </section>
+
+    <section>
+      <div class="eyebrow">05</div>
+      <h2><span data-l="en">Your choices</span><span data-l="zh">你可以怎么做</span></h2>
+      <ul class="dots">
+        <li><span data-l="en"><strong>Sign out</strong> from the menu under your name in the top bar. That ends the login on this device.</span><span data-l="zh">在顶栏你的名字下的菜单里<strong>退出登录</strong>，这台设备上的登录就结束了。</span></li>
+        <li><span data-l="en"><strong>Ask to be removed.</strong> Tell the trip organizer and they'll delete your account and take you off the trip.</span><span data-l="zh"><strong>要求删除。</strong>告诉行程组织者，他们会删除你的账号并把你移出行程。</span></li>
+        <li><span data-l="en"><strong>Revoke access in Google</strong> at <a href="https://myaccount.google.com/connections" rel="noopener">myaccount.google.com/connections</a>.</span><span data-l="zh">在 <a href="https://myaccount.google.com/connections" rel="noopener">myaccount.google.com/connections</a> <strong>取消对本网站的授权</strong>。</span></li>
+      </ul>
+    </section>
+
+    <section>
+      <div class="eyebrow">06</div>
+      <h2><span data-l="en">Questions</span><span data-l="zh">有问题？</span></h2>
+      <p><span data-l="en">Ask the trip organizer directly, or open an issue on the project's <a href="https://github.com/Xiao215/trip/issues" rel="noopener">GitHub page</a>. If this page changes, the date at the top changes with it.</span><span data-l="zh">直接问行程组织者，或在项目的 <a href="https://github.com/Xiao215/trip/issues" rel="noopener">GitHub 页面</a>提问。这份说明有改动时，顶部的日期也会更新。</span></p>
+    </section>
+  </div>
+
+  <a class="back" href="./"><span aria-hidden="true">←</span><span data-l="en">Back to the trip planner</span><span data-l="zh">回到行程</span></a>
+</main>
+
+<script>
+(function(){
+  var root=document.documentElement;
+  function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+  document.getElementById("langBtn").addEventListener("click",function(){
+    var zh=root.lang!=="zh-Hans";root.lang=zh?"zh-Hans":"en";save("nt-names",zh?"zh":"local");
+  });
+  document.getElementById("themeBtn").addEventListener("click",function(){
+    var d=root.dataset.theme!=="dark";root.dataset.theme=d?"dark":"light";
+    document.getElementById("themeMeta").content=d?"#0b1015":"#eef2f5";save("nt-theme",d?"dark":"light");
+  });
+  /* Back link keeps you on the trip you came from. */
+  try{var r=document.referrer&&new URL(document.referrer);if(r&&r.origin===location.origin&&r.search){document.querySelectorAll('a[href="./"]').forEach(function(a){a.href="./"+r.search+"#all";});}}catch(e){}
+})();
+</script>
+</body>
+</html>
