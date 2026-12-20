@@ -132,15 +132,15 @@ For a neighbourhood you'll walk around in no fixed order, use one `wander` entry
 
 ```json
 {"t": "wander", "name": "闲逛 Alfama 和 Graça", "start": "14:30", "end": "19:10", "body": "…", "tips": ["…"],
- "picks": [{"place": "portas_sol", "tier": 1, "why": "…"},
-           {"place": "feira_ladra", "tier": 2, "days": ["Tue", "Sat"], "hours": "09:00-18:00"}]}
+ "picks": [{"place": "portas_sol", "why": "…"},
+           {"place": "feira_ladra", "days": ["Tue", "Sat"], "hours": "09:00-18:00"}]}
 ```
 
 - `start` and `end` are the free time. The next stop with a start time is where you have to be after it.
 - `place` (*optional*) is the area itself, e.g. the old town: its photos lead the block, followed by one photo from each pick.
-- `picks` are the places worth passing. `tier` is 1 (don't miss), 2 (worth a detour, the default) or 3 (if you pass by). `why` is one line on why it's worth it.
+- `picks` are the places worth passing, all equal, listed in a sensible walking order from where you arrive to where you leave. `why` is one line on why it's worth it.
 - `days` lists the only weekdays it's on (`Mon` … `Sun`). `hours` is when it's open, as `"HH:MM-HH:MM"`.
-- The page draws an area around the picks instead of a route. Out on the day, it sorts them by walking time from where you are and says when to leave for the next stop. Members can tick off what they've seen, and everyone on the trip sees the ticks.
+- The page puts the picks on the timeline in that order, with the walk between them, and the map draws a light dashed loop through them over a faint area. Out on the day, it sorts them by walking time from where you are and says when to leave for the next stop. Members can tick off what they've seen, and everyone on the trip sees the ticks.
 
 ### Optional extras on a day
 

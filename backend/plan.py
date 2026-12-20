@@ -51,7 +51,7 @@ EXTRA = {
         # free time to wander (t: "wander"): the places worth passing, see check() and TRIP_FORMAT.md
         "picks": {"list"},
     },
-    "/days/[]/segs/[]/picks/[]": {"tier": {"num"}, "why": {"str"}, "days": {"list"}, "hours": {"str"}, "name": {"str"}},
+    "/days/[]/segs/[]/picks/[]": {"why": {"str"}, "days": {"list"}, "hours": {"str"}, "name": {"str"}},
     "/days/[]/options/[]": {"geom": {"str"}, "trail": {"list"}, "private": {"dict"}},
     "/places/{}": {"story": {"list"}, "guide": {"list"}, "guideSrc": {"list"}, "gid": {"str"}, "isCity": {"bool"}, "utility": {"bool"}, "code": {"str"}, "c": {"str"}, "tagline": {"str"},
                     "era": {"list"}, "look": {"list"}, "hook": {"str"}, "rules": {"list"}, "notice": {"str"}, "safety": {"list"}, "private": {"dict"}},
@@ -61,7 +61,7 @@ EXTRA = {
 }
 # fields that may be left out even where every record so far has them: a photo from Wikimedia Commons has a
 # license and no author_link (that one is Unsplash's photographer page)
-OPTIONAL = {"/places/{}/photos/[]": {"author_link"}, "/days/[]/segs/[]/picks/[]": {"tier", "why", "days", "hours", "name"}}
+OPTIONAL = {"/places/{}/photos/[]": {"author_link"}, "/days/[]/segs/[]/picks/[]": {"why", "days", "hours", "name"}}
 SEG_TYPES = {"stop", "move", "wander"}
 WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 HOURS = re.compile(r"^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-4]):[0-5]\d$")
@@ -81,7 +81,7 @@ FIELD = {
     "local": ("当地名", "Local name"), "en": ("英文名", "English name"), "ll": ("坐标", "Coordinates"), "photos": ("照片", "Photos"), "license": ("授权", "License"),
     "options": ("可选", "Optional"), "after": ("放在哪站后面", "After stop"), "why": ("为什么没排", "Why not planned"),
     "in": ("怎么过去", "Getting there"), "out": ("怎么回来", "Getting back"),
-    "group": ("步行路线", "Walk"), "picks": ("值得一逛", "Worth passing"), "tier": ("重要程度", "Priority"), "story": ("背景和小知识", "Background & fun facts"),
+    "group": ("步行路线", "Walk"), "picks": ("值得一逛", "Worth passing"), "story": ("背景和小知识", "Background & fun facts"),
     "guide": ("深度专页", "Deep dive"), "guideSrc": ("深度专页资料来源", "Deep-dive sources"), "geom": ("轨迹", "Geometry"),
     "era": ("一分钟时间线", "Timeline"), "look": ("现场看点", "What to look for"), "hook": ("一句话亮点", "Hook"),
     "rules": ("规矩", "House rules"), "notice": ("出发前确认", "Check before going"), "safety": ("安全提示", "Safety"),
@@ -236,8 +236,8 @@ def check(trip: dict, shape: dict) -> list[str]:
 
 
 def check_wander(sg: dict, w: str, places: dict) -> list[str]:
-    """Free time to wander: {t: "wander", name, start, end, place? (the area, for its photos), body?, tips?, picks: [{place, tier? 1-3, why?, days? ["Sat"],
-    hours? "10:00-18:00"}]}. The page draws an area around the picks instead of a route."""
+    """Free time to wander: {t: "wander", name, start, end, place? (the area, for its photos), body?, tips?, picks: [{place, why?, days? ["Sat"],
+    hours? "10:00-18:00"}]}. The picks' order is the suggested walking order; the page draws a loose loop through them."""
     errors = []
     if not sg.get("name"):
         errors.append(f"{w}: missing name")
@@ -259,8 +259,6 @@ def check_wander(sg: dict, w: str, places: dict) -> list[str]:
         elif pk["place"] in seen:
             errors.append(f"{pw}/place: {pk['place']} is listed twice")
         seen.add(pk.get("place"))
-        if "tier" in pk and pk["tier"] not in (1, 2, 3):
-            errors.append(f"{pw}/tier: 1 (don't miss), 2 (worth a detour) or 3 (if you pass by)")
         if "days" in pk and (not isinstance(pk["days"], list) or any(x not in WEEKDAYS for x in pk["days"])):
             errors.append(f"{pw}/days: a list of {', '.join(WEEKDAYS)}")
         if "hours" in pk and not (isinstance(pk["hours"], str) and HOURS.match(pk["hours"])):

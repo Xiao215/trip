@@ -267,7 +267,8 @@ var UIEN={
   "上传失败，请稍后重试。":"Upload failed. Please try again.","保存失败，请检查网络连接。":"Save failed. Check your connection.",
   "打开凭证失败。":"Could not open attachment.","确定删除凭证「{n}」？":"Delete attachment “{n}”?",
   "{n} 份凭证":"{n} file(s)",
-  "自由闲逛":"Free to wander","自由时间":"free","{n} 处可逛":"{n} places","必去":"Don't miss","值得绕路":"Worth a detour","路过就看":"If you pass by",
+  "自由闲逛":"Free to wander","自由时间":"free","{n} 处可逛":"{n} places","从 {p} 出发":"Start at {p}","回到 {p}":"Back to {p}","最后到 {p}":"Finish at {p}",
+  "步行约 {t}":"~{t} walking","可逛约 {t}":"~{t} to linger","建议顺序，随意调整":"Suggested order, change it as you go","步行 {t} · {k}":"{t} walk · {k}",
   "离我最近":"Near me","已看 {a} / {b}":"{a} of {b} seen","看过了":"Seen it","{w} 看过 · {t}":"{w} saw it · {t}","看过 · {t}":"Seen · {t}",
   "{t} 前到 {p}":"Be at {p} by {t}","自由时间到 {t}":"Free until {t}","自由时间到 {t} · 还剩 {f}":"Free until {t} · {f} left","{t} 前到 {p}，从这里走 {m} 分钟":"Be at {p} by {t}. It's a {m} min walk from here.",
   "现在就出发去 {p}，走 {m} 分钟":"Leave for {p} now. It's a {m} min walk.","{t} 出发去 {p}（走 {m} 分钟）· 还剩 {f}":"Leave for {p} by {t} ({m} min walk) · {f} free",
@@ -2457,18 +2458,51 @@ function optRow(o,k){
 
 /* ---------- Free Time to Wander (t:"wander") ----------
    A neighbourhood walk has no route to follow: it's an area, some free time and the places worth passing.
-   The row reads like a ticket (free time · length · how many places); opened, it lists the places by tier
-   (don't miss, worth a detour, if you pass by) and the map shades the area around them instead of drawing a
-   line. "Near me" sorts the same places by walking time from where you are and works out when to leave for
-   the next stop with a time. Members tick off what they've seen (shared through /api/seen). */
-var WTIER={1:"必去",2:"值得绕路",3:"路过就看"},WALK_MPM=70,WALK_DETOUR=1.3;
+   The row reads like a ticket (free time · places · loop length); opened, the places sit on the timeline's
+   spine in a suggested order with the walk between them, like a walking route without the clock, and the
+   map draws a light dashed loop through them over a faint area. "Near me" sorts the same places by walking
+   time from where you are and works out when to leave for the next stop with a time. Members tick off what
+   they've seen (shared through /api/seen). */
+var WALK_MPM=70,WALK_DETOUR=1.3;
 var NEAR={on:false,pos:null,err:"",watch:null,painted:null};
 var SEEN=store("nt-seen")||{},SEENQ=store("nt-seen-q")||[],seenAt=0;
 var TICK_SVG='<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg>';
 var ARROW_SVG='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4"/></svg>';
-function pickTier(p){return p.tier===1||p.tier===3?p.tier:2;}
 function pickName(p){return p.name||"[["+p.place+"]]";}
 function walkMin(a,b){return Math.max(1,Math.round(km(a,b)*1000*WALK_DETOUR/WALK_MPM));}
+function walkKmOf(a,b){return Math.max(0.1,Math.round(km(a,b)*WALK_DETOUR*10)/10);}
+/* Where the loop starts and ends: the place you arrive at (the stop before, or where the move before ends)
+   and the one you leave from (the stop after, or where the move after starts). */
+function wanderFrom(D,s){
+  var pv=D.segs[s.i-1];
+  if(!pv){
+    /* First thing in the day: you set out from last night's bed. */
+    var k=T.days.indexOf(D),pd=k>0?T.days[k-1]:null,st=pd?pd.segs.filter(function(x){return x.t==="stop"&&x.kind==="stay";}):[];
+    pv=st[st.length-1];if(!pv)return null;
+  }
+  var id=pv.t==="stop"?pv.place:pv.t==="move"&&pv.path?pv.path[pv.path.length-1]:null;
+  return typeof id==="string"&&N[id]?id:null;
+}
+function wanderTo(D,s){
+  var nx=D.segs[s.i+1];if(!nx)return null;
+  var id=nx.t==="stop"?nx.place:nx.t==="move"&&nx.path?nx.path[0]:null;
+  return typeof id==="string"&&N[id]?id:null;
+}
+/* The suggested loop: start, the places in the plan's order, end; with the walk on each leg. */
+function wanderRoute(D,s){
+  if(s._route&&s._route.d===D.date)return s._route;
+  var from=wanderFrom(D,s),to=wanderTo(D,s),stops=[];
+  (s.picks||[]).forEach(function(p){if(N[p.place])stops.push({pick:p,place:p.place});});
+  /* No separate start or finish when the first or last place already is it. */
+  if(from&&!(stops[0]&&stops[0].place===from))stops.unshift({end:"from",place:from});
+  if(to&&!(stops.length&&stops[stops.length-1].place===to))stops.push({end:"to",place:to});
+  var legs=[],tk=0,tm=0;
+  for(var j=1;j<stops.length;j++){
+    var a=N[stops[j-1].place],b=N[stops[j].place],m=stops[j-1].place===stops[j].place?0:walkMin(a,b),k=m?walkKmOf(a,b):0;
+    legs.push({m:m,k:k});tk+=k;tm+=m;
+  }
+  return (s._route={d:D.date,from:from,to:to,stops:stops,legs:legs,km:Math.round(tk*10)/10,mins:tm,pts:stops.map(function(x){return N[x.place];})});
+}
 function bearing(a,b){var k=Math.cos((a[0]+b[0])/2*Math.PI/180);return Math.atan2((b[1]-a[1])*k,b[0]-a[0])*180/Math.PI;}
 function wkList(days){return days.map(function(d){var i=WKEN.indexOf(d);return en()?d:WK[i];}).join(en()?", ":"、");}
 function pickOffDay(p,date){return !!(p.days&&p.days.length&&p.days.indexOf(WKEN[wkday(date)])<0);}
@@ -2575,8 +2609,10 @@ function wanderAnchor(D,s){
   return '<div class="wd-anchor'+(free<15?' warn':'')+'">'+svgIc("clock")+'<span>'+
     esc(free<=0?U("现在就出发去 {p}，走 {m} 分钟",{p:nm,m:w}):U("{t} 出发去 {p}（走 {m} 分钟）· 还剩 {f}",{t:fmt(leave),p:nm,m:w,f:hmS(free)}))+'</span></div>';
 }
-function pickLi(p,s,near){
-  var D=day(),key=seenKey(p),seen=SEEN[key],tier=pickTier(p),off=pickOffDay(p,D.date);
+/* One place on the spine: number (or, near me, an arrow pointing at it), name, why, and today's notes; a
+   round tick for seen. Near me, the stub gives the walk from where you are. */
+function pickLi(p,s,n,near){
+  var D=day(),key=seenKey(p),seen=SEEN[key],off=pickOffDay(p,D.date);
   var now=liveDate()===state.date?nowIn(tzOf(state.date)).mins:null,op=off?null:pickOpen(p,near?now:null);
   var meta=[];
   if(p.why)meta.push('<span>'+tx(p.why)+'</span>');
@@ -2584,15 +2620,26 @@ function pickLi(p,s,near){
   else if(p.days&&p.days.length)meta.push('<span>'+esc(U("只在 {d}",{d:wkList(p.days)}))+'</span>');
   if(op)meta.push('<span class="'+(op.bad?"bad":op.warn?"warn":"")+'">'+esc(op.t)+'</span>');
   if(seen)meta.push('<span class="ok">'+esc(seen.by?U("{w} 看过 · {t}",{w:seen.by,t:clockOf(seen.at)}):U("看过 · {t}",{t:clockOf(seen.at)}))+'</span>');
-  var ll=N[p.place],lead;
-  if(near&&ll){lead='<span class="wd-arr" style="--r:'+Math.round(bearing(NEAR.pos,ll))+'deg">'+ARROW_SVG+'</span>';}
-  else lead='<span class="wd-dot t'+tier+'" title="'+esc(U(WTIER[tier]))+'"></span>';
-  var dist="";
-  if(near&&ll){var d=km(NEAR.pos,ll);dist='<span class="wd-min m-num">'+(d>3?esc((Math.round(d*10)/10)+" km"):walkMin(NEAR.pos,ll)+"′<small>"+esc(U("步行"))+"</small>")+'</span>';}
-  return '<li class="wd-pick t'+tier+(seen?" seen":"")+(off||(op&&op.bad)?" off":"")+'" data-pick="'+esc(p.place)+'">'+
-    (canTick()?'<button type="button" class="wd-tick" data-tick="'+esc(key)+'" aria-pressed="'+!!seen+'" title="'+esc(U("看过了"))+'" aria-label="'+esc(U("看过了"))+'">'+TICK_SVG+'</button>':'')+
-    lead+'<div class="wd-txt"><div class="wd-n">'+tx(pickName(p))+'</div>'+(meta.length?'<div class="wd-why">'+meta.join('<span class="sep"> · </span>')+'</div>':'')+'</div>'+
-    dist+(ll?'<a class="wd-go" target="_blank" rel="noopener" href="'+esc(gPlace(p.place))+'" title="'+esc(U("在 Google 地图打开"))+'" aria-label="'+esc(U("在 Google 地图打开"))+'">'+ICON.map+'</a>':'')+'</li>';
+  var ll=N[p.place],badge,stub="";
+  if(near&&ll){
+    badge='<span class="num wd-arr" style="--r:'+Math.round(bearing(NEAR.pos,ll))+'deg">'+ARROW_SVG+'</span>';
+    var d=km(NEAR.pos,ll);
+    stub='<span class="tk-stub"><b class="tk-fig"><span class="m-num">'+(d>3?esc((Math.round(d*10)/10)+" km"):walkMin(NEAR.pos,ll)+"′")+'</span></b><small>'+esc(U("步行"))+'</small></span>';
+  }else badge='<span class="num">'+n+'</span>';
+  var tick=canTick()?'<button type="button" class="wd-tick" data-tick="'+esc(key)+'" aria-pressed="'+!!seen+'" title="'+esc(U("看过了"))+'" aria-label="'+esc(U("看过了"))+'">'+TICK_SVG+'</button>':'';
+  return '<li class="wd-pick'+(seen?" seen":"")+(off||(op&&op.bad)?" off":"")+'" data-pick="'+esc(p.place)+'">'+
+    '<div class="row tkr"><span class="t"></span>'+badge+
+    '<span class="tk'+(stub?'':' nostub')+'"><span class="tk-m'+(tick?' has-tick':'')+'"><span class="n">'+tx(pickName(p))+'</span>'+
+      (meta.length?'<span class="tk-d">'+meta.join('<span class="sep"> · </span>')+'</span>':'')+tick+'</span>'+stub+'</span></div></li>';
+}
+function legLi(l){
+  return '<li class="mv-li wd-leg" data-m="walk"><div class="row move"><span class="t"></span><span class="mv-ic">'+ICON.walk+'</span>'+
+    '<span class="n"><span class="mv-meta">'+esc(U("步行 {t} · {k}",{t:hmS(l.m),k:l.k+" km"}))+'</span></span></div></li>';
+}
+function endLi(x,r){
+  var nm=plain("[["+x.place+"]]"),txt=x.end==="from"?U("从 {p} 出发",{p:nm}):(r.from===x.place?U("回到 {p}",{p:nm}):U("最后到 {p}",{p:nm}));
+  return '<li class="wd-end"><div class="row"><span class="t"></span><span class="num wd-endc">'+(x.end==="from"?"↗":"↘")+'</span>'+
+    '<span class="tk nostub"><span class="tk-m"><span class="n">'+esc(txt)+'</span></span></span></div></li>';
 }
 function clockOf(ms){try{return new Intl.DateTimeFormat("en-GB",{timeZone:tzOf(state.date),hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(ms));}catch(e){return "";}}
 /* Photos for the block: the area's own place first (a few), then one from each place worth passing. */
@@ -2607,10 +2654,13 @@ function wanderPhotos(s){
 }
 function wanderBody(s){
   var D=day(),picks=s.picks||[],near=NEAR.on&&!!NEAR.pos,h="",phs=wanderPhotos(s);
+  var r=wanderRoute(D,s),span=dur(s),left=span&&r.mins?span-r.mins:0;
+  h+='<div class="wd-head">';
   if(phs.length)h+='<div class="wd-photos">'+photoGrid(phs.map(function(x){return x.ph;}))+'</div>';
   if(s.body)h+='<p class="wd-body">'+tx(s.body)+'</p>';
   var n=picks.filter(function(p){return SEEN[seenKey(p)];}).length;
   h+='<div class="wd-bar"><button type="button" class="wd-near" aria-pressed="'+NEAR.on+'">'+svgIc("pin")+'<span>'+esc(U("离我最近"))+'</span></button>'+
+    '<span class="wd-chip">'+esc(U("建议顺序，随意调整"))+'</span>'+(left>=10?'<span class="wd-chip">'+esc(U("可逛约 {t}",{t:hmS(left)}))+'</span>':'')+
     (canTick()?'<span class="wd-count m-num">'+esc(U("已看 {a} / {b}",{a:n,b:picks.length}))+'</span>':'')+'</div>';
   h+=wanderAnchor(D,s);
   if(NEAR.on&&NEAR.err)h+='<p class="wd-note warn">'+esc(NEAR.err)+'</p>';
@@ -2625,12 +2675,14 @@ function wanderBody(s){
       var sa=rank(a),sb=rank(b);if(sa!==sb)return sa-sb;
       var A=N[a.place],B=N[b.place];return (A?km(NEAR.pos,A):1e9)-(B?km(NEAR.pos,B):1e9);
     });
-    h+='<ul class="wd-list near">'+sorted.map(function(p){return pickLi(p,s,true);}).join("")+'</ul>';
+    h+='</div><ol class="grp-list wd-route near">'+sorted.map(function(p){return pickLi(p,s,0,true);}).join("")+'</ol>';
   }else{
-    [1,2,3].forEach(function(t){
-      var ps=picks.filter(function(p){return pickTier(p)===t;});if(!ps.length)return;
-      h+='<div class="wd-tier"><h5><span class="wd-dot t'+t+'"></span>'+esc(U(WTIER[t]))+'</h5><ul class="wd-list">'+ps.map(function(p){return pickLi(p,s,false);}).join("")+'</ul></div>';
+    var k=0;h+='</div><ol class="grp-list wd-route">';
+    r.stops.forEach(function(x,j){
+      if(j)h+=r.legs[j-1].m?legLi(r.legs[j-1]):"";
+      h+=x.pick?pickLi(x.pick,s,++k,false):endLi(x,r);
     });
+    h+='</ol>';
   }
   if(s.tips&&s.tips.length)h+='<ul class="wd-tips">'+s.tips.map(function(t){return '<li>'+svgIc("bulb")+'<span>'+tx(t)+'</span></li>';}).join("")+'</ul>';
   return h;
@@ -2646,15 +2698,16 @@ function wanderRow(s,cur){
   var D=day(),li=document.createElement("li"),id=state.date+"|"+s.i,open=!!GOPEN[id],picks=s.picks||[];
   li.className="grp wd"+(open?" open":"")+(cur&&cur.i===s.i?" now":"");li.dataset.g=s.i;
   li.style.setProperty("--k",KCOL.hike);
-  var span=dur(s),top=picks.filter(function(p){return pickTier(p)===1;});
+  var span=dur(s),r=wanderRoute(D,s);
   var ty=['<b class="kd">'+esc(U("自由闲逛"))+'</b>',span?'<span class="m-num">'+esc(hmS(span))+'</span>':'',esc(U("{n} 处可逛",{n:picks.length}))].filter(Boolean).join(" · ");
-  var line=(top.length?top:picks).slice(0,4).map(function(p){return tx(pickName(p));}).join('<span class="grp-ar"> · </span>');
+  var line=picks.map(function(p){return tx(pickName(p));}).join('<span class="grp-ar"> → </span>');
+  var fig=r.km?r.km+" km":span?hmS(span):"",cap=r.km?U("步行约 {t}",{t:hmS(r.mins)}):span?U("自由时间"):"";
   var b=document.createElement("div");b.className="row grp-row wd-row tkr";b.setAttribute("role","button");b.tabIndex=0;b.setAttribute("aria-expanded",open);
   b.innerHTML='<span class="t">'+esc(s.start||"")+'</span><span class="num">'+ICON.walk+'</span>'+
-    '<span class="tk'+(span?'':' nostub')+'"><span class="tk-m"><span class="tk-ty">'+ty+
+    '<span class="tk'+(fig?'':' nostub')+'"><span class="tk-m"><span class="tk-ty">'+ty+
       '<button type="button" class="grp-ask" title="'+esc(U("询问助手"))+'" aria-label="'+esc(U("询问助手"))+'">'+ICON.ask+'</button></span>'+
       '<span class="n">'+tx(s.name)+'</span><span class="tk-d grp-route">'+line+'</span></span>'+
-      (span?'<span class="tk-stub"><b class="tk-fig"><span class="m-num">'+esc(hmS(span))+'</span></b><small>'+esc(U("自由时间"))+'</small></span>':'')+'</span>';
+      (fig?'<span class="tk-stub"><b class="tk-fig"><span class="m-num">'+esc(fig)+'</span></b><small>'+esc(cap)+'</small></span>':'')+'</span>';
   li.appendChild(b);
   var fold=document.createElement("div");fold.className="grp-fold";fold.hidden=!open;fold.inert=!open;
   var box=document.createElement("div");box.className="wd-box";if(open)box.innerHTML=wanderBody(s);
@@ -2698,19 +2751,35 @@ function showPick(pid){
   document.querySelectorAll("#rows li.wd-pick").forEach(function(li){li.classList.toggle("hit",li.dataset.pick===pid);});
 }
 function pickMarkers(s){
+  var n=0;
   (s.picks||[]).forEach(function(p){
-    var ll=N[p.place];if(!ll)return;
-    var tier=pickTier(p),seen=!!SEEN[seenKey(p)];
-    var m=addMarker(ll,seen?"✓":tier===1?"★":"",plain(pickName(p)),"#16a34a",function(){
+    var ll=N[p.place];if(!ll)return;n++;
+    var seen=!!SEEN[seenKey(p)];
+    var m=addMarker(ll,seen?"✓":String(n),plain(pickName(p)),seen?"#2b7a52":"#1f5678",function(){
       showPick(p.place);var li=document.querySelector('#rows li.wd-pick[data-pick="'+p.place+'"]');if(li)li.scrollIntoView({block:"nearest",behavior:"smooth"});
     });
-    m.pick=p.place;m.el.classList.add("mk-pick","t"+tier);if(seen)m.el.classList.add("seen");
+    m.pick=p.place;m.el.classList.add("mk-pick");if(seen)m.el.classList.add("seen");
   });
+}
+/* The suggested loop: a light dashed line, straight from place to place, so it reads as a hint and not a route. */
+function drawLoop(s){
+  var D=day(),pts=wanderRoute(D,s).pts;if(pts.length<2)return;
+  if(lMap){
+    window.L.polyline(pts,{color:"#ffffff",weight:5,opacity:.8,interactive:false,lineCap:"round",lineJoin:"round"}).addTo(lLayer);
+    window.L.polyline(pts,{color:"#15803d",weight:2.6,opacity:.95,dashArray:"7,7",interactive:false,lineCap:"round",lineJoin:"round"}).addTo(lLayer);
+    return;
+  }
+  if(map&&G){
+    var path=pts.map(function(p){return {lat:p[0],lng:p[1]};});
+    lines.push(new G.Polyline({map:map,path:path,strokeColor:"#ffffff",strokeOpacity:.8,strokeWeight:5,clickable:false,zIndex:3}));
+    lines.push(new G.Polyline({map:map,path:path,strokeOpacity:0,clickable:false,zIndex:4,
+      icons:[{icon:{path:"M 0,-1 0,1",strokeOpacity:.95,strokeColor:"#15803d",strokeWeight:2.6,scale:3},offset:"0",repeat:"14px"}]}));
+  }
 }
 function drawZone(s,strong){
   var z=wanderZone(s);if(z.length<3)return;
   /* A bright green over a white edge: it has to read on satellite imagery as well as on a street map. */
-  var col="#22c55e",op=strong?1:.7,w=strong?2.4:1.6,fo=strong?.16:.08;
+  var col="#22c55e",op=strong?.55:.7,w=strong?1.4:1.6,fo=strong?.06:.08;
   function openIt(){var r=document.querySelector('#rows li.wd[data-g="'+s.i+'"] > .grp-row');if(r&&!r.parentNode.classList.contains("open"))r.click();}
   if(lMap){
     window.L.polygon(z,{color:"#ffffff",weight:w+3,opacity:op*.7,fill:false,interactive:false}).addTo(lLayer);
@@ -5158,7 +5227,7 @@ function redrawMap(){
       }).stops=stops;
     });
   }
-  if(D&&F)F.segs.forEach(function(s){if(s.t==="wander"&&ofDay(s))pickMarkers(s);});
+  if(D&&F)F.segs.forEach(function(s){if(s.t==="wander"&&ofDay(s)){drawLoop(s);pickMarkers(s);}});
   if(D)gpsMarker();
   if(you&&!lMap){you.map=null;you=null;}
   if(D&&liveDate()===state.date){

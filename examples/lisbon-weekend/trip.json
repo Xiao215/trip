@@ -263,30 +263,25 @@
      ],
      "picks": [
       {
+       "place": "santa_luzia",
+       "why": "贴满蓝白瓷砖的小露台，就在太阳门旁边"
+      },
+      {
        "place": "portas_sol",
-       "tier": 1,
        "why": "俯瞰 Alfama 红屋顶和河口的最佳角度"
       },
       {
-       "place": "graca",
-       "tier": 1,
-       "why": "松树下的露天咖啡亭，正好歇脚"
-      },
-      {
-       "place": "panteao",
-       "tier": 2,
-       "why": "白色穹顶，屋顶平台能看到河",
-       "hours": "10:00-18:00"
-      },
-      {
        "place": "museu_fado",
-       "tier": 2,
        "why": "先听懂法朵，晚上再找家小馆子听现场",
        "hours": "10:00-18:00"
       },
       {
+       "place": "panteao",
+       "why": "白色穹顶，屋顶平台能看到河",
+       "hours": "10:00-18:00"
+      },
+      {
        "place": "feira_ladra",
-       "tier": 2,
        "why": "旧货跳蚤市场，旧瓷砖和黑胶",
        "days": [
         "Tue",
@@ -295,9 +290,8 @@
        "hours": "09:00-18:00"
       },
       {
-       "place": "santa_luzia",
-       "tier": 3,
-       "why": "贴满蓝白瓷砖的小露台，就在太阳门旁边"
+       "place": "graca",
+       "why": "松树下的露天咖啡亭，正好歇脚"
       }
      ]
     },
