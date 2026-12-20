@@ -231,8 +231,7 @@ var UIEN={
   "{d}营业时间待查":"{d} hours unknown","休息":"closed","营业时间 · 你 {t} 到":"Hours · you arrive {t}","招牌":"Signature","菜品示意照片":"Photos show the dish, not this restaurant",
   "给店员看":"Show the staff","怎么点":"How to order","沿途节点":"Along the way","最晚折返":"Turn back by","这时还没到最远点就往回走，{t} 能回到起点":"Not at the farthest point by then? Head back to make {t}",
   "时间不够":"Not enough time","按计划时间走不到 {p} 再回来":"The planned time isn't enough to reach {p} and back",
-  "同行人":"Group","公开视图":"Public",
-  "公开链接":"Public link",
+  "同行人":"Group",
   "已复制":"Copied",
   "登录":"Sign in","我":"Me","管理员":"Owner","访客":"Guest",
   "邀请同行人":"Invite someone",
@@ -5270,8 +5269,7 @@ if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){
 /* ---------- Live Plan Loading & Two-Tier Access (Public Itinerary + Inner Circle) ---------- */
 var PLAN={rev:null,last:null,access:null,visibility:null},planTimer=null;
 var ACCESS={role:"member",visibility:"private"};
-var PREVIEW_GUEST=new URLSearchParams(location.search).get("view")==="public";
-function isGuest(){return ACCESS.role==="public"||PREVIEW_GUEST;}
+function isGuest(){return ACCESS.role==="public";}
 /* ---------- Accounts (Google Sign-In) ----------
    One login for every trip on the server: the backend's login token and the account it belongs to are kept in
    "nt-session" (a global key, not per trip) and sent as `Authorization: Bearer …`. ME is what the server says about
@@ -5311,7 +5309,7 @@ function refreshMe(){
   }).catch(function(){return ME;});
 }
 function applyAccessUI(){
-  var guest=isGuest(),preview=ACCESS.role==="member"&&PREVIEW_GUEST;
+  var guest=isGuest();
   document.documentElement.classList.toggle("guest-mode",guest);
   if($("moneyTab"))$("moneyTab").hidden=guest;
   if($("askBtn"))$("askBtn").hidden=guest;
@@ -5323,43 +5321,24 @@ function applyAccessUI(){
     box.hidden=!(planApi()&&CFG.mode!=="gate");
     var u=sessionUser(),tip;
     ab.classList.toggle("signed",!!u);
-    ab.classList.toggle("previewing",preview);
-    if(u){ab.innerHTML=avatarHtml(u,"acc-av top")+(preview?ACC_SVG.eye:"");tip=u.name||u.email||firstName();}
+    if(u){ab.innerHTML=avatarHtml(u,"acc-av top");tip=u.name||u.email||firstName();}
     else{ab.innerHTML='<span class="acc-name">'+esc(U("登录"))+'</span>';tip=U("登录");}
     ab.title=tip;ab.setAttribute("aria-label",tip);
   }
   if(guest&&(state.view==="prep"||state.view==="money")&&T)setView("all");
 }
-function shareUrl(){
-  var sp=new URLSearchParams(location.search);
-  sp.delete("view");
-  var qs=sp.toString();
-  return location.origin+location.pathname+(qs?"?"+qs:"")+"#all";
-}
+function shareUrl(){return location.origin+location.pathname+location.search+"#all";}
 function inviteUrl(tok){return shareUrl().replace(/#all$/,"")+"#invite="+encodeURIComponent(tok);}
 /* cb(false) when the browser refuses (no permission, not a secure page): callers then show the text to copy by hand. */
 function copyText(txt,cb){
   if(!navigator.clipboard){cb(false);return;}
   navigator.clipboard.writeText(txt).then(function(){cb(true);},function(){cb(false);});
 }
-function setGuestPreview(on){
-  if(ACCESS.role!=="member"||PREVIEW_GUEST===!!on)return;
-  PREVIEW_GUEST=!!on;
-  morph(function(){
-    applyAccessUI();
-    renderHeader();renderAll();
-    if(state.view==="day")renderDay();
-    document.dispatchEvent(new CustomEvent("trip:auth"));
-  });
-  renderAccessMenu();
-}
 var ACC_SVG={
-  link:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
   invite:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>',
   people:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
   copy:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
   check:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>',
-  eye:'<svg class="ui-ic ac-eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>',
   x:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>'
 };
 function accRow(attr,ic,title,sub){
@@ -5368,19 +5347,12 @@ function accRow(attr,ic,title,sub){
 }
 function renderAccessMenu(){
   var m=$("accessMenu");if(!m)return;
-  var u=sessionUser(),isPubVis=ACCESS.visibility==="public-itinerary",member=ACCESS.role==="member",owner=!!(ME&&ME.tripRole==="owner");
+  var u=sessionUser(),member=ACCESS.role==="member",owner=!!(ME&&ME.tripRole==="owner");
   var h="";
   if(u){
     h+='<div class="acc-who">'+avatarHtml(u,"acc-av lg")+'<span class="acc-txt"><b>'+esc(u.name||firstName())+'</b><small>'+esc(u.email||"")+'</small></span>'+
       '<span class="acc-role'+(member?"":" off")+'">'+esc(owner?U("管理员"):member?U("同行人"):U("不在本行程"))+'</span></div>';
   }
-  if(member&&isPubVis){
-    h+='<div class="acc-seg" role="radiogroup">'+
-      '<button type="button" role="radio" data-acc-mode="member" aria-checked="'+(!PREVIEW_GUEST)+'">'+esc(U("同行人"))+'</button>'+
-      '<button type="button" role="radio" data-acc-mode="guest" aria-checked="'+(!!PREVIEW_GUEST)+'">'+esc(U("公开视图"))+'</button>'+
-    '</div>';
-  }
-  if(isPubVis)h+=accRow('data-acc-copy="pub"',ACC_SVG.link,U("公开链接"));
   if(owner){
     h+=accRow('data-acc-invite="1"',ACC_SVG.invite,U("邀请同行人"));
     h+='<button type="button" class="acc-row" data-acc-members="1"><span class="acc-ic">'+ACC_SVG.people+'</span>'+
@@ -5444,10 +5416,6 @@ if($("accessBtn"))$("accessBtn").addEventListener("click",function(){
   accOpen($("accessMenu").hidden);
 });
 if($("accessMenu"))$("accessMenu").addEventListener("click",function(e){
-  var md=e.target.closest("[data-acc-mode]");
-  if(md){setGuestPreview(md.dataset.accMode==="guest");return;}
-  var cp=e.target.closest("[data-acc-copy]");
-  if(cp){var url=shareUrl();copyText(url,function(ok){accCopied(cp,ok,url);});return;}
   var iv=e.target.closest("[data-acc-invite]");
   if(iv){
     if(iv._busy)return;iv._busy=true;
@@ -5598,7 +5566,7 @@ function enterTrip(j){
     var su=j.user||sessionUser()||{};
     showNotOnTrip({email:su.email,picture:su.picture,name:su.name,signedIn:true});return;
   }
-  window.__NT_BACKEND_UP=true;PREVIEW_GUEST=false;
+  window.__NT_BACKEND_UP=true;
   var ll=$("lockLoad"),lt=$("lockProgTxt"),lb=$("lockProgBar");
   if(ll){ll.hidden=false;lt.textContent=U("正在载入行程…");}
   return fetchPlan(0,function(g,n){if(lt)lt.textContent=U("正在载入行程…")+" "+kb(g,n);if(lb&&n)lb.style.width=Math.min(98,Math.round(g/n*100))+"%";}).then(function(p){

@@ -4363,13 +4363,10 @@ html.guest-mode #draftAsk { display: none !important; }
 
 .acc { position: relative; }
 .acc.open #accessBtn { border-color: var(--fjord); }
-/* Top-bar account chip: "Sign in" text for guests, photo + first name once signed in. */
+/* Top-bar account button: "Sign in" for guests, the avatar once signed in. */
 #accessBtn { gap: 6px; padding: 0 10px 0 10px; font-family: var(--sans, inherit); font-size: 12px; max-width: 160px; }
 #accessBtn .acc-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #accessBtn.signed { padding: 0 3px; }
-#accessBtn.signed.previewing { padding-right: 8px; }
-#accessBtn .ac-eye { width: 14px; height: 14px; stroke: var(--amber); }
-#accessBtn.previewing { border-color: color-mix(in srgb, var(--amber) 55%, var(--hairline)); background: var(--amber-soft); }
 .acc-av {
   width: 22px; height: 22px; flex-shrink: 0; border-radius: 50%; overflow: hidden;
   display: inline-grid; place-items: center;
@@ -4405,37 +4402,7 @@ html.guest-mode #draftAsk { display: none !important; }
 .acc-menu[hidden] { display: none; }
 .acc-menu:not([hidden]) { animation: menuIn 160ms cubic-bezier(0.22, 1, 0.36, 1); }
 
-/* In-place view switcher (Group vs Public) */
-.acc-seg {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  padding: 2px;
-  gap: 2px;
-  border-radius: var(--radius);
-  background: var(--surface-2);
-  border: 1px solid var(--hairline);
-  margin-bottom: 2px;
-}
-.acc-seg button {
-  border: 0;
-  background: transparent;
-  padding: 6px 8px;
-  border-radius: calc(var(--radius) - 2px);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-dim);
-  cursor: pointer;
-  transition: background var(--t-fast), color var(--t-fast), box-shadow var(--t-fast);
-}
-.acc-seg button:hover { color: var(--text); }
-.acc-seg button[aria-checked="true"] {
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: 0 1px 2px rgba(15, 30, 44, 0.08);
-}
-
-/* Share link rows (mirrors .cur-opt) */
+/* Menu rows (mirrors .cur-opt) */
 .acc-row {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr) auto;
