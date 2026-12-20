@@ -606,7 +606,7 @@ function boot(trip){
     if(state.view==="guide")return {lang:lang,currency:curTxt,day:"Guide",looking_at:state.guideId?("deep-dive guide for "+pn(state.guideId,true)):"city portraits and landmark stories"};
     if(state.view==="all")return {lang:lang,currency:curTxt,day:"Overview",looking_at:"route legs, "+DATES.length+"-day calendar, highlights, readiness and cost estimate"};
     if(state.view==="money")return {lang:lang,currency:curTxt,day:"Ledger",looking_at:"shared expense ledger"};
-    return {lang:lang,currency:curTxt,day:state.date+" · "+(D?plain(D.title):"being planned"),looking_at:s?(s.t==="move"?mode(s.mode)+" "+moveLabel(s,true):s.num+". "+plain(s.name||"[["+s.place+"]]")):"whole day"};
+    return {lang:lang,currency:curTxt,day:state.date+" · "+(D?plain(D.title):"being planned"),looking_at:s?(s.t==="move"?rideWord(s)+" "+moveLabel(s,true):s.num+". "+plain(s.name||"[["+s.place+"]]")):"whole day"};
   }
   document.dispatchEvent(new CustomEvent("trip:lang"));
   document.dispatchEvent(new CustomEvent("trip:view"));
@@ -2135,7 +2135,7 @@ function ticket(s,ct,cur){
   var now=cur&&cur.i===s.i?'<span class="m-now">'+esc(U("现在"))+'</span>':'';
   if(s.t==="move"){
     var r=rideInfo(s);
-    ty=['<b class="kd">'+esc(mode(s.mode))+'</b>',r.dep?'<span class="m-num">'+esc(r.dep)+(r.arr?' → '+esc(r.arr)+(r.next?'<sup>+1</sup>':''):'')+'</span>':''];
+    ty=['<b class="kd">'+esc(rideWord(s))+'</b>',r.dep?'<span class="m-num">'+esc(r.dep)+(r.arr?' → '+esc(r.arr)+(r.next?'<sup>+1</sup>':''):'')+'</span>':''];
     title=r.from&&r.to?esc(r.from)+' <span class="tk-ar">→</span> '+esc(r.to):moveLabel(s);
   }else{
     var kl=kindLabel(s.kind),len=st.len?"":lenOf(s);
@@ -2160,10 +2160,10 @@ function hopLine(s,inGrp,ride){
   var alTag=alCodes.length?'<span class="mv-al">'+alCodes.map(function(c){return airlineBadge(c,"","mv-logo");}).join("")+esc(alCodes.map(function(c){return AIRLINES[c].name;}).join("/"))+"</span> · ":"";
   var distPart=s.km?s.km+" km":(wkm?wkm+" km":"");
   var far=ride||s.mode==="flight"||s.mode==="ferry",timed=s.start&&(s.mode==="flight"||(ride&&s.mode!=="drive"));
-  var mvBits=[mode(s.mode),timed?s.start:"",dm?hmS(dm):"",distPart].filter(Boolean).join(" · ");
+  var mvBits=[rideWord(s),timed?s.start:"",dm?hmS(dm):"",distPart].filter(Boolean).join(" · ");
   /* A drive adds its road numbers and fuel/gravel marks; a train, bus or ferry its line and fare. */
   var ti=transitInfo(s),xtra=s.mode==="drive"?driveMini(s):ti?(ti.line?'<span class="x-line">'+esc(ti.line)+'</span>':'')+farePill(ti):"";
-  return '<span class="t"></span><span class="mv-ic" title="'+esc(mode(s.mode))+'">'+(ICON[s.mode]||ICON.drive)+'</span>'+
+  return '<span class="t"></span><span class="mv-ic" title="'+esc(rideWord(s))+'">'+(ICON[s.mode]||ICON.drive)+'</span>'+
     '<span class="n'+(ride?' rd-line':'')+'"><span class="mv-meta">'+esc(mvBits)+'</span>'+xtra+'<span class="mv-rt'+(far?" far":"")+'">'+alTag+moveLabel(s)+'</span></span>';
 }
 function segLi(s,cur,inGrp){
@@ -2183,7 +2183,7 @@ function segLi(s,cur,inGrp){
   if(ride){
     b.innerHTML=hopLine(s,inGrp,true)+'<span class="rd-end">'+bkPills(s)+ICON.chev+'</span>'+ticket(s,ct,cur);
   }else if(ct.tk){
-    var badge=s.t==="move"?'<span class="mv-ic" title="'+esc(mode(s.mode))+'">'+(ICON[s.mode]||ICON.drive)+'</span>':'<span class="num">'+pad2(s.num)+'</span>';
+    var badge=s.t==="move"?'<span class="mv-ic" title="'+esc(rideWord(s))+'">'+(ICON[s.mode]||ICON.drive)+'</span>':'<span class="num">'+pad2(s.num)+'</span>';
     b.innerHTML='<span class="t">'+(s.start?esc(s.start):'')+'</span>'+badge+ticket(s,ct,cur);
   }else{
     b.innerHTML=hopLine(s,inGrp)+ICON.chev;
@@ -2724,17 +2724,21 @@ function flightFromMove(s,dt){
    metro of the city the trip is in, never another city's. A trip adds its own in "transitOps" (same fields; one with
    no box counts anywhere), and a move can name its operator outright with "op". */
 var TRANSIT_OPS_BUILTIN={
-  SJ:{name:"SJ 高速铁路 · X2000",enName:"SJ High-Speed · X2000",badge:"SJ",color:"#1A7F37",tag:"高铁",enTag:"High-speed",mode:"train",re:/\bsj\b|x2000/i,box:[[55.3,10.9,69.1,24.2]]},
-  DSB:{name:"DSB 丹麦铁路",enName:"DSB Rail",badge:"DSB",color:"#B41730",tag:"城际/沿海线",enTag:"Rail",mode:"train",re:/kystbanen|\bdsb\b|s-tog|s-train|火车|沿海铁路/i,box:[[54.5,8.0,57.8,15.2]]},
+  SJ_X2000:{name:"SJ 高速铁路 · X2000",enName:"SJ High-Speed · X2000",badge:"SJ",color:"#1A7F37",tag:"高铁",enTag:"High-speed",mode:"train",re:/x2000/i,box:[[55.3,10.9,69.1,24.2]]},
+  SJ:{name:"SJ / Mälartåg 区域火车",enName:"SJ / Mälartåg Regional",badge:"SJ",color:"#1A7F37",tag:"区域火车",enTag:"Regional",mode:"train",re:/\bsj\b|mälartåg|malartag/i,box:[[55.3,10.9,69.1,24.2]]},
+  ARLANDA:{name:"Arlanda Express 机场快线",enName:"Arlanda Express",badge:"AE",color:"#FFD100",tag:"机场快线",enTag:"Airport express",mode:"train",re:/arlanda\s*express/i,box:[[58.7,17.2,60.3,19.3]]},
+  S_TOG:{name:"S-tog 哥本哈根市郊列车",enName:"S-tog Copenhagen S-train",badge:"S",color:"#C8102E",tag:"市郊列车",enTag:"S-train",vehicle:["市郊列车","S-train"],mode:"train",re:/s-tog|s-train|市郊列车/i,box:[[55.45,12.0,56.05,12.65]]},
+  SL_PENDEL:{name:"SL 通勤列车 · Pendeltåg",enName:"SL Commuter Rail · Pendeltåg",badge:"J",color:"#EC619F",tag:"通勤列车",enTag:"Commuter rail",vehicle:["通勤列车","commuter rail"],mode:"train",re:/pendelt|市郊火车|通勤火车|通勤列车/i,box:[[58.7,17.2,60.3,19.3]]},
+  DSB:{name:"DSB 丹麦铁路",enName:"DSB Rail",badge:"DSB",color:"#B41730",tag:"城际/沿海线",enTag:"Rail",mode:"train",re:/kystbanen|\bdsb\b|火车|沿海铁路/i,box:[[54.5,8.0,57.8,15.2]]},
   PKP:{name:"PKP / SKM 波兰铁路",enName:"PKP / SKM Rail",badge:"PKP",color:"#1D4ED8",tag:"城铁/快车",enTag:"Rail",mode:"train",re:/\bpkp\b|\bskm\b|\bpkm\b|polregio|火车/i,box:[[49.0,14.1,54.9,24.2]]},
   FLY:{name:"Flytoget 机场快线",enName:"Flytoget Airport Express",badge:"FLY",color:"#E85D04",tag:"机场快线",enTag:"Express",mode:"train",re:/flytoget|机场快线/i,box:[[59.7,10.4,60.25,11.3]]},
-  BYB:{name:"Bybanen 轻轨 1 号线",enName:"Bybanen Light Rail",badge:"BYB",color:"#C8102E",tag:"轻轨",enTag:"Light rail",mode:"tram",re:/bybanen|轻轨/i,box:[[60.25,5.1,60.5,5.5]]},
+  BYB:{name:"Bybanen 轻轨 1 号线",enName:"Bybanen Light Rail",badge:"BYB",color:"#C8102E",tag:"轻轨",enTag:"Light rail",vehicle:["轻轨","light rail"],mode:"tram",re:/bybanen|轻轨/i,box:[[60.25,5.1,60.5,5.5]]},
   HSL:{name:"HSL 赫尔辛基电车",enName:"HSL Helsinki Tram",badge:"HSL",color:"#007AC9",tag:"电车",enTag:"Tram",mode:"tram",re:/\bhsl\b|电车/i,box:[[60.1,24.7,60.3,25.2]]},
   SL_TRAM:{name:"SL 斯德哥尔摩电车",enName:"SL Stockholm Tram",badge:"SL",color:"#0077C8",tag:"电车",enTag:"Tram",mode:"tram",re:/\bsl\b|电车/i,box:[[59.2,17.8,59.5,18.4]]},
   SL:{name:"SL 斯德哥尔摩地铁",enName:"SL Stockholm Metro",badge:"SL",color:"#0077C8",tag:"地铁",enTag:"Metro",mode:"metro",re:/\bsl\b|tunnelbana|地铁|蓝线|绿线|红线/i,box:[[59.2,17.8,59.5,18.4]]},
   RUT:{name:"Ruter 奥斯陆电车",enName:"Ruter Oslo Tram",badge:"RUT",color:"#D90429",tag:"电车",enTag:"Tram",mode:"tram",re:/ruter|电车/i,box:[[59.7,10.4,60.25,11.3]]},
   TLLT:{name:"塔林有轨电车",enName:"Tallinn Tram",badge:"TRM",color:"#007A5E",tag:"电车",enTag:"Tram",mode:"tram",re:/电车|\btram\b/i,box:[[59.35,24.55,59.5,24.95]]},
-  FLOIBANEN:{name:"Fløibanen 登山缆车",enName:"Fløibanen Funicular",badge:"FLØ",color:"#C8102E",tag:"缆车",enTag:"Funicular",mode:"tram",re:/fløibanen|缆车/i,box:[[60.25,5.1,60.5,5.5]]},
+  FLOIBANEN:{name:"Fløibanen 登山缆车",enName:"Fløibanen Funicular",badge:"FLØ",color:"#C8102E",tag:"缆车",enTag:"Funicular",vehicle:["缆车","funicular"],mode:"tram",re:/fløibanen|缆车/i,box:[[60.25,5.1,60.5,5.5]]},
   METRO_CPH:{name:"哥本哈根地铁",enName:"Copenhagen Metro",badge:"M",color:"#0F766E",tag:"地铁",enTag:"Metro",mode:"metro",re:/metro|地铁|\bm[1-4]\b/i,box:[[55.55,12.4,55.75,12.7]]},
   JR:{name:"JR 新干线 / 特急",enName:"JR Shinkansen / Express",badge:"JR",color:"#0072BC",tag:"新干线/JR",enTag:"JR Rail",mode:"train",re:/shinkansen|新干线|\bjr\b|narita\s*express|haruka/i,box:[[24,122,46,146]]},
   TGV:{name:"SNCF / TGV 高铁",enName:"SNCF / TGV High-Speed",badge:"TGV",color:"#6D28D9",tag:"高铁",enTag:"High-speed",mode:"train",re:/\btgv\b|\bsncf\b|eurostar|欧洲之星/i,box:[[42.3,-5.2,51.6,8.3],[49.9,-8.2,58.7,1.8]]},
@@ -2749,6 +2753,12 @@ var TRANSIT_OPS_BUILTIN={
   BYG:{name:"Bygdøy 博物馆渡轮",enName:"Bygdøy Museum Ferry",badge:"BYG",color:"#1E40AF",tag:"博物馆渡轮",enTag:"Museum ferry",mode:"ferry",re:/bygdø|博物馆渡轮/i,box:[[59.7,10.4,60.25,11.3]]}
 };var AIRLINES=AIRLINES_BUILTIN,TRANSIT_OPS=TRANSIT_OPS_BUILTIN;
 
+/* What a ride is called on the page: the operator's own vehicle ("vehicle": [中文, English]) when it isn't the
+   mode's usual one (an S-train, a funicular), else the mode (火车, 电车 …). */
+function rideWord(s){
+  var k=s&&s.t==="move"&&(s.op||detectTransitOp(s)),op=k&&TRANSIT_OPS[k];
+  return op&&op.vehicle?(en()?op.vehicle[1]:op.vehicle[0]):mode(s.mode);
+}
 function moveLLs(s){
   return (s.path||[]).map(function(x){return typeof x==="string"?((T.places||{})[x]||{}).ll:x;}).filter(function(ll){return ll&&ll.length===2;});
 }
@@ -2904,7 +2914,7 @@ function detail(s){
   /* A plain leg (drive, walk, bus… with no ticket card) reads as a note under its row: the text lines
      up with the row title, then one quiet line with the clock times and small buttons. */
   var lite=s.t==="move"&&!fl.flights.length;
-  var side='<aside class="d-side">'+(s.t==="move"&&when?'<div class="d-when mono">'+esc((lite?"":mode(s.mode)+" · ")+when.replace("–"," – "))+'</div>':'')+
+  var side='<aside class="d-side">'+(s.t==="move"&&when?'<div class="d-when mono">'+esc((lite?"":rideWord(s)+" · ")+when.replace("–"," – "))+'</div>':'')+
     (ct.side?ct.side(s):"")+xSide(s)+'<dl class="d-kv">'+shortFacts.map(factRow).join("")+'</dl>'+
     '<div class="d-acts">'+pri+'<div class="d-acts-row actions">'+acts.join("")+'</div></div></aside>';
 
@@ -2985,7 +2995,7 @@ function detail(s){
     var dt=state.date;
     if(s.t==="move"){
       window.tripChat.quote(quoteEvent(dt+" · "+s.mode.toUpperCase()+" [path=days/"+dt+"/segs/"+s.i+"]",function(){
-        return {meta:md(dt)+" · "+mode(s.mode),title:moveLabel(s,true),sub:plain(s.note||s.body||"").slice(0,180),full:itemLines(s)};
+        return {meta:md(dt)+" · "+rideWord(s),title:moveLabel(s,true),sub:plain(s.note||s.body||"").slice(0,180),full:itemLines(s)};
       }));
     }else{
       window.tripChat.quote(quoteEvent(dt+" · STOP "+(s.num||"")+" [place="+s.place+"]",function(){
@@ -4515,7 +4525,7 @@ function driveOf(D){return D.segs.reduce(function(a,s){return a+(s.t==="move"&&s
 function caption(){
   var S=TRIP_STATS||calcTripStats();
   var D=day(),s=state.view==="day"&&D&&state.sel!=null?D.segs[state.sel]:null;
-  if(s)setCaption(s.t==="move"?moveLabel(s,true):s.num+" · "+plain(s.name||"[["+s.place+"]]"),s.t==="move"&&dur(s)?mode(s.mode)+" "+hmS(dur(s)):"");
+  if(s)setCaption(s.t==="move"?moveLabel(s,true):s.num+" · "+plain(s.name||"[["+s.place+"]]"),s.t==="move"&&dur(s)?rideWord(s)+" "+hmS(dur(s)):"");
   else if(state.view==="day")setCaption(mdPad(state.date)+" · "+(D?plain(D.short||D.title):U("规划中")),D&&driveOf(D)?hmS(driveOf(D)):"");
   else setCaption(en()?(S.countries.length+" COUNTRIES · "+S.days+" DAYS"):(S.countries.length+" 国全程路线 · "+S.days+" 天"));
 }
@@ -5350,7 +5360,7 @@ function renderAccessMenu(){
   var u=sessionUser(),member=ACCESS.role==="member",owner=!!(ME&&ME.tripRole==="owner");
   var h="";
   if(u){
-    h+='<div class="acc-who">'+avatarHtml(u,"acc-av lg")+'<span class="acc-txt"><b>'+esc(u.name||firstName())+'</b><small>'+esc(u.email||"")+'</small></span>'+
+    h+='<div class="acc-who">'+avatarHtml(u,"acc-av lg")+'<span class="acc-txt" title="'+esc(u.email||"")+'"><b>'+esc(u.name||firstName())+'</b><small>'+esc(u.email||"")+'</small></span>'+
       '<span class="acc-role'+(member?"":" off")+'">'+esc(owner?U("管理员"):member?U("同行人"):U("不在本行程"))+'</span></div>';
   }
   if(owner){
@@ -5385,7 +5395,7 @@ function renderMembers(list){
   box.innerHTML=(list.members||[]).map(function(x){
     var a=x.account||{},nm=x.name||a.name||x.email;
     return '<div class="acc-mem">'+avatarHtml(a.email?a:{email:x.email},"acc-av")+
-      '<span class="acc-txt"><b>'+esc(nm)+'</b><small>'+esc(x.email+(x.joined?"":" · "+U("待加入")))+'</small></span>'+
+      '<span class="acc-txt" title="'+esc(x.email)+'"><b>'+esc(nm)+'</b><small>'+esc(x.email+(x.joined?"":" · "+U("待加入")))+'</small></span>'+
       '<span class="acc-role">'+esc(x.role==="owner"?U("管理员"):U("同行人"))+'</span>'+
       (a.id===me.id?'':'<button type="button" class="acc-x" data-acc-rm="'+esc(x.key)+'" aria-label="'+esc(U("移除"))+'" title="'+esc(U("移除"))+'">'+ACC_SVG.x+'</button>')+
     '</div>';

@@ -4434,6 +4434,7 @@ html.guest-mode #draftAsk { display: none !important; }
 .acc-txt { display: grid; gap: 1px; min-width: 0; }
 .acc-txt b { font-size: 12.5px; font-weight: 500; color: var(--text); line-height: 1.25; }
 .acc-txt small { font-size: 11px; color: var(--text-faint); line-height: 1.25; }
+.acc-txt b, .acc-txt small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .acc-end { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--text-faint); }
 .acc-end svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .acc-row.copied .acc-end { color: var(--emerald); font-weight: 500; }
@@ -4472,7 +4473,6 @@ html.guest-mode #draftAsk { display: none !important; }
 .acc-members { display: grid; gap: 2px; padding: 2px 4px 6px; max-height: 280px; overflow: auto; }
 .acc-members[hidden] { display: none; }
 .acc-mem { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 5px 4px; }
-.acc-mem .acc-txt small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .acc-x { width: 24px; height: 24px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-faint); cursor: pointer; display: grid; place-items: center; }
 .acc-x:hover { background: var(--surface-2); color: var(--rose); }
 .acc-x svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }

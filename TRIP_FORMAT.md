@@ -203,10 +203,11 @@ The page knows common airlines (by flight number or name in a flight's note) and
 ```json
 "airlines": {"TP": {"name": "TAP Air Portugal", "color": "#00A651", "badge": "TP", "pattern": "\\btap\\b|葡萄牙航空"}},
 "transitOps": {"CARRIS": {"name": "Carris 电车", "enName": "Carris Tram", "badge": "28", "color": "#F4C20D",
-               "mode": "tram", "pattern": "carris|电车", "box": [[38.68, -9.25, 38.80, -9.08]]}},
+               "mode": "tram", "pattern": "carris|电车", "box": [[38.68, -9.25, 38.80, -9.08]], "vehicle": ["有轨电车", "streetcar"]}},
 "airports": {"LIS": {"zh": "里斯本", "en": "Lisbon"}}
 ```
 
 - `pattern` is matched against a move's note, case-insensitive.
+- `vehicle` *(optional)* `[中文, English]` names the ride when it isn't the mode's usual one (a funicular on `tram`, an S-train on `train`).
 - `box` lists the areas where an operator runs, as `[[south, west, north, east], ...]`. Leave it out and the operator counts anywhere.
 - A move can name its operator outright with `"op": "CARRIS"`.
