@@ -93,7 +93,7 @@ Each leg is one stretch of the route on the overview: its country, its dates, a 
 {"date": "2027-05-14", "c": "pt", "title": "…", "short": "老城", "sub": "one-paragraph summary", "stay": "lisboa", "segs": [ … ]}
 ```
 
-Each day has a date, the country it's in (`c`) and titles. `stay` is the place you sleep. `segs` is the timeline, in order: stops and the moves between them. All of these are *optional*:
+Each day has a date, the country it's in (`c`) and titles. `stay` is the place you sleep. `segs` is the timeline, in order: stops, the moves between them, and free time to wander. All of these are *optional*:
 
 - `stayNote` is a note on the night, e.g. "same as last night".
 - `tips: [...]` are tips for the whole day.
@@ -125,6 +125,22 @@ Each day has a date, the country it's in (`c`) and titles. `stay` is the place y
 - Give either `start`/`end` or `mins`.
 - `note` says how. Fares in it ("单程票 €3.10") become a price pill, and airline, operator and flight names become logos and badges.
 - `km` and `geom` (the line on the map) are filled in by `scripts/build_routes.py`.
+
+### Free time to wander
+
+For a neighbourhood you'll walk around in no fixed order, use one `wander` entry instead of a chain of stops and walks:
+
+```json
+{"t": "wander", "name": "闲逛 Alfama 和 Graça", "start": "14:30", "end": "19:10", "body": "…", "tips": ["…"],
+ "picks": [{"place": "portas_sol", "tier": 1, "why": "…"},
+           {"place": "feira_ladra", "tier": 2, "days": ["Tue", "Sat"], "hours": "09:00-18:00"}]}
+```
+
+- `start` and `end` are the free time. The next stop with a start time is where you have to be after it.
+- `place` (*optional*) is the area itself, e.g. the old town: its photos lead the block, followed by one photo from each pick.
+- `picks` are the places worth passing. `tier` is 1 (don't miss), 2 (worth a detour, the default) or 3 (if you pass by). `why` is one line on why it's worth it.
+- `days` lists the only weekdays it's on (`Mon` … `Sun`). `hours` is when it's open, as `"HH:MM-HH:MM"`.
+- The page draws an area around the picks instead of a route. Out on the day, it sorts them by walking time from where you are and says when to leave for the next stop. Members can tick off what they've seen, and everyone on the trip sees the ticks.
 
 ### Optional extras on a day
 

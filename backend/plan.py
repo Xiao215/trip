@@ -48,7 +48,10 @@ EXTRA = {
         "line": {"str"}, "op": {"str"}, "fare": {"str"}, "valid": {"num"}, "app": {"str"}, "alight": {"str"}, "board": {"list"}, "cabins": {"list"},
         "slot": {"str"}, "checkin": {"str"}, "meet": {"str"}, "incl": {"list"}, "bring": {"list"}, "minAge": {"num"},
         "dishes": {"list"}, "hours": {"list"}, "order": {"str"}, "say": {"list"}, "cps": {"list"},
+        # free time to wander (t: "wander"): the places worth passing, see check() and TRIP_FORMAT.md
+        "picks": {"list"},
     },
+    "/days/[]/segs/[]/picks/[]": {"tier": {"num"}, "why": {"str"}, "days": {"list"}, "hours": {"str"}, "name": {"str"}},
     "/days/[]/options/[]": {"geom": {"str"}, "trail": {"list"}, "private": {"dict"}},
     "/places/{}": {"story": {"list"}, "guide": {"list"}, "guideSrc": {"list"}, "gid": {"str"}, "isCity": {"bool"}, "utility": {"bool"}, "code": {"str"}, "c": {"str"}, "tagline": {"str"},
                     "era": {"list"}, "look": {"list"}, "hook": {"str"}, "rules": {"list"}, "notice": {"str"}, "safety": {"list"}, "private": {"dict"}},
@@ -58,7 +61,10 @@ EXTRA = {
 }
 # fields that may be left out even where every record so far has them: a photo from Wikimedia Commons has a
 # license and no author_link (that one is Unsplash's photographer page)
-OPTIONAL = {"/places/{}/photos/[]": {"author_link"}}
+OPTIONAL = {"/places/{}/photos/[]": {"author_link"}, "/days/[]/segs/[]/picks/[]": {"tier", "why", "days", "hours", "name"}}
+SEG_TYPES = {"stop", "move", "wander"}
+WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+HOURS = re.compile(r"^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-4]):[0-5]\d$")
 MODES = {"drive", "flight", "ferry", "train", "metro", "tram", "bus", "walk", "bike"}
 KEEP = 400  # snapshots kept for undo
 # field names in words, for the approval card
@@ -75,7 +81,7 @@ FIELD = {
     "local": ("当地名", "Local name"), "en": ("英文名", "English name"), "ll": ("坐标", "Coordinates"), "photos": ("照片", "Photos"), "license": ("授权", "License"),
     "options": ("可选", "Optional"), "after": ("放在哪站后面", "After stop"), "why": ("为什么没排", "Why not planned"),
     "in": ("怎么过去", "Getting there"), "out": ("怎么回来", "Getting back"),
-    "group": ("步行路线", "Walk"), "story": ("背景和小知识", "Background & fun facts"),
+    "group": ("步行路线", "Walk"), "picks": ("值得一逛", "Worth passing"), "tier": ("重要程度", "Priority"), "story": ("背景和小知识", "Background & fun facts"),
     "guide": ("深度专页", "Deep dive"), "guideSrc": ("深度专页资料来源", "Deep-dive sources"), "geom": ("轨迹", "Geometry"),
     "era": ("一分钟时间线", "Timeline"), "look": ("现场看点", "What to look for"), "hook": ("一句话亮点", "Hook"),
     "rules": ("规矩", "House rules"), "notice": ("出发前确认", "Check before going"), "safety": ("安全提示", "Safety"),
@@ -186,6 +192,10 @@ def check(trip: dict, shape: dict) -> list[str]:
         if isinstance(d.get("stay"), str) and d["stay"] not in places:
             errors.append(f"days/{date}/stay: {d['stay']} is not a place id")
         for i, sg in enumerate(d.get("segs", [])):
+            if sg.get("t") not in SEG_TYPES:
+                errors.append(f"days/{date}/segs/{i}/t: should be one of {', '.join(sorted(SEG_TYPES))}")
+            if sg.get("t") == "wander":
+                errors += check_wander(sg, f"days/{date}/segs/{i}", places)
             if sg.get("t") == "stop" and sg.get("place") not in places:
                 errors.append(f"days/{date}/segs/{i}/place: {sg.get('place')} is not a place id")
             for p in sg.get("path", []) if sg.get("t") == "move" else []:
@@ -222,6 +232,39 @@ def check(trip: dict, shape: dict) -> list[str]:
     items = [i.get("id") for c in trip.get("prep", []) for i in c.get("items", []) if i.get("id")]
     if len(items) != len(set(items)):
         errors.append("prep: two checklist items share an id")
+    return errors
+
+
+def check_wander(sg: dict, w: str, places: dict) -> list[str]:
+    """Free time to wander: {t: "wander", name, start, end, place? (the area, for its photos), body?, tips?, picks: [{place, tier? 1-3, why?, days? ["Sat"],
+    hours? "10:00-18:00"}]}. The page draws an area around the picks instead of a route."""
+    errors = []
+    if not sg.get("name"):
+        errors.append(f"{w}: missing name")
+    if "place" in sg and sg["place"] not in places:
+        errors.append(f"{w}/place: {sg['place']} is not a place id")
+    if not (sg.get("start") and sg.get("end")):
+        errors.append(f"{w}: needs start and end (the free time, HH:MM)")
+    picks = sg.get("picks")
+    if not isinstance(picks, list) or not picks:
+        return errors + [f"{w}/picks: list the places worth passing, at least one"]
+    seen = set()
+    for j, pk in enumerate(picks):
+        pw = f"{w}/picks/{j}"
+        if not isinstance(pk, dict):
+            errors.append(f"{pw}: should be an object")
+            continue
+        if pk.get("place") not in places:
+            errors.append(f"{pw}/place: {pk.get('place')} is not a place id")
+        elif pk["place"] in seen:
+            errors.append(f"{pw}/place: {pk['place']} is listed twice")
+        seen.add(pk.get("place"))
+        if "tier" in pk and pk["tier"] not in (1, 2, 3):
+            errors.append(f"{pw}/tier: 1 (don't miss), 2 (worth a detour) or 3 (if you pass by)")
+        if "days" in pk and (not isinstance(pk["days"], list) or any(x not in WEEKDAYS for x in pk["days"])):
+            errors.append(f"{pw}/days: a list of {', '.join(WEEKDAYS)}")
+        if "hours" in pk and not (isinstance(pk["hours"], str) and HOURS.match(pk["hours"])):
+            errors.append(f"{pw}/hours: like \"10:00-18:00\"")
     return errors
 
 
@@ -541,6 +584,8 @@ class Plan:
                 path = [p for p in s.get("path", []) if isinstance(p, str)]
                 ends = [path[0], path[-1]] if path else []
                 x.update(t="move", ends=ends, label=W(s.get("label") or " → ".join(f"[[{p}]]" for p in ends)))
+            elif s.get("t") == "wander":
+                x.update(t="wander", name=W(s.get("name", "")))
             else:
                 x.update(t="stop", place=s.get("place", ""), name=W(s.get("name") or f"[[{s.get('place', '')}]]"))
             segs.append(x)

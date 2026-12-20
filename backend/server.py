@@ -215,6 +215,22 @@ def render_trip(t: dict) -> str:
                 out.append(line)
                 out += extras(s)
                 continue
+            if s["t"] == "wander":
+                out.append(f"- {when}FREE TIME TO WANDER: {tx(s.get('name'))} (no set route; the page shows an area and these "
+                           "places, by priority 1 don't miss, 2 worth a detour, 3 if you pass by)")
+                if s.get("body"):
+                    out.append(f"    {tx(s['body'])}")
+                for pk in s.get("picks", []):
+                    bits = [f"priority {pk.get('tier', 2)}"]
+                    if pk.get("days"):
+                        bits.append("only " + ", ".join(pk["days"]))
+                    if pk.get("hours"):
+                        bits.append(f"open {pk['hours']}")
+                    out.append(f"    Pick: {tx(pk.get('name') or '[[' + pk['place'] + ']]')} ({'; '.join(bits)})"
+                               + (f": {tx(pk['why'])}" if pk.get("why") else ""))
+                for tip in s.get("tips", []):
+                    out.append(f"    Tip: {tx(tip)}")
+                continue
             n += 1
             grp = f" [walk: {tx(s['group'])}]" if s.get("group") else ""
             out.append(f"- {when}STOP {n}. {tx(s.get('name') or '[[' + s['place'] + ']]')} [{kinds.get(s.get('kind', ''), s.get('kind', ''))}]{grp}")
@@ -450,6 +466,7 @@ class TripStore:
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.plan = plan_obj or Plan(data_dir, seed_trip=seed_trip, seed_en=seed_en)
         self.expenses_file = data_dir / "expenses.json"
+        self.seen_file = data_dir / "seen.json"
         self.gphotos_cache_file = data_dir / "place_photos_cache.json"
         self.ginfo_cache_file = data_dir / "place_info_cache.json"
         # Private vault paths (member-only; stores confirmed booking details & uploaded PDF/image attachments)
@@ -459,6 +476,7 @@ class TripStore:
         self.members = Members(data_dir / "members.json")
         self.ledger_lock = asyncio.Lock()
         self.vault_lock = asyncio.Lock()
+        self.seen_lock = asyncio.Lock()
         self.plan_lock = asyncio.Lock()
         self.gplaces_lock = asyncio.Lock()
         self.plan_gz: dict = {}
@@ -512,6 +530,10 @@ class TripStore:
 
     def write_ledger(self, data: dict) -> None:
         write_json(self.expenses_file, data)
+
+    def read_seen(self) -> dict:
+        items = read_json(self.seen_file, {}).get("items")
+        return items if isinstance(items, dict) else {}
 
     def read_vault(self) -> dict:
         items = read_json(self.booking_details_file, {}).get("items")
@@ -845,6 +867,11 @@ class BookingDetailsIn(BaseModel):
     notes: str = Field(default="", max_length=2000)
 
 
+class SeenIn(BaseModel):
+    key: str = Field(min_length=3, max_length=120)
+    on: bool
+
+
 class VaultFileIn(BaseModel):
     name: str = Field(min_length=1, max_length=160)
     mime: str = Field(default="", max_length=80)
@@ -961,7 +988,7 @@ PLAN_TOOLS = [
                        "fields and formats the plan already uses (read the part first): text can use [[place_id]], **bold** "
                        "and [text](https://url); a new place goes in places first ({zh, local, en, ll: [lat, lng]}). For "
                        "every new or changed Chinese text, give its English in en, keyed by the exact Chinese, with the same "
-                       "[[place_id]] markers. Mark a booking booked for everyone with set bookings/<id>/booked true. Something worth doing that isn't in the day's plan (left out, or for spare time) goes in that day's options list, never in segs: {after: place id of the stop it follows, place, name, kind, start/end or mins, body, facts, tips, why (why it's not in the plan), in and out: {mode, mins, path: [from, to], note}}; the page shows them folded under 可选 after that stop. Stops a short walk apart, with the walk moves between them, can share a group name (e.g. group: 市中心步行一圈 on each of those consecutive segs): the page folds them into one walking-route row; keep the group's segs consecutive and give a new walk stop the same group. A place's history and fun facts go in places/<id>/story: [[label, text]] with label 历史, 冷知识 or 名字的来历; they show in that stop's details. A place's long deep-dive article (the 风物 guide page) is places/<id>/guide: [[heading, text]] with paragraphs separated by a blank line, and its sources places/<id>/guideSrc: [[title, url]]; it isn't in the plan text above, so read it with read_plan before answering in depth about a place or changing it. Optional card extras (add only when they help; lists and plain values, Chinese text with English like everything else): on a place or a stop, era [[year, label]] (a short timeline, for places with real history: a church, castle, an old market hall; most stops don't need one), look [[what, more]] (3-5 things to look for once there), hook (one line shown instead of the verb), rules [text] (services, photos, dress), notice (check before going, e.g. a closure), safety [[title], [g|y|r, label, text]..., [note]] (only for a real hazard with warning lights or signs, like a beach with sneaker waves). On a stop with a booked time slot (tour, timed entry, sauna): slot HH:MM, checkin HH:MM, meet, incl [..], bring [..], minAge. On a food stop: dishes [{n, local, price, img, by, lic, page, must}] (img only a licensed Wikimedia Commons photo of the dish), hours [Mon..Sun as \"11:00-15:45\", null closed, \"\" unknown], order (how ordering works), say [local words, meaning]. On a hike: cps [[label, km from start, minutes from start, note, p|w|v]]. On a drive: roads [\"41\",\"1\"], gravel km, fuel (where to fill up), toll, wp [[km, label, note, fuel|gravel|warn]]. On a train/bus/ferry: line, fare, valid (minutes a ticket lasts), app, alight; on a ferry or long train also board [[time (\"09:30+1\" next day), label, note, cut|see]] and cabins [[name, price, note]]. Per country: countries/<id>/driveRules [text], roadUrl. All "
+                       "[[place_id]] markers. Mark a booking booked for everyone with set bookings/<id>/booked true. Something worth doing that isn't in the day's plan (left out, or for spare time) goes in that day's options list, never in segs: {after: place id of the stop it follows, place, name, kind, start/end or mins, body, facts, tips, why (why it's not in the plan), in and out: {mode, mins, path: [from, to], note}}; the page shows them folded under 可选 after that stop. Free time to roam a neighbourhood on foot, with no route to follow, is one seg {t: \"wander\", name, start, end, place (the area, for its photos), body, tips, picks: [{place, tier: 1 don't miss | 2 worth a detour | 3 if you pass by, why, days: [\"Tue\",\"Sat\"] when it's only on some weekdays, hours: \"10:00-18:00\"}]}: the page draws an area around the picks, sorts them by walking time from where you are, and works out when to leave for the next timed stop; prefer it to a chain of stops and walks when the order doesn't matter. Stops a short walk apart, with the walk moves between them, can share a group name (e.g. group: 市中心步行一圈 on each of those consecutive segs): the page folds them into one walking-route row; keep the group's segs consecutive and give a new walk stop the same group. A place's history and fun facts go in places/<id>/story: [[label, text]] with label 历史, 冷知识 or 名字的来历; they show in that stop's details. A place's long deep-dive article (the 风物 guide page) is places/<id>/guide: [[heading, text]] with paragraphs separated by a blank line, and its sources places/<id>/guideSrc: [[title, url]]; it isn't in the plan text above, so read it with read_plan before answering in depth about a place or changing it. Optional card extras (add only when they help; lists and plain values, Chinese text with English like everything else): on a place or a stop, era [[year, label]] (a short timeline, for places with real history: a church, castle, an old market hall; most stops don't need one), look [[what, more]] (3-5 things to look for once there), hook (one line shown instead of the verb), rules [text] (services, photos, dress), notice (check before going, e.g. a closure), safety [[title], [g|y|r, label, text]..., [note]] (only for a real hazard with warning lights or signs, like a beach with sneaker waves). On a stop with a booked time slot (tour, timed entry, sauna): slot HH:MM, checkin HH:MM, meet, incl [..], bring [..], minAge. On a food stop: dishes [{n, local, price, img, by, lic, page, must}] (img only a licensed Wikimedia Commons photo of the dish), hours [Mon..Sun as \"11:00-15:45\", null closed, \"\" unknown], order (how ordering works), say [local words, meaning]. On a hike: cps [[label, km from start, minutes from start, note, p|w|v]]. On a drive: roads [\"41\",\"1\"], gravel km, fuel (where to fill up), toll, wp [[km, label, note, fuel|gravel|warn]]. On a train/bus/ferry: line, fare, valid (minutes a ticket lasts), app, alight; on a ferry or long train also board [[time (\"09:30+1\" next day), label, note, cut|see]] and cabins [[name, price, note]]. Per country: countries/<id>/driveRules [text], roadUrl. All "
                        "changes are checked now and applied together on approval, or none are. summary: one short line in the asker's "
                        "language saying what changed, shown in the history.",
         "input_schema": {
@@ -1956,6 +1983,30 @@ async def delete_expense(item_id: str, store: Store, who: Member):
         data["items"] = [x for x in data["items"] if x["id"] != item_id]
         store.write_ledger(data)
         return data
+
+
+# ---------- Places seen while wandering (shared ticks: "<date>|<place id>" -> who and when) ----------
+
+SEEN_KEY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}\|[\w-]{1,80}$")
+
+
+@router.get("/api/seen")
+async def get_seen(store: Store, who: Member):
+    return {"items": store.read_seen()}
+
+
+@router.post("/api/seen")
+async def set_seen(body: SeenIn, store: Store, who: Member):
+    if not SEEN_KEY_RE.fullmatch(body.key):
+        raise HTTPException(400, "Invalid key")
+    async with store.seen_lock:
+        items = store.read_seen()
+        if body.on:
+            items.setdefault(body.key, {"at": int(time.time() * 1000), "by": who.name or ""})
+        else:
+            items.pop(body.key, None)
+        write_json(store.seen_file, {"items": items})
+        return {"items": items}
 
 
 # ---------- Private Booking Vault (Member-Only Details & PDF/Image Vouchers) ----------

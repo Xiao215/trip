@@ -3411,6 +3411,94 @@ li.open > .row.move .n { color: var(--text-dim); }
 .grp-list > li.open { background: var(--surface-2); }
 .grp-list .d-side { background: var(--surface); }
 
+/* Free time to wander: a walking-group ticket whose badge is dashed (no route); opened, the places worth
+   passing by tier, a "near me" list sorted by walking time, and shared ticks for what you've seen. */
+.wd-row .num {
+  background: var(--surface);
+  box-shadow: 0 0 0 3px var(--bg);
+  border: 1.6px dashed var(--emerald);
+}
+.timeline > li.open > .wd-row .num { box-shadow: 0 0 0 3px var(--surface); }
+.wd-row .num svg { stroke: var(--emerald); }
+.wd-box { padding: 0 14px 14px 102px; display: grid; gap: 10px; }
+.wd-photos .d-photos-block { margin: 0; }
+.wd-body { margin: 0; color: var(--text-dim); font-size: 13.5px; line-height: 1.55; }
+.wd-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.wd-near {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 11px 5px 9px; border-radius: 999px;
+  border: 1px solid var(--hairline-strong); background: var(--surface);
+  color: var(--text); font: 600 12.5px var(--sans);
+}
+.wd-near .fact-ic { width: 14px; height: 14px; stroke: var(--emerald); }
+.wd-near:hover { border-color: var(--emerald); }
+.wd-near[aria-pressed="true"] { background: var(--emerald); border-color: var(--emerald); color: #fff; }
+.wd-near[aria-pressed="true"] .fact-ic { stroke: #fff; }
+.wd-count { margin-left: auto; font-size: 12px; color: var(--text-faint); }
+.wd-anchor {
+  display: flex; align-items: flex-start; gap: 7px;
+  padding: 7px 10px; border-radius: var(--radius);
+  background: var(--fjord-soft); color: var(--fjord); font-size: 13px; font-weight: 500;
+}
+.wd-anchor .fact-ic { width: 15px; height: 15px; flex: none; margin-top: 2px; stroke: currentColor; }
+.wd-anchor.warn { background: var(--amber-soft); color: var(--amber); }
+.wd-note { margin: 0; font-size: 12.5px; color: var(--text-faint); }
+.wd-note.warn { color: var(--amber); }
+.wd-tier h5 {
+  display: flex; align-items: center; gap: 7px; margin: 0 0 2px;
+  font: 600 11px var(--sans); text-transform: uppercase; letter-spacing: .06em; color: var(--text-faint);
+}
+.wd-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.wd-pick {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 0 10px;
+  padding: 6px 6px; border-radius: var(--radius); cursor: pointer;
+  transition: background-color 150ms ease;
+}
+.wd-pick:has(.wd-tick) { grid-template-columns: auto auto minmax(0, 1fr) auto auto; }
+.wd-list.near .wd-pick + .wd-pick { border-top: 1px solid var(--hairline); }
+.wd-pick:hover, .wd-pick.hit { background: var(--surface-2); }
+.wd-pick.hit { box-shadow: inset 2px 0 0 var(--emerald); }
+.wd-n { font-size: 14px; font-weight: 600; line-height: 1.35; }
+.wd-pick.t3 .wd-n { font-weight: 500; }
+.wd-why { font-size: 12.5px; color: var(--text-faint); line-height: 1.45; }
+.wd-why .warn { color: var(--amber); font-weight: 600; }
+.wd-why .bad { color: var(--rose); font-weight: 600; }
+.wd-why .ok { color: var(--emerald); }
+.wd-pick.off .wd-n { color: var(--text-faint); text-decoration: line-through; text-decoration-color: var(--hairline-strong); }
+.wd-pick.seen .wd-n { color: var(--text-dim); }
+.wd-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--emerald); }
+.wd-dot.t1 { background: var(--emerald); box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--emerald); }
+.wd-dot.t2 { background: color-mix(in srgb, var(--emerald) 60%, var(--surface)); }
+.wd-dot.t3 { background: transparent; border: 1.8px solid var(--emerald); }
+.wd-tick {
+  width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center;
+  border: 1.6px solid var(--hairline-strong); background: var(--surface);
+}
+.wd-tick svg { width: 12px; height: 12px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.wd-tick:hover { border-color: var(--emerald); }
+.wd-tick[aria-pressed="true"] { background: var(--emerald); border-color: var(--emerald); }
+.wd-tick[aria-pressed="true"] svg { opacity: 1; }
+.wd-arr { width: 24px; height: 24px; border-radius: 50%; background: var(--emerald-soft); display: grid; place-items: center; }
+.wd-arr svg { width: 14px; height: 14px; fill: none; stroke: var(--emerald); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transform: rotate(var(--r, 0deg)); transition: transform 300ms ease; }
+.wd-min { font-size: 13px; font-weight: 700; text-align: right; line-height: 1.1; }
+.wd-min small { display: block; font: 500 10.5px var(--sans); color: var(--text-faint); }
+.wd-go { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; color: var(--text-faint); }
+.wd-go:hover { background: var(--surface); color: var(--fjord); }
+.wd-go svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.wd-tips { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; color: var(--text-dim); }
+.wd-tips li { display: flex; gap: 7px; align-items: flex-start; }
+.wd-tips .fact-ic { width: 14px; height: 14px; flex: none; margin-top: 2px; stroke: var(--amber); }
+html.guest-mode .wd-row .grp-ask { display: none; }
+
+/* Map: places worth passing are small round pins (a star for don't-miss, a tick once seen); you're a blue dot. */
+.mk-pick .mk-badge { min-width: 16px; height: 16px; padding: 0; border-radius: 50%; font-size: 9px; border-width: 2px; }
+.mk-pick.t1 .mk-badge { min-width: 22px; height: 22px; font-size: 11px; }
+.mk-pick.t3 .mk-badge { background: #ffffff; border-color: var(--k); min-width: 13px; height: 13px; }
+.mk-pick.seen .mk-badge { background: var(--k); color: #fff; min-width: 18px; height: 18px; }
+.you.gps::before { background: rgba(37, 109, 150, 0.28); }
+.you.gps::after { background: #256d96; }
+.you.gps .you-tag { background: #256d96; }
+
 .opts { padding: 4px 10px 4px 110px; }
 .opt-toggle,
 summary {
@@ -4693,6 +4781,7 @@ html.chat-held body { position: fixed; left: 0; right: 0; width: 100%; }
   .ld-card.tr { grid-template-columns: minmax(0, 1fr); }
   .tr-big { width: 100%; height: 96px; }
   .opts { padding-left: 84px; }
+  .wd-box { padding: 0 10px 12px 14px; }
 
   .contact-sheet { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 
