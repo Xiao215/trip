@@ -66,10 +66,14 @@
         <svg class="ui-ic th-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
       </button>
 
-      <button type="button" class="util-btn icon-only" id="accessBtn" hidden aria-haspopup="dialog" title="Group access" data-i18n-title="同行人解锁" aria-label="Group access" data-i18n-aria-label="同行人解锁">
-        <svg class="ui-ic ac-lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-        <svg class="ui-ic ac-unlock" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.7-1.5"/></svg>
-      </button>
+      <div class="acc" id="accessBox" hidden>
+        <button type="button" class="util-btn icon-only" id="accessBtn" aria-haspopup="true" aria-expanded="false" aria-controls="accessMenu" title="Share & access" data-i18n-title="分享与权限" aria-label="Share & access" data-i18n-aria-label="分享与权限">
+          <svg class="ui-ic ac-lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          <svg class="ui-ic ac-unlock" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.7-1.5"/></svg>
+          <svg class="ui-ic ac-eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+        <div class="acc-menu" id="accessMenu" hidden></div>
+      </div>
 
       <button type="button" class="ask-trigger" id="askBtn" aria-controls="chat" aria-expanded="false" title="Ask trip assistant (⌘K)" data-i18n-title="问行程助手（⌘K）" aria-label="Ask trip assistant" data-i18n-aria-label="问行程助手">
         <svg class="ui-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.13-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.13a.5.5 0 0 1 .96 0L14.06 8.5A2 2 0 0 0 15.5 9.94l6.13 1.58a.5.5 0 0 1 0 .96L15.5 14.06a2 2 0 0 0-1.44 1.44l-1.58 6.13a.5.5 0 0 1-.96 0z"/><path d="M20 3v4M22 5h-4M4 17v2M5 18H3"/></svg>
