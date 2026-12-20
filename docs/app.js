@@ -3546,12 +3546,11 @@ function heroOf(D){
   if(D.hero){var h=ps.filter(function(x){return x.s.place===D.hero;})[0];if(h)return h;}
   return ps.filter(function(x){return x.s.kind==="hike"||x.s.kind==="glacier"||x.s.kind==="water";})[0]||ps.filter(function(x){return x.s.kind!=="city";})[0]||ps[0];
 }
-/* The picture on a day's card in the itinerary. A day with no scenic stop (a free-walk day, or one of
-   checkout, car return and check-in) borrows its walk's photos, then the town it ends in; a flight or
-   ferry day with nothing to show keeps its route tile. */
+/* The picture on a day's card in the itinerary. A day with no scenic stop (an arrival day, a free-walk day,
+   or one of checkout, car return and check-in) borrows its walk's photos, then the town it ends in; only a
+   day with none of those shows its route tile. */
 function dayCover(D){
   var h=heroOf(D);if(h||!D)return h;
-  if(dayTransitTile(D).ic!==ICON.globe)return null;
   for(var i=0;i<D.segs.length;i++){var s=D.segs[i];if(s.t==="wander"){var w=wanderPhotos(s)[0];if(w)return w;}}
   var st=D.segs.filter(function(s){return s.t==="stop"&&s.place;});
   st.sort(function(a,b){return (b.kind==="stay")-(a.kind==="stay");});
