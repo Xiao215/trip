@@ -1087,7 +1087,7 @@ function renderItinerarySection(){
     box.innerHTML='<ol class="itin-list">'+DATES.map(function(d,i){
       var D=BYDATE[d],col=colorOf(d);
       var openBk=dayBookings(d).filter(function(b){return !b.done;}).length;
-      var dk=D?dayDriveKm(D):0,hero=D?heroOf(D):null,tt=!hero?dayTransitTile(D):null;
+      var dk=D?dayDriveKm(D):0,hero=D?dayCover(D):null,tt=!hero?dayTransitTile(D):null;
       var thumb=hero&&hero.ph
         ?'<div class="img-frame itin-thumb">'+img(hero.ph,240)+'</div>'
         :'<div class="img-frame itin-thumb"><span class="cd-transit" style="--c:'+esc(col)+'">'+(tt?tt.ic:ICON.globe)+'</span></div>';
@@ -1106,7 +1106,7 @@ function renderItinerarySection(){
     DATES.forEach(function(d){
       var D=BYDATE[d],col=colorOf(d);
       var openBk=dayBookings(d).filter(function(b){return !b.done;}).length;
-      var hero=D?heroOf(D):null,tt=!hero?dayTransitTile(D):null;
+      var hero=D?dayCover(D):null,tt=!hero?dayTransitTile(D):null;
       var topMedia=hero&&hero.ph
         ?'<span class="cd-img">'+img(hero.ph,320)+'</span>'
         :'<span class="cd-img"><span class="cd-transit">'+(tt?tt.ic:ICON.globe)+(tt&&tt.txt?'<span>'+esc(tt.txt)+'</span>':'')+'</span></span>';
@@ -3545,6 +3545,18 @@ function heroOf(D){
   var ps=dayStops(D);if(!ps.length)return null;
   if(D.hero){var h=ps.filter(function(x){return x.s.place===D.hero;})[0];if(h)return h;}
   return ps.filter(function(x){return x.s.kind==="hike"||x.s.kind==="glacier"||x.s.kind==="water";})[0]||ps.filter(function(x){return x.s.kind!=="city";})[0]||ps[0];
+}
+/* The picture on a day's card in the itinerary. A day with no scenic stop (a free-walk day, or one of
+   checkout, car return and check-in) borrows its walk's photos, then the town it ends in; a flight or
+   ferry day with nothing to show keeps its route tile. */
+function dayCover(D){
+  var h=heroOf(D);if(h||!D)return h;
+  if(dayTransitTile(D).ic!==ICON.globe)return null;
+  for(var i=0;i<D.segs.length;i++){var s=D.segs[i];if(s.t==="wander"){var w=wanderPhotos(s)[0];if(w)return w;}}
+  var st=D.segs.filter(function(s){return s.t==="stop"&&s.place;});
+  st.sort(function(a,b){return (b.kind==="stay")-(a.kind==="stay");});
+  for(var j=0;j<st.length;j++){var ph=photosOf(st[j].place)[0];if(ph)return {s:st[j],ph:ph,date:D.date};}
+  return null;
 }
 function legPhotos(l){
   var seen={},out=[],ds=T.days.filter(function(D){return D.date>=l.from&&D.date<=l.to;});
