@@ -1957,31 +1957,6 @@ function driveLead(s){
 }
 /* The day's drives as one strip under the time bar: each drive's share of the kilometres, gravel hatched,
    a pump where you can fill up. Shown on days with two or more drives and at least 60 km. Tap a drive to open it. */
-function driveStrip(D){
-  var dr=D.segs.filter(function(s){return s.t==="move"&&s.mode==="drive";}),tot=0;
-  dr.forEach(function(s){tot+=segKm(s);});
-  if(dr.length<2||tot<60)return "";
-  var gk=0,gn=0,fuels=[],ferries=0,toll=false,bar="",lab="";
-  dr.forEach(function(s){
-    var o=driveInfo(s),k=Math.max(segKm(s),1),sh=k/tot,to=ids(s.path).slice(-1)[0];
-    if(o.gravel||o.gvSome){gn++;gk+=o.gravel;}
-    if(o.fuel)fuels.push(o.fuel.trim()||plain("[["+to+"]]"));
-    ferries+=o.ferry;toll=toll||o.toll;
-    var gw=o.gravel?Math.min(100,Math.max(8,o.gravel/k*100)):o.gvSome?30:0;
-    var tip=plain(moveLabel(s,true))+" · "+k+" km"+(gw?" · "+gravelTxt(o):"")+(o.fuel?" · "+U("可加油"):"");
-    bar+='<button type="button" class="gd-s" style="flex:'+k+'" data-seg-i="'+s.i+'" title="'+esc(tip)+'" aria-label="'+esc(tip)+'">'+
-      (gw?'<i class="gv" style="width:'+gw.toFixed(0)+'%"></i>':'')+(o.fuel?'<span class="gd-f">'+svgIc("fuel")+'</span>':'')+'</button>';
-    lab+='<span style="flex:'+k+'">'+(sh>=.06?'<b class="m-num">'+k+(sh>=.12?" km":"")+'</b>':'')+(sh>=.14&&to?esc(pn(to,true)):"")+'</span>';
-  });
-  var sum=[];
-  if(gn)sum.push('<span class="x-chip gv">'+esc(gk?U("砾石 {n} 段 · 约 {k} km",{n:gn,k:Math.round(gk*10)/10}):U("砾石 {n} 段",{n:gn}))+'</span>');
-  if(fuels.length)sum.push('<span class="x-chip ok">'+svgIc("fuel")+esc(U("加油：{p}",{p:fuels.join(en()?", ":"、")}))+'</span>');
-  if(ferries)sum.push('<span class="x-chip">'+esc(U("轮渡 ×{n}",{n:ferries}))+'</span>');
-  if(toll)sum.push('<span class="x-chip">'+esc(U("收费路段"))+'</span>');
-  return '<div class="glance-bar gl-drive"><span class="glance-lbl">'+esc(U("路况"))+'</span><div class="gd">'+
-    (sum.length?'<div class="gd-sum">'+sum.join("")+'</div>':'')+'<div class="gd-bar">'+bar+'</div><div class="gd-lab">'+lab+'</div></div></div>';
-}
-
 /* ---- Transit: line, fare, how long a ticket lasts, the app, where to get off ----
    From the move's own fields (line, fare, valid in minutes, app, alight) or read out of its note
    ("DOT 2 区单程票 24 DKK，75 分钟内…免费换乘"). */
@@ -4404,7 +4379,6 @@ function renderGlance(){
         return '<span class="mc-'+esc(k)+'"><i></i>'+esc(mode(k)+" "+hmS(byMode[k])+(k==="drive"&&dk?" · "+dk+" km":""))+'</span>';
       }).join("")+'</div></div>';
   }
-  if(D)h+=driveStrip(D);
 
   var stayId=stayOf(D),stayHtml,stayNote="";
   if(stayId){

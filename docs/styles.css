@@ -2863,7 +2863,7 @@ li.open > .row.tkr .tk-d { display: block; }
 .x-mk { display: inline-flex; margin-left: 6px; }
 .x-mk.fuel { color: var(--emerald); }
 .x-mk.fuel svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.x-mk.gv, .x-chip.gv::before, .gd-s .gv {
+.x-mk.gv, .x-chip.gv::before {
   background: repeating-linear-gradient(45deg, var(--amber) 0 3px, color-mix(in srgb, var(--amber) 30%, var(--surface)) 3px 6px);
 }
 .x-mk.gv { width: 14px; height: 9px; border-radius: 2px; }
@@ -2905,19 +2905,6 @@ li.open > .row.tkr .tk-d { display: block; }
 .x-rec { font-size: 11.5px; font-weight: 600; color: var(--amber); white-space: nowrap; }
 
 /* The day's drives under the time bar. */
-.gl-drive { align-items: flex-start; }
-.gl-drive .glance-lbl { padding-top: 3px; }
-.gd { flex: 1 1 260px; display: grid; gap: 6px; min-width: 0; }
-.gd-sum { display: flex; flex-wrap: wrap; gap: 6px; }
-.gd-bar { display: flex; gap: 3px; height: 14px; margin-top: 14px; }
-.gd-s { position: relative; min-width: 6px; padding: 0; border: 0; border-radius: 3px; cursor: pointer; background: color-mix(in srgb, var(--text-dim) 50%, var(--surface)); }
-.gd-s:hover { background: var(--fjord); }
-.gd-s .gv { position: absolute; top: 0; right: 0; bottom: 0; border-radius: 3px; }
-.gd-f { position: absolute; left: 50%; top: -16px; transform: translateX(-50%); color: var(--emerald); line-height: 0; }
-.gd-f svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.gd-lab { display: flex; gap: 3px; font-size: 11px; line-height: 1.3; color: var(--text-faint); }
-.gd-lab span { min-width: 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.gd-lab b { display: block; font-size: 10.5px; font-weight: 600; color: var(--text-dim); }
 
 /* Transit: line badge and fare on the quiet line, steps when opened. */
 .x-line { display: inline-flex; align-items: center; margin-left: 6px; padding: 2px 5px; border-radius: 4px; font: 600 10.5px/1 var(--mono); color: #fff; background: var(--emerald); vertical-align: 1px; }
