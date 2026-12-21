@@ -1360,8 +1360,8 @@ html.boot-failed .app { grid-template-columns: minmax(0, 1fr); }
 .ov-hero .lede.open { display: block; -webkit-line-clamp: none; line-clamp: none; overflow: visible; }
 .ov-hero .lede-more { grid-column: 1 / -1; justify-self: start; margin-top: -6px; }
 #title .tn { white-space: nowrap; }
-#title .tsep { font-style: normal; margin-right: .28em; color: var(--text-faint); font-weight: 500; }
-#title .tn.ls .tsep { display: none; }
+#title .tsep { font-style: normal; margin-left: .28em; color: var(--text-faint); font-weight: 500; }
+#title .tn.le .tsep { visibility: hidden; }
 @media (max-width: 640px) { .ov-hero .lede { -webkit-line-clamp: 4; line-clamp: 4; } }
 
 /* Route legs (#ribbon) in the hero: a row of chips, wrapping when the card is narrow. */

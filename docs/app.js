@@ -775,8 +775,8 @@ function renderHeader(){
   var multi=cNames.length>1;
   $("eyebrow").textContent=multi?ttl:"";
   $("eyebrow").hidden=!multi||!ttl;
-  /* one span per country, so a line never ends on a "·": the dot of a name that starts a line is hidden (heroWrap) */
-  $("title").innerHTML=multi?cNames.map(function(n,i){return '<span class="tn">'+(i?'<i class="tsep">·</i>':'')+esc(n)+'</span>';}).join(" "):esc(ttl||cNames[0]||"");
+  /* one span per country with its "·" after it, so the dot that would end a line can be hidden (heroWrap) */
+  $("title").innerHTML=multi?cNames.map(function(n,i){return '<span class="tn">'+esc(n)+(i<cNames.length-1?'<i class="tsep">·</i>':'')+'</span>';}).join(" "):esc(ttl||cNames[0]||"");
   var d0=T.dates.start,d1=T.dates.end;
   $("ovDates").textContent=cnDate(d0)+" – "+cnDate(d1)+(en()?", "+d1.slice(0,4):"")+" · "+U(S.nights===1?"{d} 天 1 晚":"{d} 天 {n} 晚",{d:S.days,n:S.nights});
   $("lede").innerHTML=tx(T.lede);
@@ -962,14 +962,18 @@ $("jewels").addEventListener("scroll",syncJewelArrows,{passive:true});
 /* Overview hero after layout: hide the "·" before a country name that starts a line, and offer "show more" only
    when the summary is longer than its clamp. */
 function heroWrap(){
-  var top=null;
-  document.querySelectorAll("#title .tn").forEach(function(sp){var t=sp.offsetTop;sp.classList.toggle("ls",top!==null&&t>top+2);top=t;});
+  /* the dot is hidden with visibility, which keeps every width the same, so hiding it can't move a name to another line */
+  var tn=document.querySelectorAll("#title .tn");
+  [].forEach.call(tn,function(sp,i){var nx=tn[i+1];sp.classList.toggle("le",!!nx&&nx.offsetTop>sp.offsetTop+2);});
   var l=$("lede"),b=$("ledeMore");if(!l||!b)return;
   var open=l.classList.contains("open");
   b.hidden=l.hidden||(!open&&l.scrollHeight<=l.clientHeight+2);
   b.textContent=open?U("收起"):U("展开全文");b.setAttribute("aria-expanded",open);
 }
-var heroT=null;addEventListener("resize",function(){clearTimeout(heroT);heroT=setTimeout(heroWrap,120);},{passive:true});
+var heroT=null;function heroLater(){clearTimeout(heroT);heroT=setTimeout(heroWrap,80);}
+addEventListener("resize",heroLater,{passive:true});
+if(window.ResizeObserver)new ResizeObserver(heroLater).observe($("title"));
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(heroLater);
 $("ledeMore").addEventListener("click",function(){state.ledeOpen=!$("lede").classList.contains("open");$("lede").classList.toggle("open",state.ledeOpen);heroWrap();});
 
 /* ---------- Overview Render ---------- */
