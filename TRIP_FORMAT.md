@@ -140,7 +140,7 @@ For a neighbourhood you'll walk around in no fixed order, use one `wander` entry
 - `place` (*optional*) is the area itself, e.g. the old town: its photos lead the block, followed by one photo from each pick.
 - `picks` are the places worth passing, all equal, listed in a sensible walking order from where you arrive to where you leave. `why` is one line on why it's worth it. `body`, `facts` and `tips` (*optional*) hold a place's details (history, directions, prices); they show when you tap it.
 - `days` lists the only weekdays it's on (`Mon` … `Sun`). `hours` is when it's open, as `"HH:MM-HH:MM"`.
-- The page puts the picks on the timeline in that order, with the walk between them, and the map draws the loop through them along the streets (run `scripts/build_routes.py` after changing the picks), over a soft green band where you'll be walking. Out on the day, it sorts them by walking time from where you are and says when to leave for the next stop. Members can tick off what they've seen, and everyone on the trip sees the ticks.
+- The page puts the picks on the timeline in that order, with the walk between them, and the map draws the loop through them along the streets (run `scripts/build_routes.py` after changing the picks). Out on the day, it sorts them by walking time from where you are and says when to leave for the next stop. Members can tick off what they've seen, and everyone on the trip sees the ticks.
 - `geom` (*optional*) is filled in by `scripts/build_routes.py`: the loop walked along real streets. Without it, or once it no longer fits the picks, the map draws straight lines between them.
 
 ### Optional extras on a day

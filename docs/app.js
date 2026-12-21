@@ -2806,33 +2806,21 @@ function wanderTotals(D,s){
   var f=k/r.km;
   return {km:Math.round(k*10)/10,mins:Math.round(k*1000/WALK_MPM),f:f};
 }
-function drawLoop(s){
+/* The block's loop along the streets. On the whole day (open=false) it's the only mark the block has, and a tap opens it. */
+function drawLoop(s,open){
   var pts=loopLine(day(),s);if(pts.length<2)return;
+  function openIt(){var r=document.querySelector('#rows li.wd[data-g="'+s.i+'"] > .grp-row');if(r&&!r.parentNode.classList.contains("open"))r.click();}
   if(lMap){
     window.L.polyline(pts,{color:"#ffffff",weight:5,opacity:.8,interactive:false,lineCap:"round",lineJoin:"round"}).addTo(lLayer);
-    window.L.polyline(pts,{color:"#15803d",weight:2.6,opacity:.95,dashArray:"7,7",interactive:false,lineCap:"round",lineJoin:"round"}).addTo(lLayer);
-    return;
+    var pl=window.L.polyline(pts,{color:"#15803d",weight:2.6,opacity:.95,dashArray:"7,7",interactive:!open,lineCap:"round",lineJoin:"round"}).addTo(lLayer);
+    if(!open)pl.on("click",openIt);return;
   }
   if(map&&G){
     var path=pts.map(function(p){return {lat:p[0],lng:p[1]};});
     lines.push(new G.Polyline({map:map,path:path,strokeColor:"#ffffff",strokeOpacity:.8,strokeWeight:5,clickable:false,zIndex:3}));
-    lines.push(new G.Polyline({map:map,path:path,strokeOpacity:0,clickable:false,zIndex:4,
-      icons:[{icon:{path:"M 0,-1 0,1",strokeOpacity:.95,strokeColor:"#15803d",strokeWeight:2.6,scale:3},offset:"0",repeat:"14px"}]}));
-  }
-}
-/* The block on the map is a soft band along its route: that's where you'll be, give or take a street. Opened, a
-   wide light band under the dashed loop; on the whole day, a narrower one you can click to open the block. */
-function drawZone(s,strong){
-  var pts=loopLine(day(),s);if(pts.length<2)return;
-  var col="#22c55e",w=strong?26:10,op=strong?.2:.38;
-  function openIt(){var r=document.querySelector('#rows li.wd[data-g="'+s.i+'"] > .grp-row');if(r&&!r.parentNode.classList.contains("open"))r.click();}
-  if(lMap){
-    var pl=window.L.polyline(pts,{color:col,weight:w,opacity:op,lineCap:"round",lineJoin:"round",interactive:!strong}).addTo(lLayer);
-    if(!strong)pl.on("click",openIt);return;
-  }
-  if(map&&G){
-    var gp=new G.Polyline({map:map,path:pts.map(function(p){return {lat:p[0],lng:p[1]};}),strokeColor:col,strokeOpacity:op,strokeWeight:w,clickable:!strong,zIndex:2});
-    if(!strong)gp.addListener("click",openIt);lines.push(gp);
+    var gp=new G.Polyline({map:map,path:path,strokeOpacity:0,clickable:!open,zIndex:4,
+      icons:[{icon:{path:"M 0,-1 0,1",strokeOpacity:.95,strokeColor:"#15803d",strokeWeight:2.6,scale:3},offset:"0",repeat:"14px"}]});
+    if(!open)gp.addListener("click",openIt);lines.push(gp);
   }
 }
 function gpsMarker(){
@@ -5293,7 +5281,7 @@ function redrawMap(){
     });
   });
 
-  if(D)(F?F.segs.filter(ofDay):D.segs).forEach(function(s){if(s.t==="wander")drawZone(s,!!F);});
+  if(D&&!F)D.segs.forEach(function(s){if(s.t==="wander")drawLoop(s,false);});
   if(D){
     var groups={};(F?F.segs.filter(ofDay):D.segs).forEach(function(s){if(s.t!=="stop")return;(groups[s.place]=groups[s.place]||[]).push(s);});
     Object.keys(groups).forEach(function(pl){
@@ -5305,7 +5293,7 @@ function redrawMap(){
       }).stops=stops;
     });
   }
-  if(D&&F)F.segs.forEach(function(s){if(s.t==="wander"&&ofDay(s)){drawLoop(s);pickMarkers(s);}});
+  if(D&&F)F.segs.forEach(function(s){if(s.t==="wander"&&ofDay(s)){drawLoop(s,true);pickMarkers(s);}});
   if(D)gpsMarker();
   if(you&&!lMap){you.map=null;you=null;}
   if(D&&liveDate()===state.date){
