@@ -235,7 +235,7 @@ var UIEN={
   "规矩":"House rules","停车时间":"Parking time","停车限 {l}，计划待 {d}：会超时":"Parking allows {l}, the plan stays {d}: it runs over",
   "停车限 {l}，计划待 {d}：只有 {m} 余量":"Parking allows {l}, the plan stays {d}: only {m} to spare",
   "砾石 {k} km":"{k} km gravel","有砾石路段":"Some gravel","可加油":"Fuel on the way","加油：{p}":"Fuel: {p}","轮渡":"Car ferry","轮渡 ×{n}":"Car ferry ×{n}",
-  "收费路段":"Toll road","隧道":"Tunnel","当地开车规矩":"Driving here","路况":"Roads","砾石 {n} 段 · 约 {k} km":"Gravel: {n} stretches · about {k} km","砾石 {n} 段":"Gravel: {n} stretches",
+  "收费路段":"Toll road","隧道":"Tunnel","当地开车规矩":"Driving here","砾石 {n} 段 · 约 {k} km":"Gravel: {n} stretches · about {k} km","砾石 {n} 段":"Gravel: {n} stretches",
   "{n} 分钟内换乘":"{n} min transfers","买票：{a}":"Buy: {a}","买票":"Buy a ticket","{n} 分钟内随便换":"Change freely for {n} min","{p} 下车":"Get off at {p}",
   "关键时间":"Key times","舱位与价格":"Cabins & prices","场次":"Slot","集合":"Meet","{t} 报到":"Check in {t}","带":"Bring","≥{n} 岁":"Age {n}+",
   "报到":"Check in","开始":"Starts","结束":"Ends","这一场":"This slot","集合点":"Meeting point","订好后补上集合点":"Add it once booked","包含":"Included",
@@ -3266,8 +3266,6 @@ function detail(s){
     var ends=[s.path[0],s.path[s.path.length-1]].filter(function(x){return typeof x==="string";});
     if(ends.length===2)acts.push('<a class="btn-secondary" target="_blank" rel="noopener" href="'+esc(gRoute(s.path.filter(function(x){return typeof x==="string";}),s.mode==="drive"?"driving":s.mode==="walk"?"walking":s.mode==="bike"?"bicycling":"transit"))+'">'+ICON.dir+'<span>'+esc(U("导航"))+'</span></a>');
   }
-  var roadUrl=s.t==="move"&&s.mode==="drive"&&(T.countries[cOf(state.date)]||{}).roadUrl;
-  if(roadUrl)acts.push('<a class="btn-secondary" target="_blank" rel="noopener" href="'+esc(roadUrl)+'">'+ICON.drive+'<span>'+esc(U("路况"))+'</span></a>');
   acts.push('<button type="button" class="btn-secondary ask" title="'+esc(U("询问助手"))+'">'+ICON.ask+'<span>'+esc(U("问助手"))+'</span></button>');
 
   /* The row header already shows a stop's times, length and kind; a move's header shows its length,
