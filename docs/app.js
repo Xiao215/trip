@@ -499,7 +499,8 @@ var VIEWS={all:1,guide:1,photos:1,prep:1,money:1};
 
 function LL(x){return typeof x==="string"?N[x]:x;}
 function gPlace(id){var ll=N[id];var u="https://www.google.com/maps/search/?api=1&query="+ll[0]+"%2C"+ll[1];if(GPID[id])u+="&query_place_id="+GPID[id];return u;}
-function gRoute(ids,m){var c=ids.map(function(id){var p=LL(id);return p[0]+","+p[1];});return "https://www.google.com/maps/dir/?api=1&travelmode="+(m||"driving")+"&origin="+encodeURIComponent(c[0])+"&destination="+encodeURIComponent(c[c.length-1])+(c.length>2?"&waypoints="+encodeURIComponent(c.slice(1,-1).join("|")):"");}
+/* Google opens at most 9 places between the start and the end, so a longer route is thinned evenly. */
+function gRoute(ids,m){if(ids.length>11){var all=ids;ids=[];for(var k=0;k<11;k++)ids.push(all[Math.round(k*(all.length-1)/10)]);}var c=ids.map(function(id){var p=LL(id);return p[0]+","+p[1];});return "https://www.google.com/maps/dir/?api=1&travelmode="+(m||"driving")+"&origin="+encodeURIComponent(c[0])+"&destination="+encodeURIComponent(c[c.length-1])+(c.length>2?"&waypoints="+encodeURIComponent(c.slice(1,-1).join("|")):"");}
 function legOf(d){return (T.legs||[]).filter(function(l){return d>=l.from&&d<=l.to;})[0]||null;}
 function cOf(d){var D=BYDATE[d];return D?D.c:(legOf(d)||{}).c;}
 function colorOf(d){var c=cOf(d);return (T&&T.countries&&T.countries[c]&&T.countries[c].color)||"#1f5678";}
@@ -814,9 +815,6 @@ function renderHeader(){
   $("heroActions").innerHTML=nx+
     '<div class="ov-acts"><button type="button" class="btn-primary" data-date="'+esc(ctaDate)+'">'+esc(ctaLabel)+' →</button>'+
     (P.shown.length?'<button type="button" class="btn-secondary" data-go-view="prep">'+esc(U("打开准备清单"))+'</button>':'')+'</div>';
-
-  var pts=allPts();
-  $("mapDirBtn").href=pts.length>1?gRoute([pts[0],pts[pts.length-1]],S.driveCnt?"driving":"transit"):"https://www.google.com/maps";
 }
 
 
@@ -1404,7 +1402,6 @@ function setView(v,date){
   $("sticky").classList.toggle("in-day",v==="day");
   shell.classList.toggle("wide-archive",v==="photos"||v==="guide");
   $("mapCol").hidden=!showMap;
-  $("mapDirBtn").hidden=(v==="day");
 
   $("allView").hidden=v!=="all";
   $("dayView").hidden=v!=="day";
@@ -4468,9 +4465,7 @@ function renderGlance(){
     stayNote=nN>1?(nI>1?U("连住第 {i} 晚",{i:nI}):U("连住 {n} 晚",{n:nN})):(D.stayNote?plain(D.stayNote):"");
     stayHtml=esc(U("住"))+' <b>'+pn(stayId)+'</b>'+(stayNote?' <em>· '+esc(stayNote)+'</em>':'');
   }else stayHtml=d===T.dates.end?esc(U("当日返程")):"";
-  var rt=D?(D.route||embedDayRoute(D)):null;
-  var fallbackQ=((T.countries[cOf(d)]||{}).en)||(T.titleEn||T.title||"");
-  var rUrl=rt&&rt.length>1?gRoute(rt,D.routeMode):"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(fallbackQ);
+  var rUrl=dayUrl(d);
   h+='<div class="gl-stay"><span class="gl-stay-t">'+(stayHtml?ICON.bed+'<span>'+stayHtml+'</span>':'')+'</span>'+
     '<a class="btn-secondary" id="dayRoute" href="'+esc(rUrl)+'" target="_blank" rel="noopener">'+ICON.map+'<span>'+esc(U("在地图打开路线"))+'</span></a></div>';
 
@@ -5009,7 +5004,36 @@ function caption(){
   else if(state.view==="day")setCaption(mdPad(state.date)+" · "+(D?plain(D.short||D.title):U("规划中")),D&&driveOf(D)?hmS(driveOf(D)):"");
   else setCaption(en()?(S.countries.length+" COUNTRIES · "+S.days+" DAYS"):(S.countries.length+" 国全程路线 · "+S.days+" 天"));
 }
-function setCaption(label,t){
+/* The day's route in Google Maps; a day without one opens its country. */
+function dayUrl(d){
+  var D=BYDATE[d],rt=D?(D.route||embedDayRoute(D)):null;
+  if(rt&&rt.length>1)return gRoute(rt,D.routeMode||(D.route||driveOf(D)?"driving":"walking"));
+  return "https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(((T.countries[cOf(d)]||{}).en)||T.titleEn||T.title||"");
+}
+var GMODE={drive:"driving",walk:"walking",bike:"bicycling"};
+/* The same thing the map is showing, in Google Maps: the opened place, ride or walk, else the whole day or trip. */
+function mapUrl(){
+  if(state.view!=="day"){
+    var pts=allPts();
+    return pts.length>1?gRoute([pts[0],pts[pts.length-1]],(TRIP_STATS||calcTripStats()).driveCnt?"driving":"transit"):"https://www.google.com/maps";
+  }
+  var D=day(),F=mapFocus(),s=D&&state.sel!=null?D.segs[state.sel]:null,ids=[];
+  function add(x){if(typeof x==="string"&&N[x]&&ids[ids.length-1]!==x)ids.push(x);}
+  if(s&&s.t==="stop"&&N[s.place])return gPlace(s.place);
+  if(s&&s.t==="move"){
+    (s.path||[]).forEach(add);
+    /* Directions can't ask for a flight or a ferry, so those open the place you leave from. */
+    if(ids.length&&(ids.length<2||s.mode==="flight"||s.mode==="ferry"))return gPlace(ids[0]);
+    if(ids.length)return gRoute(ids,GMODE[s.mode]||"transit");
+  }else if(!s&&F){
+    if(FOCUS_GRP.wd)wanderRoute(D,FOCUS_GRP.wd).stops.forEach(function(x){add(x.place);});
+    else F.segs.forEach(function(x){if(x.t==="move")(x.path||[]).forEach(add);else add(x.place);});
+    if(ids.length)return ids.length>1?gRoute(ids,"walking"):gPlace(ids[0]);
+  }
+  return dayUrl(state.date);
+}
+function setCaption(label,t,url){
+  $("mapDirBtn").href=url||mapUrl();
   var c=$("mapCaption");if(!c)return;
   c.innerHTML='<span class="cap-l">'+esc(label)+'</span>'+(t?'<span class="cap-t">'+esc(t)+'</span>':'');
   $("pinLabel").textContent=U("显示地图")+" · "+label;
@@ -5170,12 +5194,12 @@ function frameOpt(o){
   var r=optRoute(o);if(!r)frameGroup([o.place]);
   else{hideHikeMap();if(embed)embedRoute(r.pts,r.walk);else if(map||lMap)fitPts(r.pts,14);}
   putOptMark(o);
-  var m=o["in"]||{};setCaption(U("可选")+" · "+plain(o.name||"[["+o.place+"]]"),m.mins&&m.mode?mode(m.mode)+" "+hmS(m.mins):"");
+  var m=o["in"]||{};setCaption(U("可选")+" · "+plain(o.name||"[["+o.place+"]]"),m.mins&&m.mode?mode(m.mode)+" "+hmS(m.mins):"",o.place&&N[o.place]?gPlace(o.place):"");
 }
 function frameOptHike(o){
   showHikeMap(o.pts,o.place&&N[o.place],16);
   putOptMark(o);
-  var m=o["in"]||{};setCaption(U("可选")+" · "+plain(o.name||"[["+o.place+"]]"),m.mins&&m.mode?mode(m.mode)+" "+hmS(m.mins):"");
+  var m=o["in"]||{};setCaption(U("可选")+" · "+plain(o.name||"[["+o.place+"]]"),m.mins&&m.mode?mode(m.mode)+" "+hmS(m.mins):"",o.place&&N[o.place]?gPlace(o.place):"");
 }
 function frame(s){
   if(s&&s.t==="stop"&&(s.kind==="hike"||(s.pts&&s.pts.length>1))){caption();showHikeMap(s.pts,LL(s.place),s.zoom||16);return;}

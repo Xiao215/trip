@@ -1164,6 +1164,9 @@ html.boot-failed .app { grid-template-columns: minmax(0, 1fr); }
   text-decoration: none;
 }
 
+.tool-ic { width: 30px; padding: 0; justify-content: center; }
+.tool-ic svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
 /* Color-Coded Map Stop Markers */
 .mk {
   position: relative;
