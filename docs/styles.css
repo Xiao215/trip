@@ -500,15 +500,7 @@ html.boot-failed .app { grid-template-columns: minmax(0, 1fr); }
 }
 .boot-fail h2 { font-size: 22px; letter-spacing: -0.02em; }
 .boot-fail p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--text-dim); text-wrap: pretty; }
-.bf-ic {
-  width: 44px; height: 44px; margin-bottom: 6px;
-  display: grid; place-items: center;
-  border-radius: var(--radius);
-  background: var(--amber-soft); color: var(--amber);
-}
-.bf-offline .bf-ic { background: var(--fjord-soft); color: var(--fjord); }
-.bf-missing .bf-ic { background: var(--rose-soft); color: var(--rose); }
-.bf-ic svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.bf-paimon { display: block; height: 112px; width: auto; margin-bottom: 2px; }
 .bf-why { margin: 2px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 .bf-why li { position: relative; padding-left: 16px; font-size: 13.5px; line-height: 1.5; color: var(--text-dim); }
 .bf-why li::before { content: ""; position: absolute; left: 2px; top: 0.68em; width: 5px; height: 5px; border-radius: 50%; background: var(--text-faint); }
@@ -1231,6 +1223,40 @@ html.boot-failed .app { grid-template-columns: minmax(0, 1fr); }
 .mk:hover .mk-name {
   display: block;
 }
+
+/* Genshin map marks (Teleport Waypoint for stops, Statue of The Seven for the stay), about as small as the game
+   draws them: the pin stands on its tip at the place, the stop number is a small tag at its lower right, and the
+   name tag sits beside its head. The invisible ::before keeps them easy to tap. */
+.mk-gi { transform: none; }
+.l-mk .mk-gi { transform: translate(-50%, -100%); }
+.mk-gi::before { content: ""; position: absolute; inset: -9px -12px -8px; }
+.mk-gi .mk-pin {
+  display: block;
+  width: 17px;
+  height: 23px;
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.4));
+  transform-origin: 50% 100%;
+  transition: transform var(--t-fast);
+}
+.mk-statue .mk-pin { width: 20px; height: 27px; }
+.mk-gi .mk-badge {
+  position: absolute;
+  left: calc(50% + 4px);
+  bottom: -3px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-width: 1px;
+  border-radius: 7px;
+  font-size: 9px;
+  line-height: 1;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+.mk-gi .mk-name { top: 6px; left: calc(100% + 6px); }
+.mk-gi:hover .mk-pin { transform: scale(1.15); }
+.mk-gi.sel .mk-pin { transform: scale(1.4); }
+.mk-gi.sel .mk-name { left: calc(100% + 10px); top: 0; }
+.mk-gi.sel .mk-badge { transform: none; left: calc(50% + 6px); }
 
 .you {
   position: relative;
@@ -5166,3 +5192,20 @@ html.chat-held body { position: fixed; left: 0; right: 0; width: 100%; }
 }
 
 
+
+/* ---------- Genshin touches: the Kamera, viewpoint postmarks ---------- */
+.kamera-head { display: flex; align-items: center; gap: 12px; }
+.kamera-ic { display: block; width: 52px; height: auto; flex: none; }
+
+.jw-img .jw-stamp {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 68px;
+  height: auto;
+  object-fit: contain;
+  opacity: 0.9;
+  transform: rotate(-12deg);
+  filter: drop-shadow(0 1px 1px rgba(255, 255, 255, 0.6));
+  pointer-events: none;
+}

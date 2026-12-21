@@ -37,7 +37,7 @@
         <svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg><span class="lbl" data-i18n="风物">风物</span><small id="guideSub"></small>
       </button>
       <button type="button" role="tab" class="nav-tab seg-btn" id="photosTab" data-view="photos" aria-selected="false">
-        <svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></svg><span class="lbl" data-i18n="影像">影像</span><small id="photosSub"></small>
+        <svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></svg><span class="lbl" data-i18n="留影">留影</span><small id="photosSub"></small>
       </button>
       <button type="button" role="tab" class="nav-tab seg-btn" id="prepTab" data-view="prep" aria-selected="false">
         <svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8"/></svg><span class="lbl" data-i18n="准备">准备</span><small id="prepCount"></small>
@@ -140,8 +140,8 @@
       <section class="sec" id="jewelsSec">
         <div class="sec-head-row">
           <div>
-            <span class="eyebrow" data-i18n="02 / 沿途高光">02 / HIGHLIGHTS</span>
-            <h2 data-i18n="高光时刻">高光时刻</h2>
+            <span class="eyebrow" data-i18n="02 / 观景点">02 / VIEWPOINTS</span>
+            <h2 data-i18n="沿途观景点">沿途观景点</h2>
           </div>
           <div class="jewels-nav">
             <button type="button" class="j-arr" id="jPrev" aria-label="Scroll left" data-i18n-aria-label="往左翻">‹</button>
@@ -206,8 +206,13 @@
     <!-- 3. Photographic Archive -->
     <section id="photosView" class="view" hidden>
       <header class="sec-head">
-        <span class="eyebrow" data-i18n="影像档案">PHOTOGRAPHIC ARCHIVE</span>
-        <h1 style="font-size:clamp(23px,2.6vw,30px)" data-i18n="沿途风物影像志">沿途风物影像志</h1>
+        <div class="kamera-head">
+          <img class="kamera-ic" src="img/genshin/kamera.webp" alt="" width="52" height="40">
+          <div>
+            <span class="eyebrow" data-i18n="留影机">KAMERA</span>
+            <h1 style="font-size:clamp(23px,2.6vw,30px)" data-i18n="沿途留影">沿途留影</h1>
+          </div>
+        </div>
         <p class="sec-sub" id="photosDesc"></p>
       </header>
       <div class="ph-toolbar">

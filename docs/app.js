@@ -124,7 +124,7 @@ var UIEN={
   "这个账号不在本行程中":"This account isn't on this trip","请行程管理员添加这个邮箱。":"Ask the trip organizer to add this email.",
   "换个账号":"Use another account","看公开行程":"View the itinerary","第一天":"Day 1","行程已保存在本设备":"Itinerary saved on this device","先添加同行成员":"Add travelers first",
   "我们的旅行":"Our trips","全部行程":"All trips","载入中…":"Loading…","请打开同行人分享的行程链接。":"Open the trip link your group shared.","暂时还没有行程。":"No trips yet.","已结束":"Finished","进行中":"Happening now","还有 {n} 天":"in {n} days","{n} 天":"{n} days","行程代号":"Trip ID","找不到该行程，请检查链接或行程代号。":"Trip not found. Check your link or trip ID.",
-  "总览":"Overview","行程":"Itinerary","风物":"Guide","影像":"Photos","准备":"Prep","账本":"Ledger",
+  "总览":"Overview","行程":"Itinerary","风物":"Guide","留影":"Photos","准备":"Prep","账本":"Ledger",
   "城市与风物志":"CITIES & DEEP-DIVES","沿途城市与风物深读":"Cities, History & Stories","沿途风物与人文深读":"Landmarks, History & Stories",
   "01 / 沿途城市志":"01 / CITIES ALONG THE ROUTE","沿途 {c} 座城市画像":"{c} Cities Along the Route",
   "01 / 地标与自然专页":"01 / LANDMARK STORIES","02 / 地标与自然专页":"02 / LANDMARK STORIES","重点地标 · 历史与人文故事":"Landmarks, History & Local Lore",
@@ -139,11 +139,11 @@ var UIEN={
   "正在载入行程…":"Loading itinerary…",
   "行程数字总览":"Trip by the numbers","路线分段":"Route legs",
   "01 / 路线与日历":"01 / ROUTE & CALENDAR","全程路线与日历":"Route & daily calendar","日历":"Calendar","列表":"List",
-  "02 / 沿途高光":"02 / HIGHLIGHTS","高光时刻":"Highlights along the route","往左翻":"Scroll left","往右翻":"Scroll right",
+  "02 / 观景点":"02 / VIEWPOINTS","沿途观景点":"Viewpoints along the route","观景点已解锁":"Viewpoint unlocked","往左翻":"Scroll left","往右翻":"Scroll right",
   "03 / 筹备与预算":"03 / READINESS & BUDGET","行前雷达与人均预算":"Booking radar & cost estimate",
   "04 / 路线分段":"04 / ROUTE LEGS","路线分段详情":"Route legs","{c} 国 {l} 段详情":"{l} legs across {c} countries","{l} 段路线详情":"{l} route legs",
   "当日时间轴":"DAILY TIMELINE","在地图打开路线":"Open route in Maps","显示地图":"Show map","收起地图":"Hide map",
-  "影像档案":"PHOTOGRAPHIC ARCHIVE","沿途风物影像志":"Places along the route","按国家筛选":"Filter by country",
+  "留影机":"KAMERA","沿途留影":"Photos along the route","按国家筛选":"Filter by country",
   "01 / 签证与入境":"01 / ENTRY & VISAS","签证与入境":"Visas and entry",
   "02 / 预订清单":"02 / BOOKINGS","预订":"Bookings",
   "03 / 行装核对":"03 / CHECKLISTS","出发前核对":"Pre-departure checklists",
@@ -186,7 +186,7 @@ var UIEN={
   "第 {i} 天 / {n}":"Day {i} / {n}",
   "{d} 天 {n} 晚":"{d} days, {n} nights","{d} 天 1 晚":"{d} days, 1 night","天后出发":"days to go","天后出发 ":"day to go","旅途中 · 第几天":"on the road",
   "{d}起开放（{n} 天后）":"opens {d} (in {n} days)","下一件事":"Next up","另有 {n} 项预订还没完成。":"{n} more bookings still open.",
-  "全部 {n} 项预订已完成":"All {n} bookings done","打开准备清单":"Open prep list","{n} 张":"{n} photos","沿途风物影像志":"Photo archive","住":"Stay in","连住第 {i} 晚":"night {i} here","连住 {n} 晚":"{n} nights here",
+  "全部 {n} 项预订已完成":"All {n} bookings done","打开准备清单":"Open prep list","{n} 张":"{n} photos","沿途留影":"Photos along the route","住":"Stay in","连住第 {i} 晚":"night {i} here","连住 {n} 晚":"{n} nights here",
   "{d} 开放":"Opens {d}","何时订":"When to book","全程":"Whole trip","还有 {n} 天":"in {n} days","明天":"tomorrow","今天":"today",
   "现在就办":"Do now","越早订越便宜，或者名额少":"Cheaper, or fewer spots, the later you wait","开放后马上订":"Book the moment it opens","一开放就抢":"Sells out fast",
   "出发前 {a} 个月":"{a} months out","出发前 {a}–{b} 个月":"{a}–{b} months out","临近再订":"Closer to the trip","出发前 1 个月内":"Within a month of leaving",
@@ -265,7 +265,7 @@ var UIEN={
   "邀请链接已失效，请向行程管理员要新的。":"This invite link has expired. Ask the trip owner for a new one.",
   "欢迎，{n}":"Welcome, {n}",
   "登录已过期，请重新登录。":"Your sign-in expired. Please sign in again.",
-  "登录后才能用行程助手。":"Sign in to use the trip assistant.","公开行程":"Shared itinerary",
+  "登录后才能用行程助手。":"Sign in to use the trip assistant.","没信号……派蒙先吃会儿零食":"No signal… Paimon's having a snack","咦？这里什么都没有！":"Huh? There's nothing here!","公开行程":"Shared itinerary",
   "邀请链接已失效，当前以访客视图浏览":"Invite link expired — showing public itinerary",
   "私密预订详情":"Private booking details","仅同行人可见":"Group only","编辑":"Edit","完成":"Done",
   "+ 添加确认号 / 凭证":"+ Add confirmation / voucher","确认号 / PNR":"Confirmation / PNR",
@@ -858,7 +858,7 @@ function renderFunNums(){
 
   var nPh=archivePhotos(false).length;
   var tiles=[
-    nPh?{cls:"",ic:ICON.globe,act:'data-go-view="photos"',lbl:U("影像"),val:U("{n} 张",{n:nPh}),sub:U("沿途风物影像志")}:
+    nPh?{cls:"",ic:ICON.globe,act:'data-go-view="photos"',lbl:U("留影"),val:U("{n} 张",{n:nPh}),sub:U("沿途留影")}:
     {cls:"",ic:ICON.globe,act:'data-scroll="itinSec"',lbl:U("行程跨度"),val:S.countries.length>1?U("{d} 天 · {c} 国",{d:S.days,c:S.countries.length}):U("{d} 天",{d:S.days}),sub:U("{n} 晚 · {u} 种货币",{n:S.nights,u:S.currencies})},
     roadTile,
     {cls:"",ic:ICON.ferry,act:'data-go-view="prep"',lbl:U("航海与铁道"),val:seaVal,sub:seaSub},
@@ -945,8 +945,11 @@ function renderJewels(){
   box.innerHTML=plates.map(function(p){
     var col=(T.countries[p.c]||{}).color||"#1f5678";
     var tag=md(p.date)+" · "+pn(p.c,true);
-    return '<button type="button" class="jewel" role="listitem" style="--c:'+esc(col)+'" data-jewel="'+esc(p.id)+'" data-jdate="'+esc(p.date)+'">'+
-      '<div class="jw-img"><span class="img-tag"><span class="dot" style="--c:'+esc(col)+'"></span>'+esc(tag)+'</span>'+img(p.ph,500)+'</div>'+
+    /* a viewpoint whose day is over gets the game's postmark: unlocked */
+    var seen=nowIn(tzOf(p.date)).date>p.date;
+    return '<button type="button" class="jewel'+(seen?" jw-seen":"")+'" role="listitem" style="--c:'+esc(col)+'" data-jewel="'+esc(p.id)+'" data-jdate="'+esc(p.date)+'">'+
+      '<div class="jw-img"><span class="img-tag"><span class="dot" style="--c:'+esc(col)+'"></span>'+esc(tag)+'</span>'+img(p.ph,500)+
+      (seen?'<img class="jw-stamp" src="img/genshin/stamp.webp" alt="'+esc(U("观景点已解锁"))+'" title="'+esc(U("观景点已解锁"))+'" width="68" height="40">':'')+'</div>'+
       '<div class="jw-body"><b>'+esc(pn(p.id,true))+'</b><small>'+esc(p.note)+'</small></div></button>';
   }).join("");
   syncJewelArrows();
@@ -5091,16 +5094,17 @@ function fitPts(pts,maxZoom){
   FIT={pts:pts,z:maxZoom};
   /* The pinned map is hidden: there's no box to fit into until it's shown again. */
   if(!STAGE.offsetHeight)return;
-  var low=STAGE.offsetHeight<300?24:42;
+  /* pins stand up from their place, so the top edge needs room for them under the label */
+  var short=STAGE.offsetHeight<300,low=short?24:42,top=short?64:76;
   if(lMap){
     lMap.invalidateSize();
     if(pts.length===1){lMap.setView(pts[0],maxZoom||13);return;}
-    lMap.fitBounds(pts,{paddingTopLeft:[28,52],paddingBottomRight:[28,low],maxZoom:maxZoom||16});
+    lMap.fitBounds(pts,{paddingTopLeft:[28,top],paddingBottomRight:[28,low],maxZoom:maxZoom||16});
     return;
   }
   if(!map)return;
   if(pts.length===1){map.panTo({lat:pts[0][0],lng:pts[0][1]});map.setZoom(maxZoom||13);return;}
-  map.fitBounds(bounds(pts),{top:52,right:28,bottom:low,left:28});
+  map.fitBounds(bounds(pts),{top:top,right:28,bottom:low,left:28});
   if(maxZoom)G.event.addListenerOnce(map,"idle",function(){if(map.getZoom()>maxZoom)map.setZoom(maxZoom);});
 }
 function dayPts(D){var a=[];D.segs.forEach(function(s){if(s.t==="move"&&s.mode==="flight")return;if(s.t==="wander")a=a.concat(wanderPts(s));else if(s.pts)a=a.concat(s.pts);else if(s.place)a.push(LL(s.place));});return a;}
@@ -5240,18 +5244,25 @@ function mapFocus(){
   if(FOCUS_GRP&&FOCUS_GRP.date===state.date)return {key:"g"+FOCUS_GRP.run[0].i,segs:FOCUS_GRP.run};
   return null;
 }
+/* The stop a move leaves from: the day's latest stop at that place. Usually the item just before, but a walk can
+   lead back there first (a city loop back to the car). */
+function fromStop(D,mi){
+  var p=D.segs[mi].path||[];
+  for(var j=mi-1;j>=0;j--){var q=D.segs[j];if(q.t==="stop"&&q.place===p[0])return q;}
+  return null;
+}
 function focusOf(D,i){
   var s=D.segs[i],out=[s];
   if(s.t==="move"){
-    var pv=D.segs[i-1],nx=D.segs[i+1],p=s.path||[];
-    if(pv&&pv.t==="stop"&&pv.place===p[0])out.unshift(pv);
+    var pv=fromStop(D,i),nx=D.segs[i+1],p=s.path||[];
+    if(pv)out.unshift(pv);
     if(nx&&nx.t==="stop"&&nx.place===p[p.length-1])out.push(nx);
   }else{
     var ib=inboundMove(D,i);
     if(ib){
       out.unshift(ib.seg);
-      var o=ib.date===D.date?D.segs[i-2]:null;
-      if(o&&o.t==="stop"&&ib.seg.path&&o.place===ib.seg.path[0])out.unshift(o);
+      var o=ib.date===D.date?fromStop(D,i-1):null;
+      if(o)out.unshift(o);
     }
   }
   return {key:"s"+i,segs:out};
@@ -5344,11 +5355,13 @@ function redrawMap(){
     var groups={};(F?F.segs.filter(ofDay):D.segs).forEach(function(s){if(s.t!=="stop")return;(groups[s.place]=groups[s.place]||[]).push(s);});
     Object.keys(groups).forEach(function(pl){
       var stops=groups[pl];
-      var mCol=KCOL[stops[0].kind]||colorOf(D.date);
-      addMarker(N[pl],stops.map(function(s){return s.num;}).join("·"),plain(stops[0].name||"[["+pl+"]]"),mCol,function(){
+      /* a place you also sleep at is marked, named and coloured as the stay */
+      var bed=stops.filter(function(s){return s.kind==="stay";})[0],lead=bed||stops[0];
+      var mCol=KCOL[lead.kind]||colorOf(D.date);
+      addMarker(N[pl],stops.map(function(s){return s.num;}).join("·"),plain(lead.name||"[["+pl+"]]"),mCol,function(){
         var cur=state.sel!=null?D.segs[state.sel]:null,idx=stops.indexOf(cur),next=stops[(idx+1)%stops.length];
         select(next.i);var li=wide.matches&&document.querySelector('#rows li[data-i="'+next.i+'"]');if(li)li.scrollIntoView({block:"nearest",behavior:"smooth"});
-      }).stops=stops;
+      },bed?"statue":"wp").stops=stops;
     });
   }
   if(D&&F)F.segs.forEach(function(s){if(s.t==="wander"&&ofDay(s)){drawLoop(s,true);pickMarkers(s);}});
@@ -5369,9 +5382,23 @@ function redrawMap(){
   markSel();
 }
 
-function addMarker(ll,badgeTxt,nameTxt,col,onClick){
-  var el=document.createElement("div");el.className="mk";
+/* Day-map pins drawn after Genshin's own map marks: a stop is a Teleport Waypoint, the night's stay a Statue of
+   The Seven. Both stand on their tip at the place; the stop number rides on the pin's lower right in the kind's colour. */
+var PIN_SVG={
+  wp:'<svg class="mk-pin" viewBox="6 1.5 64 87" aria-hidden="true">'+
+    '<path d="M38.1 9.1 C47.51 13.93 62.07 24.47 62.07 37.25 C62.07 40.06 62.07 41.36 59.17 46.73 L38.1 78.1 L17.03 46.73 C14.13 41.36 14.13 40.06 14.13 37.25 C14.13 24.47 28.69 13.93 38.1 9.1 Z" fill="#f7f7f7"/>'+
+    '<path d="M37.1 3.12 Q38.1 2.64 39.1 3.12 C48.4 7.56 67.16 21.79 67.16 37.25 C67.16 40.84 66.81 43.18 62.84 49.17 L62.84 49.17 L38.1 86.51 L13.36 49.17 C9.39 43.18 9.05 40.84 9.05 37.25 C9.05 21.79 27.8 7.56 37.1 3.12 Z M38.1 9.1 C47.51 13.93 62.07 24.47 62.07 37.25 C62.07 40.06 62.07 41.36 59.17 46.73 L38.1 78.1 L17.03 46.73 C14.13 41.36 14.13 40.06 14.13 37.25 C14.13 24.47 28.69 13.93 38.1 9.1 Z" fill="#3b3b3b" fill-rule="evenodd"/>'+
+    '<path d="M38.25 16.3 C39.75 16.3 55.9 27.5 56.25 37.6 Q56.25 38 55.85 38 H20.65 Q20.25 38 20.25 37.6 C20.6 27.5 36.75 16.3 38.25 16.3 Z" fill="#5f5e58"/><path d="M37.55 24.6 L48.1 37.6 L37.55 50.62 L27 37.6 Z" fill="#3594d4"/>'+
+    '<path d="M27 37.6L37.55 24.6L48.1 37.6H44.3L37.55 29.3L30.8 37.6Z" fill="#1ee6f2"/></svg>',
+  statue:'<svg class="mk-pin" viewBox="58 20 198 270" aria-hidden="true">'+
+    '<path d="M157 36L181 60A85 85 0 0 1 213 200H234L157 276L80 200H101A85 85 0 0 1 133 60Z" fill="#f7f7f7" stroke="#3b3b3b" stroke-width="26" stroke-linejoin="round" paint-order="stroke"/>'+
+    '<circle cx="157" cy="138" r="61" fill="#98ebf5" stroke="#1f80dc" stroke-width="13"/><circle cx="128" cy="112" r="10" fill="#fff"/>'+
+    '<path d="M157 188L179 221L157 254L135 221Z" fill="#2c2c2e"/></svg>'
+};
+function addMarker(ll,badgeTxt,nameTxt,col,onClick,pin){
+  var el=document.createElement("div");el.className="mk"+(pin?" mk-gi mk-"+pin:"");
   el.style.setProperty("--k",col||"#1f5678");
+  if(pin)el.insertAdjacentHTML("beforeend",PIN_SVG[pin]);
   var badge=document.createElement("span");badge.className="mk-badge";badge.textContent=badgeTxt;
   var name=document.createElement("span");name.className="mk-name";name.textContent=nameTxt;
   el.append(badge,name);
@@ -6452,11 +6479,6 @@ function fetchProgress(g,n){
 /* The trip couldn't load at all (no saved copy to fall back on): replace the loading bar and skeletons with a
    plain explanation and a way out, so it doesn't look like it's still loading. Offline, it reloads by itself
    once the connection is back. */
-var FAIL_IC={
-  cloud:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 2 20 20"/><path d="M5.78 5.78A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.31-.2"/><path d="M21.53 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7 7 0 0 0 9.5 5.06"/></svg>',
-  wifi:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h.01"/><path d="M8.5 16.43a5 5 0 0 1 7 0"/><path d="M5 12.86a10 10 0 0 1 5.17-2.69"/><path d="M19 12.86a10 10 0 0 0-2-1.43"/><path d="M2 8.82a15 15 0 0 1 4.18-2.65"/><path d="M22 8.82a15 15 0 0 0-11.29-3.76"/><path d="m2 2 20 20"/></svg>',
-  map:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.1 4.4 9 2 3 4.7v16.8L9 19l6 2.7 6-2.7V8.8"/><path d="M9 2v17M15 7v14.7"/><path d="m22 2-5 5M17 2l5 5"/></svg>'
-};
 function bootFail(code){
   var bs=$("bootState");if(!bs)return;
   var offline=navigator.onLine===false,missing=code===404;
@@ -6468,15 +6490,17 @@ function bootFail(code){
       '<li>'+esc(U("网络可能不稳定，换个网络或稍后再试。"))+'</li>'+
     '</ul>':'';
   var t={
-    down:[FAIL_IC.cloud,U("连接失败"),U("暂时连不上行程服务器"),U("行程放在我们自己的小服务器上，这次没能连上。可能是：")],
-    offline:[FAIL_IC.wifi,U("离线"),U("你现在没有联网"),U("这台设备上还没有保存过这个行程。联网后页面会自动重新载入。")],
-    missing:[FAIL_IC.map,U("找不到行程"),U("找不到这个行程"),U("链接可能不完整，或者行程已经改名。请检查链接，或向发链接的人要一个新的。")]
+    down:[U("连接失败"),U("暂时连不上行程服务器"),U("行程放在我们自己的小服务器上，这次没能连上。可能是：")],
+    offline:[U("离线"),U("没信号……派蒙先吃会儿零食"),U("这台设备上还没有保存过这个行程。联网后页面会自动重新载入。")],
+    missing:[U("找不到行程"),U("咦？这里什么都没有！"),U("链接可能不完整，或者行程已经改名。请检查链接，或向发链接的人要一个新的。")]
   }[kind];
+  var pm={down:"paimon-dizzy",offline:"paimon-snack",missing:"paimon-shock"}[kind];
   bs.innerHTML='<div class="boot-fail bf-'+kind+'" role="alert">'+
-    '<span class="bf-ic">'+t[0]+'</span>'+
-    '<span class="eyebrow">'+esc(t[1])+'</span>'+
-    '<h2>'+esc(t[2])+'</h2>'+
-    '<p>'+esc(t[3])+'</p>'+why+
+    /* Paimon stands in for the icon: snacking while there's no signal, startled at a missing trip, dizzy when the server is down */
+    '<picture><source srcset="img/genshin/'+pm+'-still.webp" media="(prefers-reduced-motion: reduce)"><img class="bf-paimon" src="img/genshin/'+pm+'.webp" alt=""></picture>'+
+    '<span class="eyebrow">'+esc(t[0])+'</span>'+
+    '<h2>'+esc(t[1])+'</h2>'+
+    '<p>'+esc(t[2])+'</p>'+why+
     '<div class="bf-acts">'+
       (missing?'<a class="btn-primary" href="./">'+esc(U("查看全部行程"))+'</a>'
         :'<button type="button" class="btn-primary" data-bf-retry>'+esc(U("重试"))+'</button>')+
