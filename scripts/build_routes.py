@@ -6,6 +6,8 @@
 - bike:  OSM Germany OSRM bike router
 - train: Transitous (MOTIS) pan-European GTFS/OSM rail, metro & tram router
          (falls back to OSRM driving if no transit itinerary is returned)
+- ferry: OSRM driving, which crosses the water on OpenStreetMap's mapped ferry lanes; only for a ferry with no
+         geom yet (a hand-traced one is kept), and only if the result isn't a long way round by land
 
 - wander: the free-time loop (start, the picks in order, finish, as wanderRoute in docs/app.js works it out),
          one multi-stop request to the same OSRM foot router as walks
@@ -13,7 +15,7 @@
 Results are stored as Google encoded polylines (precision 5) in "geom", plus "km" for drives.
 
 Usage (then scripts/plan.sh push <slug> "map routes"):
-  python3 scripts/build_routes.py <slug>                 # rebuild all non-flight/ferry moves and free-time loops
+  python3 scripts/build_routes.py <slug>                 # rebuild all non-flight moves (ferries: only missing ones) and free-time loops
   python3 scripts/build_routes.py <slug> --missing-only  # only fill those currently missing geom
 """
 
@@ -236,6 +238,9 @@ def build_wander(trip, k, i, ll):
     return True
 
 
+FERRY_DETOUR = 1.6  # a ferry "route" longer than this times the straight line went round by road instead
+
+
 def main():
     missing_only = "--missing-only" in sys.argv[1:]
     trip_path, _ = trip_files(slug_arg("usage: python3 scripts/build_routes.py <slug> [--missing-only]"))
@@ -256,9 +261,9 @@ def main():
             if s.get("t") != "move":
                 continue
             mode = s.get("mode")
-            if mode not in ("drive", "bus", "walk", "bike", "train", "metro", "tram"):
+            if mode not in ("drive", "bus", "walk", "bike", "train", "metro", "tram", "ferry"):
                 continue
-            if missing_only and s.get("geom"):
+            if (missing_only or mode == "ferry") and s.get("geom"):
                 continue
 
             pts_in = [ll(p) for p in s["path"]]
@@ -275,6 +280,14 @@ def main():
                     except Exception:
                         pts, km, mins = osrm_route(pts_in, "driving")
                         src = f"{mode}->drive"
+                elif mode == "ferry":
+                    pts, km, mins = osrm_route(pts_in, "driving")
+                    straight = path_km(pts_in)
+                    if km > FERRY_DETOUR * straight:
+                        print(f"WARN {day['date']} ferry {s['path']}: no mapped ferry lane ({km:.0f} km vs "
+                              f"{straight:.0f} km straight); left as a straight line")
+                        continue
+                    src = "osm ferry lane"
                 elif mode in ("train", "metro", "tram"):
                     res = transit_route(pts_in)
                     if res:
