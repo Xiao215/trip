@@ -2,12 +2,15 @@
 
 - drive: OSRM driving (OpenStreetMap roads, F-roads included)
 - bus:   OSRM driving (real road & tunnel routes)
+         Both follow a move's "trail" instead of its path when it has one: the points to go through, start to finish.
+         Use it when the router takes another road than the note says, or stops on the wrong side of a river
 - walk:  OSM Germany OSRM foot router (real streets, bridges, park paths)
 - bike:  OSM Germany OSRM bike router
-- train: Transitous (MOTIS) pan-European GTFS/OSM rail, metro & tram router
-         (falls back to OSRM driving if no transit itinerary is returned)
-- ferry: OSRM driving, which crosses the water on OpenStreetMap's mapped ferry lanes; only for a ferry with no
-         geom yet (a hand-traced one is kept), and only if the result isn't a long way round by land
+- train, metro, tram: Transitous (MOTIS) pan-European timetable router, else OpenStreetMap's tracks (BRouter); never a
+         road. Between two sights it often picks a bus or the wrong line, so list the ride's stations in "trail"
+- ferry: OSRM foot, which crosses the water on OpenStreetMap's mapped ferry lanes, passenger boats included; only for
+         a ferry with no geom yet, and only if the result is mostly on the water ("trail" gives its quays, if the
+         path starts or ends away from them)
 
 - wander: the free-time loop (start, the picks in order, finish, as wanderRoute in docs/app.js works it out),
          one multi-stop request to the same OSRM foot router as walks
@@ -38,16 +41,24 @@ def get(url, data=None, timeout=45):
         return json.load(r)
 
 
-def thin(pts, min_km):
+def thin(pts, tol_km=0.008):
+    """Drop points that sit within tol_km of the line without them (Douglas–Peucker). Unlike keeping one point every so
+    many metres, this keeps every hairpin and bend, and spends nothing on straights."""
     if len(pts) <= 2:
         return pts
-    keep = [pts[0]]
-    for p in pts[1:-1]:
-        if dist(keep[-1], p) >= min_km:
-            keep.append(p)
-    if dist(keep[-1], pts[-1]) > 0.001 or len(keep) == 1:
-        keep.append(pts[-1])
-    return keep
+    keep = {0, len(pts) - 1}
+    todo = [(0, len(pts) - 1)]
+    while todo:
+        i, j = todo.pop()
+        far, at = tol_km, None
+        for m in range(i + 1, j):
+            d = seg_dist(pts[m], pts[i], pts[j])
+            if d > far:
+                far, at = d, m
+        if at is not None:
+            keep.add(at)
+            todo += [(i, at), (at, j)]
+    return [pts[m] for m in sorted(keep)]
 
 
 def path_km(pts):
@@ -67,64 +78,90 @@ def osrm_route(points, profile="driving"):
     pts = decode(route["geometry"], precision=5)
     km = route["distance"] / 1000
     mins = route["duration"] / 60
-    min_km = 0.025 if profile in ("foot", "bike") else (0.3 if km > 40 else 0.08)
-    return thin(pts, min_km), km, mins
+    return thin(pts, 0.004 if profile in ("foot", "bike") else 0.008), km, mins
 
 
-def transit_route(points):
-    """Query Transitous (MOTIS) for real rail/metro/tram/bus track geometry."""
+RAIL_MODES = {"SUBWAY", "TRAM", "RAIL", "REGIONAL_RAIL", "HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "METRO", "SUBURBAN",
+              "REGIONAL_FAST_RAIL", "FUNICULAR"}
+
+
+def transit_route(points, rides_only=False):
+    """Query Transitous (MOTIS) for real rail/metro/tram track geometry. None if every way there needs a bus or a ferry.
+    rides_only leaves out the walks at both ends."""
     (lat1, lon1), (lat2, lon2) = points[0], points[-1]
-    rail_modes = {"SUBWAY", "TRAM", "RAIL", "REGIONAL_RAIL", "HIGHSPEED_RAIL", "LONG_DISTANCE", "METRO", "REGIONAL_FAST_RAIL"}
+    url = (
+        f"https://api.transitous.org/api/v1/plan?"
+        f"fromPlace={lat1},{lon1}&toPlace={lat2},{lon2}&time={transit_time()}&numItineraries=5"
+        f"&transitModes=TRAM,SUBWAY,RAIL,REGIONAL_RAIL,REGIONAL_FAST_RAIL,HIGHSPEED_RAIL,LONG_DISTANCE,FUNICULAR"
+    )
+    try:
+        its = get(url, timeout=30).get("itineraries") or []
+    except Exception:
+        return None
+    rides = lambda it: [l for l in it.get("legs", []) if l.get("mode") != "WALK"]
+    its = [it for it in its if rides(it) and all(l.get("mode") in RAIL_MODES for l in rides(it))]
+    if not its:
+        return None
+    best = min(its, key=lambda it: (len(rides(it)), it.get("duration", 999999)))
+    legs = best["legs"]
+    if rides_only:
+        idx = [i for i, l in enumerate(legs) if l.get("mode") != "WALK"]
+        legs = legs[idx[0]:idx[-1] + 1]
+    pts, tags = [], []
+    for leg in legs:
+        lg = leg.get("legGeometry") or {}
+        if lg.get("points"):
+            pts += decode(lg["points"], precision=lg.get("precision", 7))
+        if leg.get("mode") != "WALK":
+            tags.append(":".join(x for x in (leg.get("mode"), leg.get("routeShortName")) if x))
+    if len(pts) < 2:
+        return None
+    return thin(pts), path_km(pts), best.get("duration", 0) / 60, ",".join(tags)
 
-    for extra in (
-        "&transitModes=TRAM,SUBWAY,RAIL,REGIONAL_RAIL,REGIONAL_FAST_RAIL,HIGHSPEED_RAIL,LONG_DISTANCE",
-        "",
-    ):
-        url = (
-            f"https://api.transitous.org/api/v1/plan?"
-            f"fromPlace={lat1},{lon1}&toPlace={lat2},{lon2}"
-            f"&time={transit_time()}&numItineraries=3{extra}"
-        )
+
+def track_route(points):
+    """The way along OpenStreetMap's railway tracks (BRouter's rail profile), for lines Transitous has no timetable for."""
+    lonlats = "|".join(f"{lon},{lat}" for lat, lon in points)
+    url = f"https://brouter.de/brouter?lonlats={lonlats}&profile=rail&alternativeidx=0&format=geojson"
+    for attempt in range(3):
         try:
-            j = get(url, timeout=30)
-        except Exception:
-            continue
-        its = j.get("itineraries") or []
-        if not its:
-            continue
-        # Prefer an itinerary that actually uses rail/metro/tram (not pure walking)
-        def score(it):
-            modes = {l.get("mode", "") for l in it.get("legs", [])}
-            has_rail = bool(modes & rail_modes)
-            has_transit = any(m != "WALK" for m in modes)
-            return (0 if has_rail else (1 if has_transit else 2), it.get("duration", 999999))
+            f = get(url)["features"][0]
+            break
+        except Exception:  # busy: it kills searches rather than queueing them
+            time.sleep(2 + 2 * attempt)
+    else:
+        return None
+    pts = [(c[1], c[0]) for c in f["geometry"]["coordinates"]]
+    km = path_km(pts)
+    if km > RAIL_DETOUR * path_km(points):
+        return None
+    return thin(pts), km, 0, "tracks"
 
-        best = min(its, key=score)
-        modes = {l.get("mode", "") for l in best.get("legs", [])}
-        if not any(m != "WALK" for m in modes):
-            continue
 
-        pts = []
-        leg_tags = []
-        for leg in best["legs"]:
-            lg = leg.get("legGeometry") or {}
-            enc = lg.get("points")
-            if not enc:
-                continue
-            prec = lg.get("precision", 7)
-            leg_pts = decode(enc, precision=prec)
-            if pts and leg_pts and dist(pts[-1], leg_pts[0]) < 0.01:
-                leg_pts = leg_pts[1:]
-            pts.extend(leg_pts)
-            m = leg.get("mode", "")
-            sn = leg.get("routeShortName", "")
-            if m != "WALK":
-                leg_tags.append(f"{m}:{sn}" if sn else m)
-        if len(pts) >= 2:
-            km = path_km(pts)
-            min_km = 0.35 if km > 50 else 0.04
-            return thin(pts, min_km), km, best.get("duration", 0) / 60, ",".join(leg_tags)
-    return None
+RAIL_DETOUR = 1.8  # a track "route" longer than this times the straight line isn't the line people ride
+
+
+def rail_route(points, stations):
+    """A train, metro or tram ride. With the move's stations ("trail": where to board, any station to pass or change at,
+    where to get off), it walks to the first, follows the line through them and walks on from the last; without them,
+    Transitous picks the stations. None if no line is found: a road is never drawn for a train."""
+    if not stations:
+        return transit_route(points) or track_route(points)
+    pts, tags = [], []
+    for a, b in zip(stations, stations[1:]):
+        r = transit_route([a, b], rides_only=True)
+        if r and (r[1] > RAIL_DETOUR * dist(a, b) or dist(r[0][0], a) > 0.4 or dist(r[0][-1], b) > 0.4):
+            r = None  # went round, or boarded somewhere else
+        r = r or track_route([a, b])
+        if not r:
+            return None
+        pts += r[0]
+        tags.append(r[3])
+    for end, first in ((points[0], True), (points[-1], False)):
+        if dist(end, pts[0 if first else -1]) > 0.06:
+            way = osrm_route([end, pts[0]] if first else [pts[-1], end], "foot")[0]
+            pts = way + pts if first else pts + way
+    return pts, path_km(pts), 0, ",".join(tags)
 
 
 def transit_time() -> str:
@@ -238,7 +275,16 @@ def build_wander(trip, k, i, ll):
     return True
 
 
-FERRY_DETOUR = 1.6  # a ferry "route" longer than this times the straight line went round by road instead
+def ferry_route(points):
+    """Along the mapped ferry lanes (the foot router has the passenger-only boats too). None if most of it is on land:
+    there is no mapped lane, and it went round by road. A long way over water is fine, fjords bend."""
+    coords = ";".join(f"{lon},{lat}" for lat, lon in points)
+    r = get(f"https://routing.openstreetmap.de/routed-foot/route/v1/foot/{coords}?overview=full&geometries=polyline&steps=true")
+    route = r["routes"][0]
+    afloat = sum(st["distance"] for leg in route["legs"] for st in leg["steps"] if st.get("mode") == "ferry")
+    if afloat < route["distance"] / 2:
+        return None
+    return thin(decode(route["geometry"], precision=5)), route["distance"] / 1000, route["duration"] / 60
 
 
 def main():
@@ -269,6 +315,8 @@ def main():
             pts_in = [ll(p) for p in s["path"]]
             src = mode
             try:
+                if s.get("trail") and mode in ("drive", "bus", "walk", "bike"):
+                    pts_in = [ll(p) for p in s["trail"]]
                 if mode == "drive":
                     pts, km, mins = osrm_route(pts_in, "driving")
                     s["km"] = round(km)
@@ -281,21 +329,20 @@ def main():
                         pts, km, mins = osrm_route(pts_in, "driving")
                         src = f"{mode}->drive"
                 elif mode == "ferry":
-                    pts, km, mins = osrm_route(pts_in, "driving")
-                    straight = path_km(pts_in)
-                    if km > FERRY_DETOUR * straight:
-                        print(f"WARN {day['date']} ferry {s['path']}: no mapped ferry lane ({km:.0f} km vs "
-                              f"{straight:.0f} km straight); left as a straight line")
+                    res = ferry_route([ll(p) for p in s.get("trail") or []] or pts_in)
+                    if not res:
+                        print(f"WARN {day['date']} ferry {s['path']}: no mapped ferry lane; left as a straight line")
                         continue
+                    pts, km, mins = res
                     src = "osm ferry lane"
                 elif mode in ("train", "metro", "tram"):
-                    res = transit_route(pts_in)
-                    if res:
-                        pts, km, mins, tags = res
-                        src = f"transit({tags})"
-                    else:
-                        pts, km, mins = osrm_route(pts_in, "driving")
-                        src = "train->drive"
+                    res = rail_route(pts_in, [ll(p) for p in s.get("trail") or []])
+                    if not res:
+                        print(f"WARN {day['date']} {mode} {s['path']}: no line found; left as it was "
+                              f"(add its stations as \"trail\")")
+                        continue
+                    pts, km, mins, tags = res
+                    src = f"transit({tags})"
             except Exception as e:
                 print(f"WARN {day['date']} {mode} {s['path']}: {e}")
                 continue

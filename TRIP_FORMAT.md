@@ -125,6 +125,7 @@ Each day has a date, the country it's in (`c`) and titles. `stay` is the place y
 - Give either `start`/`end` or `mins`.
 - `note` says how. Fares in it ("单程票 €3.10") become a price pill, and airline, operator and flight names become logos and badges.
 - `km` and `geom` (the line on the map) are filled in by `scripts/build_routes.py`.
+- `trail` (*optional*) is a list of `[lat, lon]` points the line must go through, start to finish, for when the script draws the wrong way. On a train, metro or tram it lists the stations (board, any to pass or change at, get off); on a ferry, the quays; on a drive, the start, a point on the road to take, and the car park.
 
 ### Free time to wander
 
