@@ -24,7 +24,7 @@ Ask only for what the user hasn't said, in one message:
 ## 2. Research, then write
 
 - Use real places only. Look up each place's coordinates (`ll`, latitude first) and check them: the map, routes, weather and sunrise all use them.
-- Look up opening hours, ticket prices and transit as of now. Say "约 / about" for prices you aren't sure of, and add the pages you used to `sources`.
+- Look up opening hours, ticket prices and transit as of now. For flights, trains, ferries and buses, use the `transport` skill. Say "约 / about" for prices you aren't sure of, and add the pages you used to `sources`.
 - Plan realistic days: travel times between stops, meals, check-in. Times are local to the day's country.
 - Make every `[[id]]` and place id exist in `places`. Keep days in date order and inside `dates`, and keep every `id` unique.
 - Give records of a kind the same fields. The first upload sets the plan's shape: a field that every booking has becomes required on new bookings.
