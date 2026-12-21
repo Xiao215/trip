@@ -28,6 +28,7 @@ Ask only for what the user hasn't said, in one message:
 - Plan realistic days: travel times between stops, meals, check-in. Times are local to the day's country.
 - Make every `[[id]]` and place id exist in `places`. Keep days in date order and inside `dates`, and keep every `id` unique.
 - Give records of a kind the same fields. The first upload sets the plan's shape: a field that every booking has becomes required on new bookings.
+- Write the trip's opening paragraph (`lede`) and each leg's text at a high level, as the `trip-overviews` skill describes: what the stretch is like and what to expect, not restaurants, clock times or flight details.
 - Put each Chinese string's English in `en.json`, keyed by the exact Chinese text. Place and country names carry their own `en` and `local`, and need no entry.
 - **Keep secrets out:** no confirmation numbers, passport numbers, addresses of homes or door codes. Members keep those in the private files on the page.
 
