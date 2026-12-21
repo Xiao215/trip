@@ -1,6 +1,6 @@
 """Fill in real map geometry for a trip pulled to this laptop (docs/trips/<slug>/trip.json).
 
-- drive: OSRM driving (OpenStreetMap roads, F-roads included)
+- drive: OSRM driving (OpenStreetMap roads, F-roads included), then the mapped gravel track to the pin if it stops short
 - bus:   OSRM driving (real road & tunnel routes)
          Both follow a move's "trail" instead of its path when it has one: the points to go through, start to finish.
          Use it when the router takes another road than the note says, or stops on the wrong side of a river
@@ -20,6 +20,7 @@ Results are stored as Google encoded polylines (precision 5) in "geom", plus "km
 Usage (then scripts/plan.sh push <slug> "map routes"):
   python3 scripts/build_routes.py <slug>                 # rebuild all non-flight moves (ferries: only missing ones) and free-time loops
   python3 scripts/build_routes.py <slug> --missing-only  # only fill those currently missing geom
+  python3 scripts/build_routes.py <slug> --day=2027-07-28  # only that day
 """
 
 import json
@@ -30,6 +31,7 @@ import urllib.parse
 import urllib.request
 from datetime import date, timedelta
 
+from build_trails import load_osm_graph, nearest_node, shortest_path
 from tripdata import decode, dist_km as dist, encode, load, save, slug_arg, trip_files
 
 UA = {"User-Agent": "trip-planner/1.0 (personal trip page)", "Accept": "application/json"}
@@ -275,6 +277,37 @@ def build_wander(trip, k, i, ll):
     return True
 
 
+def gravel_spur(end, pin):
+    """The mapped gravel track or side road from where a drive's line ends to its pin: the router leaves some out. []
+    when it already gets there, or when no road a car may use goes on to the pin (a waterfall you walk to)."""
+    gap = dist(end, pin)
+    if not 0.3 < gap < 4:
+        return []
+    pad = 0.01
+    lats, lons = (end[0], pin[0]), (end[1], pin[1])
+    nodes, adj = load_osm_graph((min(lons) - 2 * pad, min(lats) - pad, max(lons) + 2 * pad, max(lats) + pad), drive=True)
+    if not adj:
+        return []
+    a = nearest_node(end, nodes, adj)
+    reach, todo = {a}, [a]
+    while todo:
+        new = {n for n, _ in adj[todo.pop()]} - reach
+        reach |= new
+        todo += new
+    b = min(reach, key=lambda n: dist(nodes[n], pin))  # the closest a car gets, e.g. the car park
+    if dist(nodes[a], end) > 0.1 or dist(nodes[b], pin) > 0.6 * gap:
+        return []
+    way = shortest_path(a, b, nodes, adj)
+    return thin(way) if path_km(way) < 3 * gap else []
+
+
+def drive_route(points, first, last):
+    """The drive through points, carried on along gravel to the first and last pins where the router stops short."""
+    pts, km, mins = osrm_route(points, "driving")
+    head, tail = gravel_spur(pts[0], first)[::-1], gravel_spur(pts[-1], last)
+    return head + pts + tail, km + path_km(head) + path_km(tail), mins
+
+
 def ferry_route(points):
     """Along the mapped ferry lanes (the foot router has the passenger-only boats too). None if most of it is on land:
     there is no mapped lane, and it went round by road. A long way over water is fine, fjords bend."""
@@ -289,13 +322,16 @@ def ferry_route(points):
 
 def main():
     missing_only = "--missing-only" in sys.argv[1:]
-    trip_path, _ = trip_files(slug_arg("usage: python3 scripts/build_routes.py <slug> [--missing-only]"))
+    trip_path, _ = trip_files(slug_arg("usage: python3 scripts/build_routes.py <slug> [--missing-only] [--day=YYYY-MM-DD]"))
+    only = next((a[6:] for a in sys.argv[1:] if a.startswith("--day=")), None)
     trip = load(trip_path)
     places = trip["places"]
     ll = lambda x: tuple(places[x]["ll"]) if isinstance(x, str) else tuple(x)
 
     updated = 0
     for k, day in enumerate(trip["days"]):
+        if only and day["date"] != only:
+            continue
         for i, s in enumerate(day["segs"]):
             if s.get("t") == "wander":
                 if missing_only and s.get("geom"):
@@ -318,7 +354,7 @@ def main():
                 if s.get("trail") and mode in ("drive", "bus", "walk", "bike"):
                     pts_in = [ll(p) for p in s["trail"]]
                 if mode == "drive":
-                    pts, km, mins = osrm_route(pts_in, "driving")
+                    pts, km, mins = drive_route(pts_in, ll(s["path"][0]), ll(s["path"][-1]))
                     s["km"] = round(km)
                 elif mode == "bus":
                     pts, km, mins = osrm_route(pts_in, "driving")

@@ -1,6 +1,6 @@
 ---
 name: transport
-description: Find, check and write the transport in a trip plan (flights, trains, ferries, airport and commuter trains, buses), with departures that really run on that date, the right ticket, and enough time to connect. Use when adding or changing a move between towns, when asked to check or verify transport times, when the user asks "is this train right", "what if we miss it" or "is the transfer long enough", and before uploading a plan whose times were estimated.
+description: Find, check and write the transport in a trip plan (flights, trains, ferries, airport and commuter trains, buses), with departures that really run on that date, the right ticket, and enough time to connect. Use when adding or changing a move between towns, when asked to check or verify transport times, when the user asks "is this train right", "what if we miss it" or "is the transfer long enough", before uploading a plan whose times were estimated, and when a route on the map looks wrong.
 ---
 
 # Find and write transport
@@ -67,7 +67,25 @@ python3 .claude/skills/transport/scripts/find_text.py <slug> '15:00|20:15' --day
 
 Usually: the move and the stops on either side, the day's `sub` and `title`, the leg's `items`, the booking (`for`, `summary`, `key`, `cost`, `links`), the next hotel's booking, and place guides that say "you arrive at 13:48". Each changed Chinese string needs a new English entry under the new text; drop the old entry if nothing uses it.
 
-## 5. Check and hand over
+## 5. Draw the line on the map
+
+`python3 scripts/build_routes.py <slug> --day=<yyyy-mm-dd>` draws a day's moves (it keeps ferry lines that exist: delete the `geom` to redraw one). A wrong line still passes `check_trip.py`, so check it yourself:
+
+- **The line must match the note.** The router takes the road nearest the pin, which can be the wrong bank of a river (Dettifoss: east on 864 when the plan says 862 to the west car park) or a gravel shortcut. This compares every drive's roads, time and end point with its note:
+
+  ```bash
+  python3 .claude/skills/transport/scripts/check_roads.py <slug> --day 2027-07-28
+  ```
+
+  Its flags are hints. "Note says 862, route doesn't use it" is usually a real mistake; "not in the note" often isn't.
+- **Force the way with `trail`** on the move (`TRIP_FORMAT.md`): for a drive, the start, a point on the road to take, and the car park. For a ferry, its quays.
+- **Give trains, metros and trams their stations in `trail`:** board, any change, get off, the same ones the note names. Searching from a hotel to a sight gives buses and wrong lines.
+- **Pin places where you arrive:** an airport's terminal, not its runway; a scenic road on the road itself.
+- **A drive ends at the car park.** The walk from there belongs to the stop, so a line that stops short of a waterfall is right. Don't stretch the drive along a footpath.
+- **Look at each changed line on the map**, zoomed in: boats on water, trains on tracks, the end at the right car park.
+- **A new route can change the time.** If the router's time is well over the plan's, move the stops or tell the user.
+
+## 6. Check and hand over
 
 Run `python3 scripts/check_trip.py <slug>` (it checks the format, not whether a train exists). Then tell the user, in this order: what was wrong and what it changes in the day, what matched, and what you couldn't check. Give the source pages.
 

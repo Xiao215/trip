@@ -21,7 +21,11 @@ UA = {"User-Agent": "trip-planner/1.0 (personal trip page)", "Accept": "applicat
 WALK_HW = {"path", "footway", "steps", "track", "bridleway", "pedestrian", "cycleway", "service", "unclassified", "tertiary", "residential"}
 
 
-def load_osm_graph(bbox):
+DRIVE_HW = {"track", "service", "unclassified", "tertiary", "residential"}
+
+
+def load_osm_graph(bbox, drive=False):
+    """The paths in bbox, or with drive=True the small roads and gravel tracks a car may use."""
     min_lon, min_lat, max_lon, max_lat = bbox
     url = f"https://api.openstreetmap.org/api/0.6/map.json?bbox={min_lon:.5f},{min_lat:.5f},{max_lon:.5f},{max_lat:.5f}"
     req = urllib.request.Request(url, headers=UA)
@@ -45,8 +49,11 @@ def load_osm_graph(bbox):
     for el in data["elements"]:
         if el["type"] != "way":
             continue
-        hw = el.get("tags", {}).get("highway")
-        if hw not in WALK_HW:
+        tags = el.get("tags", {})
+        hw = tags.get("highway")
+        if hw not in (DRIVE_HW if drive else WALK_HW):
+            continue
+        if drive and tags.get("motor_vehicle", tags.get("access")) in ("no", "private"):
             continue
         # Prefer genuine footpaths/trails slightly over paved roads when parallel
         penalty = 1.0 if hw in {"path", "footway", "steps", "track"} else 1.25
