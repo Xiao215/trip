@@ -208,7 +208,7 @@ var UIEN={
   "无法连接行程服务器。":"Cannot reach the trip server.",
   "离线模式：显示上次同步记录；新记账目将在联网后自动同步。":"Offline: showing last synced ledger; new entries queue locally and sync when online.",
   "{n} 笔改动等待同步":"{n} change(s) waiting to sync",
-  "同行成员":"Travelers","添加":"Add",
+  "同行成员":"Travelers","添加":"Add","展开全文":"Show more","收起":"Show less",
   "先在右上角的成员菜单里邀请同行人，他们会自动出现在账本里。":"Invite travelers from the members menu (top right); they appear in the ledger automatically.",
   "在右上角的成员菜单里管理同行人":"Manage travelers in the members menu (top right)","{n} 人":"{n} people",
   "说一句或拍张小票，例：昨晚晚餐 86 欧，我付的，大家平摊":"Say it or snap a receipt, e.g. dinner last night €86, I paid, split with everyone",
@@ -775,11 +775,14 @@ function renderHeader(){
   var multi=cNames.length>1;
   $("eyebrow").textContent=multi?ttl:"";
   $("eyebrow").hidden=!multi||!ttl;
-  $("title").textContent=multi?cNames.join("\u00a0· "):(ttl||cNames[0]||"");
+  /* one span per country, so a line never ends on a "·": the dot of a name that starts a line is hidden (heroWrap) */
+  $("title").innerHTML=multi?cNames.map(function(n,i){return '<span class="tn">'+(i?'<i class="tsep">·</i>':'')+esc(n)+'</span>';}).join(" "):esc(ttl||cNames[0]||"");
   var d0=T.dates.start,d1=T.dates.end;
   $("ovDates").textContent=cnDate(d0)+" – "+cnDate(d1)+(en()?", "+d1.slice(0,4):"")+" · "+U(S.nights===1?"{d} 天 1 晚":"{d} 天 {n} 晚",{d:S.days,n:S.nights});
   $("lede").innerHTML=tx(T.lede);
   $("lede").hidden=!T.lede;
+  $("lede").classList.toggle("open",!!state.ledeOpen);
+  requestAnimationFrame(heroWrap);
 
   var live=liveDate(),today=homeToday(),dGo=daysBetween(today,T.dates.start);
   var P=prepStats();
@@ -955,6 +958,19 @@ function syncJewelArrows(){
 $("jPrev").addEventListener("click",function(){$("jewels").scrollBy({left:-440,behavior:"smooth"});});
 $("jNext").addEventListener("click",function(){$("jewels").scrollBy({left:440,behavior:"smooth"});});
 $("jewels").addEventListener("scroll",syncJewelArrows,{passive:true});
+
+/* Overview hero after layout: hide the "·" before a country name that starts a line, and offer "show more" only
+   when the summary is longer than its clamp. */
+function heroWrap(){
+  var top=null;
+  document.querySelectorAll("#title .tn").forEach(function(sp){var t=sp.offsetTop;sp.classList.toggle("ls",top!==null&&t>top+2);top=t;});
+  var l=$("lede"),b=$("ledeMore");if(!l||!b)return;
+  var open=l.classList.contains("open");
+  b.hidden=l.hidden||(!open&&l.scrollHeight<=l.clientHeight+2);
+  b.textContent=open?U("收起"):U("展开全文");b.setAttribute("aria-expanded",open);
+}
+var heroT=null;addEventListener("resize",function(){clearTimeout(heroT);heroT=setTimeout(heroWrap,120);},{passive:true});
+$("ledeMore").addEventListener("click",function(){state.ledeOpen=!$("lede").classList.contains("open");$("lede").classList.toggle("open",state.ledeOpen);heroWrap();});
 
 /* ---------- Overview Render ---------- */
 function renderAll(){
@@ -1339,7 +1355,8 @@ function markStrip(){
   var i=DATES.indexOf(state.date);$("prevDay").disabled=i<=0;$("nextDay").disabled=i>=DATES.length-1;
   document.querySelectorAll(".sd").forEach(function(b){
     var on=b.dataset.date===state.date;b.setAttribute("aria-selected",on);
-    if(on&&state.view==="day"){var s=$("strip"),x=b.offsetLeft-s.offsetLeft-(s.clientWidth-b.offsetWidth)/2;s.scrollTo({left:x,behavior:"smooth"});}
+    /* centre the day; a far jump (page load, a re-render) goes straight there, since a re-render cuts a smooth scroll short */
+    if(on&&state.view==="day"){var s=$("strip"),x=b.offsetLeft-s.offsetLeft-(s.clientWidth-b.offsetWidth)/2;s.scrollTo({left:x,behavior:Math.abs(x-s.scrollLeft)>s.clientWidth||prefersStill()?"auto":"smooth"});}
   });
 }
 
@@ -1387,6 +1404,7 @@ function setView(v,date){
   $("prepView").hidden=v!=="prep";
   $("moneyView").hidden=v!=="money";
   $("stripWrap").hidden=v!=="day";
+  if(v==="all")requestAnimationFrame(heroWrap);
   $("fitLabel").textContent=en()?(v==="day"?"Whole day":"Whole route"):(v==="day"?"全天":"全程");
 
   if(was.view!==v||was.date!==state.date){
