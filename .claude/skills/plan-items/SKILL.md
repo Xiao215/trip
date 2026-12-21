@@ -31,6 +31,12 @@ Ask one question first: **does it matter when you are there?**
 | One stop whose text names several sights to walk past ("along Stengade, then the cathedral and the priory") | **free time**, one pick per sight: the text was already describing a walk |
 | Something worth doing that isn't in the plan | an **option** on the day |
 
+**Mark every place you send people to.** On the trip they follow the numbered stops and don't read the paragraphs, so a place that's only named in a `body`, `tips` or `facts` gets missed. If the text says to go there, walk past it, turn back at it, leave through it or eat at it, give it its own entry in `places` with its exact pin, and make it a pick, a stop or an option:
+- **A viewpoint, gate, ruin or second waterfall along a walk or hike:** its own pick or stop, in the order you reach it. On a hike, the first stop keeps the trail line and the distance.
+- **A meal:** one named restaurant with its own pin, not "find somewhere by the canal" pinned to the town. Backups go in the text.
+- **"If you have time" or "nearby there's also":** an option.
+- **Can't say where it is or why to go?** Cut it.
+
 Things that **don't** make something a stop:
 - A photo spot with detailed directions (where to stand, which way to face). Put the directions on the pick (`facts`, `tips`).
 - A long history. Put it in the pick's `body`, or in the place's `story`.
