@@ -174,18 +174,19 @@
 
     <!-- 2. Daily Itinerary & Stop Detail -->
     <section id="dayView" class="view" hidden>
+      <!-- Phones: the map stays pinned under the day strip; its handle resizes or hides it (app.js, Pinned map) -->
+      <div class="pin" id="dayPin">
+        <div class="pin-map" id="dayMapSlot"></div>
+        <button type="button" class="pin-grab" id="pinGrab" aria-controls="dayMapSlot"><span class="pin-lbl"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17.5s5.5-5 5.5-9.2a5.5 5.5 0 1 0-11 0c0 4.2 5.5 9.2 5.5 9.2z"/><circle cx="10" cy="8.3" r="1.9"/></svg><span id="pinLabel"></span></span></button>
+      </div>
       <header class="day-head">
         <div class="day-eyebrow" id="dayEyebrow"></div>
         <div class="day-head-top">
           <h1 id="dayTitle"></h1>
         </div>
         <p class="day-desc" id="dayDesc" hidden></p>
-        <div class="day-head-acts">
-          <button type="button" class="btn-secondary" id="mobileMapToggle"></button>
-        </div>
       </header>
 
-      <div class="mobile-map-slot" id="dayMapSlot" hidden></div>
       <div class="load-bar" id="dayPhotoLoad" hidden></div>
       <div class="hero" id="hero" hidden></div>
       <div class="glance-card" id="glance"></div>

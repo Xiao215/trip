@@ -17,7 +17,7 @@ The page is bilingual (中文 / EN in the top bar). Plans are written in Chinese
   - the forecast from [Open-Meteo](https://open-meteo.com/) about 16 days out (typical weather before that), plus sunrise and sunset;
   - the day's pace (easy / moderate / full), worked out from the hours on the move and on foot;
   - what to bring, from what the day holds.
-- **Map:** the whole trip, or just what you opened.
+- **Map:** the whole trip, or just what you opened. On a phone it stays pinned above the day's plan; drag its handle to resize it, or tap it to hide the map.
 - **Guide and Photos:** stories and long articles about places, and photo galleries.
 - **Prep:** bookings grouped into "do now", "opens later" and "booked", plus checklists and visa/entry steps per passport.
 - **Ledger:** one shared expense log for the group, in any currency. It totals by category and shows each person's balance and the fewest transfers to settle up. It keeps working offline and syncs later.

@@ -493,7 +493,7 @@ document.addEventListener("scroll",function(){tip.hidden=true;},true);
 
 /* ---------- State ---------- */
 var T,DATES=[],BYDATE={},N={},GPID={},PACE={},TRIP_STATS=null,STAY_SET={},SCENIC_SET={};
-var state={view:"all",date:null,sel:null,itin:"cal",phFilter:"all",phUnique:true,bgtFocus:null,mobileMap:false,guideId:null,gdFilter:"all",gdFrom:null};
+var state={view:"all",date:null,sel:null,itin:"cal",phFilter:"all",phUnique:true,bgtFocus:null,guideId:null,gdFilter:"all",gdFrom:null};
 var weather={};
 var VIEWS={all:1,guide:1,photos:1,prep:1,money:1};
 
@@ -586,6 +586,7 @@ function index(trip){
 }
 
 function boot(trip){
+  pinSize(store("nt-pin"));
   var bs=$("bootState");if(bs)bs.hidden=true;
   index(trip);
   loadFx();renderCur();applyTheme();applyNames();applyStatic();
@@ -1384,7 +1385,7 @@ function setView(v,date){
   if(date)state.date=date;
   if(!state.date)state.date=T.dates.start;
   state.sel=null;FOCUS_GRP=null;
-  placeMap(null,true);
+  placeMap();
   store("nt-pos",{view:v,date:state.date});
 
   var hash=v==="day"?state.date:(v==="guide"&&state.guideId?"guide/"+state.guideId:v);
@@ -1397,6 +1398,7 @@ function setView(v,date){
   var shell=$("appShell");
   shell.classList.toggle("no-map",!showMap);
   shell.classList.toggle("day-mode",v==="day");
+  $("sticky").classList.toggle("in-day",v==="day");
   shell.classList.toggle("wide-archive",v==="photos"||v==="guide");
   $("mapCol").hidden=!showMap;
   $("mapDirBtn").hidden=(v==="day");
@@ -1430,7 +1432,6 @@ function setView(v,date){
     var D=day(),cur=D&&liveDate()===state.date?nowSeg():null;
     if(cur){select(cur.i,false);return;}
   }
-  placeMap();
   if(showMap){
     setTimeout(function(){if(lMap)lMap.invalidateSize();fitView();},30);
   }
@@ -1463,20 +1464,6 @@ function nowSeg(){
   if(best)return best;if(t<mins(segs[0].start))return segs[0];return segs[segs.length-1];
 }
 
-function updateMobileMapBtn(){
-  var btn=$("mobileMapToggle");
-  if(btn)btn.textContent=state.mobileMap?U("收起地图"):U("显示地图");
-  var slot=$("dayMapSlot");
-  if(slot)slot.hidden=!state.mobileMap||state.sel!=null;
-}
-$("mobileMapToggle").addEventListener("click",function(){
-  state.mobileMap=!state.mobileMap;
-  if(state.mobileMap&&state.sel!=null){state.sel=null;paintOpen();markSel();}
-  updateMobileMapBtn();
-  placeMap();
-  setTimeout(function(){if(lMap)lMap.invalidateSize();fitView();},40);
-});
-
 function renderDay(){
   var D=day(),d=state.date,idx=dayNum(d),col=colorOf(d),co=T.countries[cOf(d)]||{};
   var cName=en()?(co.en||""):(co.zh||co.en||"");
@@ -1489,7 +1476,6 @@ function renderDay(){
   $("dayTitle").innerHTML=D?tx(D.title):esc(U("规划中"));
   var desc=$("dayDesc");desc.hidden=!(D&&D.sub);desc.innerHTML=D&&D.sub?tx(D.sub):"";
 
-  updateMobileMapBtn();
   renderHero();
   renderGlance();
   renderRows();
@@ -1529,7 +1515,6 @@ if(window.ResizeObserver)new ResizeObserver(function(){fitRail();}).observe($("r
 
 function renderRows(){
   var D=day(),ol=$("rows");
-  placeMap(null,true);
   ol.innerHTML="";
   if(!D)return;
   var cur=liveDate()===state.date?nowSeg():null,opts=optGroups(D),optDone={},segs=D.segs;
@@ -2385,7 +2370,7 @@ function grpRow(run,cur){
     if(on){closeGroups(li);closeOpts(null);FOCUS_GRP={date:state.date,run:run,li:li,ends:ends};if(state.sel!=null){state.sel=null;paintOpen();}markSel();}
     else{if(FOCUS_GRP&&FOCUS_GRP.li===li)FOCUS_GRP=null;if(run.some(function(x){return x.i===state.sel;})){state.sel=null;paintOpen();}markSel();}
     GOPEN[id]=on;li.classList.toggle("open",on);b.setAttribute("aria-expanded",on);
-    animateFold(fold,on);
+    animateFold(fold,on);if(on)underPin(li);
     if(on)fitGroup(FOCUS_GRP);else if(state.sel==null)fitView();
   });
   b.addEventListener("keydown",function(e){if(e.target===b&&(e.key==="Enter"||e.key===" ")){e.preventDefault();b.click();}});
@@ -2738,7 +2723,7 @@ function wanderRow(s,cur){
       box.innerHTML=wanderBody(s);loadSeen();
     }else{if(FOCUS_GRP&&FOCUS_GRP.li===li)FOCUS_GRP=null;markSel();}
     GOPEN[id]=on;li.classList.toggle("open",on);b.setAttribute("aria-expanded",on);
-    animateFold(fold,on);
+    animateFold(fold,on);if(on)underPin(li);
     if(on){fitGroup(FOCUS_GRP);setCaption(plain(s.name),span?hmS(span):"");}else if(state.sel==null)fitView();
   });
   b.addEventListener("keydown",function(e){if(e.target===b&&(e.key==="Enter"||e.key===" ")){e.preventDefault();b.click();}});
@@ -2753,8 +2738,11 @@ $("rows").addEventListener("click",function(e){
   if(ph){var wl=ph.closest("li.wd"),ws=wl&&day().segs[+wl.dataset.g];if(ws)openLb(wanderPhotos(ws),+ph.dataset.k||0);return;}
   var pk=e.target.closest("li.wd-pick");
   if(pk&&!e.target.closest(".wd-more")){
+    var again=pk.classList.contains("hit");
     if(pk.classList.contains("has-more")&&!(NEAR.on&&NEAR.pos)){PKOPEN[pk.dataset.key]=!PKOPEN[pk.dataset.key];repaintWander();}
     showPick(pk.dataset.pick);
+    /* The pinned phone map is too small to tell close pins apart: go to the place, and back to the loop on a second tap. */
+    if(!wide.matches&&FOCUS_GRP){if(again){showPick(null);fitGroup(FOCUS_GRP);}else if(N[pk.dataset.pick])fitPts([N[pk.dataset.pick]],16);}
   }
 });
 /* A place picked in the list lights up its pin; a pin picked on the map lights up its row. */
@@ -2838,7 +2826,7 @@ $("rows").addEventListener("click",function(e){
     var li=t.closest("li.opts"),id=state.date+"|"+li.dataset.opt,on=!OPTOPEN[id];
     if(on){closeOpts(li);closeGroups(null);if(state.sel!=null){state.sel=null;paintOpen();markSel();}}
     OPTOPEN[id]=on;li.classList.toggle("open",on);t.setAttribute("aria-expanded",on);
-    var of=li.querySelector(":scope > .opt-fold");animateFold(of,on);
+    var of=li.querySelector(":scope > .opt-fold");animateFold(of,on);if(on)underPin(li);
     if(on){var o=optByKey(li.dataset.opt);if(o&&(o.kind==="hike"||(o.pts&&o.pts.length>1)))frameOptHike(o);else if(o&&o.place&&N[o.place])frameOpt(o);}
     else if(state.sel==null)fitView();
     return;
@@ -2860,15 +2848,15 @@ $("rows").addEventListener("click",function(e){
 
 function select(i,scroll){
   state.sel=i;
-  updateMobileMapBtn();
   paintOpen();
   var s=day().segs[i];
   markSel();frame(s);caption();
-  if(scroll===false){var li=document.querySelector('#rows li[data-i="'+i+'"]');if(li)li.scrollIntoView({block:"center"});}
+  var li=document.querySelector('#rows li[data-i="'+i+'"]');
+  if(!wide.matches)underPin(li,scroll===false);
+  else if(scroll===false&&li)li.scrollIntoView({block:"center"});
 }
 
 function paintOpen(){
-  var from=STAGE.closest("#rows li[data-i]");
   var nextLi=state.sel!=null?document.querySelector('#rows li[data-i="'+state.sel+'"]'):null;
   var prevY=nextLi?nextLi.getBoundingClientRect().top:null;
   var closingAboveH=0,createdNew=false;
@@ -2896,7 +2884,6 @@ function paintOpen(){
       animateFold(fold,false,function(){
         if(li.classList.contains("open"))return;
         li.classList.remove("closing");
-        if(fold.contains(STAGE))MAPHOME.appendChild(STAGE);
         fold.remove();
       });
     }
@@ -2914,10 +2901,9 @@ function paintOpen(){
   if(nextLi){
     var nf=nextLi.querySelector(":scope > .detail-fold");
     var wasOpen=nextLi.classList.contains("open");
-    placeMap(nextLi);
     nextLi.classList.add("open");
     if(nf&&!wasOpen)animateFold(nf,true,null,createdNew);
-    if(closingAboveH>0&&prevY!=null){
+    if(wide.matches&&closingAboveH>0&&prevY!=null){
       var stickyBottom=($("sticky")?$("sticky").getBoundingClientRect().bottom:96)+8;
       var targetTop=Math.max(stickyBottom,prevY);
       var tEnd=performance.now()+270;
@@ -2928,8 +2914,6 @@ function paintOpen(){
         if(performance.now()<tEnd)requestAnimationFrame(pinRow);
       })();
     }
-  }else{
-    placeMap(from);
   }
   document.dispatchEvent(new CustomEvent("trip:view"));
 }
@@ -2983,24 +2967,96 @@ document.addEventListener("click",function(e){
 });
 
 /* ---------- Responsive Map Slot Placement ---------- */
+/* One map, three homes: the side column on a wide screen; on a phone, the overview's slot or the day's pinned slot. */
 var STAGE=$("mapStage"),MAPHOME=$("mapCol");
-function placeMap(anchor,home){
+function placeMap(){
   var to=MAPHOME;
-  if(!home&&!wide.matches){
-    if(state.view==="all")to=$("overviewMapSlot")||MAPHOME;
-    else if(state.view==="day"){
-      if(state.sel!=null){var slot=document.querySelector('#rows li[data-i="'+state.sel+'"] .detail-map');if(slot)to=slot;}
-      else if(state.mobileMap)to=$("dayMapSlot")||MAPHOME;
-      else if(STAGE.closest("#rows li.closing"))return;
-    }
+  if(!wide.matches){
+    if(state.view==="all")to=$("overviewMapSlot");
+    else if(state.view==="day")to=$("dayMapSlot");
   }
+  /* One finger pans the pinned map; in the overview it still scrolls the page. */
+  if(map)map.setOptions({gestureHandling:wide.matches||state.view==="day"?"greedy":"cooperative"});
   if(STAGE.parentNode===to)return;
-  var a=anchor&&anchor.isConnected?anchor:$("rows"),y0=a?a.getBoundingClientRect().top:0;
   to.appendChild(STAGE);
   if(lMap)setTimeout(function(){lMap.invalidateSize();},40);
-  if(a&&a.offsetParent){var dy=a.getBoundingClientRect().top-y0;if(Math.abs(dy)>4)scrollBy(0,dy);}
 }
-if(wide.addEventListener)wide.addEventListener("change",function(){placeMap();if(lMap)setTimeout(function(){lMap.invalidateSize();fitView();},50);});
+if(wide.addEventListener)wide.addEventListener("change",function(){placeMap();setTimeout(refitMap,50);});
+
+/* ---------- Pinned map (phones, day view) ----------
+   The map stays under the day strip while the day scrolls beneath it, and follows whatever is open. Its
+   handle drags between three sizes (styles.css, data-pin) and a tap hides or shows it; the size is kept. */
+var PINROOT=document.documentElement,PINS=["off","std","tall"],pinWas="std",pinRun=0;
+function pinSize(k){
+  if(PINS.indexOf(k)<0)k="std";
+  PINROOT.dataset.pin=k;PINROOT.style.removeProperty("--pin-h");
+  if(k!=="off")pinWas=k;
+  $("pinGrab").setAttribute("aria-expanded",k!=="off");
+  $("pinGrab").setAttribute("aria-label",U(k==="off"?"显示地图":"收起地图"));
+}
+function setPin(k){
+  pinSize(k);store("nt-pin",k);
+  setTimeout(refitMap,prefersStill()?0:260);
+}
+/* Brings an opened row up to just under the pinned map, and holds it there while its details unfold. */
+function underPin(li,now){
+  if(wide.matches||!li)return;
+  var run=++pinRun,t0=performance.now(),ms=now||prefersStill()?0:320;
+  function gap(){return li.getBoundingClientRect().top-$("dayPin").getBoundingClientRect().bottom-8;}
+  function step(){
+    if(run!==pinRun||!li.isConnected)return;
+    var el=performance.now()-t0,k=ms?Math.min(1,el/ms):1,g=gap();
+    window.scrollBy({top:k<1?g*(.12+k*.4):g,behavior:"instant"});
+    if(k<1||(el<6000&&folding()))requestAnimationFrame(step);
+  }
+  /* Folds above and below still opening or closing would push the row off its place. */
+  function folding(){return [].some.call(document.querySelectorAll("#rows .detail-fold,#rows .grp-fold,#rows .opt-fold"),function(f){return !!f._anim;});}
+  /* The pin only reaches its place under the strip once the page has scrolled past the top bar, so a jump settles in two goes. */
+  step();if(!ms)step();
+}
+["touchstart","wheel"].forEach(function(t){addEventListener(t,function(){pinRun++;},{passive:true});});
+(function(){
+  var g=$("pinGrab"),y0=null,h0=0,moved=false;
+  function height(){return $("dayMapSlot").offsetHeight;}
+  function sizeOf(k){
+    var was=PINROOT.dataset.pin,inl=PINROOT.style.getPropertyValue("--pin-h");
+    PINROOT.style.removeProperty("--pin-h");PINROOT.dataset.pin=k;
+    var h=height();
+    PINROOT.dataset.pin=was;if(inl)PINROOT.style.setProperty("--pin-h",inl);
+    return h;
+  }
+  g.addEventListener("pointerdown",function(e){
+    if(e.button)return;
+    y0=e.clientY;h0=height();moved=false;
+    PINROOT.classList.add("pin-drag");
+    try{g.setPointerCapture(e.pointerId);}catch(x){}
+  });
+  g.addEventListener("pointermove",function(e){
+    if(y0==null)return;
+    var d=e.clientY-y0;if(!moved&&Math.abs(d)<5)return;
+    if(!moved){moved=true;if(PINROOT.dataset.pin==="off")PINROOT.dataset.pin="std";}
+    PINROOT.style.setProperty("--pin-h",Math.max(0,Math.min(sizeOf("tall"),h0+d))+"px");
+    if(lMap)lMap.invalidateSize({pan:false});
+  });
+  function end(){
+    if(y0==null)return;y0=null;
+    if(moved){
+      var h=height(),best=PINS.reduce(function(a,k){return Math.abs(sizeOf(k)-h)<Math.abs(sizeOf(a)-h)?k:a;},"off");
+      PINROOT.classList.remove("pin-drag");setPin(best);
+    }else PINROOT.classList.remove("pin-drag");
+  }
+  g.addEventListener("pointerup",end);g.addEventListener("pointercancel",end);
+  /* The click that ends a drag isn't a tap. */
+  g.addEventListener("click",function(){if(moved){moved=false;return;}setPin(PINROOT.dataset.pin==="off"?pinWas:"off");});
+  /* The top bar scrolls away on a phone's day view and the strip stays: both heights go to the CSS. */
+  function measure(){
+    var bar=document.querySelector(".topbar").offsetHeight;
+    PINROOT.style.setProperty("--bar-h",bar+"px");
+    PINROOT.style.setProperty("--pin-top",Math.max(0,$("sticky").offsetHeight-bar)+"px");
+  }
+  measure();
+  if(window.ResizeObserver)new ResizeObserver(measure).observe($("sticky"));
+})();
 
 /* ---------- Airlines, Transit Operators & Boarding-Pass Cards ---------- */
 var AIRLINES_BUILTIN={
@@ -3280,7 +3336,7 @@ function detail(s){
   var skipCityStory=pl&&isCityStoryPlace(pl)&&(s.kind==="food"||s.kind==="meal"||s.kind==="start"||s.kind==="stay"||s.kind==="shop");
   var sto=pl&&!skipCityStory&&pl.story;
   /* Info-panel layout: photos and reading on the left, a panel with the quick facts and labelled
-     buttons on the right. Below ~620px of card width it stacks: photos, panel, map slot, text, story. */
+     buttons on the right. Below ~620px of card width it stacks: photos, panel, text, story. */
   var pri=sto&&sto.length?'<button type="button" class="btn-primary go-guide" data-guide-id="'+esc(s.place)+'">'+ICON.book+'<span>'+esc(U("阅读深度专页"))+'</span></button>':"";
   var acts=[];
   if(s.t==="stop")acts.push('<a class="btn-secondary" target="_blank" rel="noopener" href="'+esc(gPlace(s.place))+'" title="'+esc(U("在 Google 地图打开"))+'">'+ICON.map+'<span>'+esc(U("地图"))+'</span></a>');
@@ -3321,7 +3377,7 @@ function detail(s){
 
   h='<div class="dx '+ct.cls+(lite?" lite":(!phs.length&&!txt&&!lead?" solo":""))+'"><div class="d-main">'+(phs.length?photoGrid(phs):"")+
     (lead?'<div class="d-lead">'+lead+'</div>':'')+
-    (txt?'<div class="d-text">'+txt+'</div>':'')+'</div>'+side+'<div class="detail-map"></div>'+story+'</div>';
+    (txt?'<div class="d-text">'+txt+'</div>':'')+'</div>'+side+story+'</div>';
 
   d.innerHTML=h;
 
@@ -4953,6 +5009,7 @@ function caption(){
 function setCaption(label,t){
   var c=$("mapCaption");if(!c)return;
   c.innerHTML='<span class="cap-l">'+esc(label)+'</span>'+(t?'<span class="cap-t">'+esc(t)+'</span>':'');
+  $("pinLabel").textContent=U("显示地图")+" · "+label;
 }
 
 function initialCenter(){
@@ -5018,7 +5075,7 @@ function loadMap(){
     map=new libs[0].Map($("map"),{
       center:{lat:ic[0],lng:ic[1]},zoom:4,mapId:CFG.googleMapId||"DEMO_MAP_ID",mapTypeId:"hybrid",
       disableDefaultUI:true,zoomControl:true,zoomControlOptions:{position:G.ControlPosition.RIGHT_BOTTOM},
-      clickableIcons:false,gestureHandling:wide.matches?"greedy":"cooperative"
+      clickableIcons:false,gestureHandling:wide.matches||state.view==="day"?"greedy":"cooperative"
     });
     redrawMap();
     var D=day();if(state.view==="day"&&D&&state.sel!=null)frame(D.segs[state.sel]);else fitView();
@@ -5026,17 +5083,24 @@ function loadMap(){
 }
 
 function bounds(pts){var b=new G.LatLngBounds();pts.forEach(function(p){b.extend({lat:p[0],lng:p[1]});});return b;}
+var FIT=null;
+/* Back to what the map last framed, after its box changed size. */
+function refitMap(){if(FIT)fitPts(FIT.pts,FIT.z);}
 function fitPts(pts,maxZoom){
+  if(!pts.length)return;
+  FIT={pts:pts,z:maxZoom};
+  /* The pinned map is hidden: there's no box to fit into until it's shown again. */
+  if(!STAGE.offsetHeight)return;
+  var low=STAGE.offsetHeight<300?24:42;
   if(lMap){
-    if(!pts.length)return;
     lMap.invalidateSize();
     if(pts.length===1){lMap.setView(pts[0],maxZoom||13);return;}
-    lMap.fitBounds(pts,{paddingTopLeft:[28,52],paddingBottomRight:[28,42],maxZoom:maxZoom||16});
+    lMap.fitBounds(pts,{paddingTopLeft:[28,52],paddingBottomRight:[28,low],maxZoom:maxZoom||16});
     return;
   }
-  if(!map||!pts.length)return;
+  if(!map)return;
   if(pts.length===1){map.panTo({lat:pts[0][0],lng:pts[0][1]});map.setZoom(maxZoom||13);return;}
-  map.fitBounds(bounds(pts),{top:52,right:28,bottom:42,left:28});
+  map.fitBounds(bounds(pts),{top:52,right:28,bottom:low,left:28});
   if(maxZoom)G.event.addListenerOnce(map,"idle",function(){if(map.getZoom()>maxZoom)map.setZoom(maxZoom);});
 }
 function dayPts(D){var a=[];D.segs.forEach(function(s){if(s.t==="move"&&s.mode==="flight")return;if(s.t==="wander")a=a.concat(wanderPts(s));else if(s.pts)a=a.concat(s.pts);else if(s.place)a.push(LL(s.place));});return a;}
@@ -5283,7 +5347,7 @@ function redrawMap(){
       var mCol=KCOL[stops[0].kind]||colorOf(D.date);
       addMarker(N[pl],stops.map(function(s){return s.num;}).join("·"),plain(stops[0].name||"[["+pl+"]]"),mCol,function(){
         var cur=state.sel!=null?D.segs[state.sel]:null,idx=stops.indexOf(cur),next=stops[(idx+1)%stops.length];
-        select(next.i);var li=document.querySelector('#rows li[data-i="'+next.i+'"]');if(li)li.scrollIntoView({block:"nearest",behavior:"smooth"});
+        select(next.i);var li=wide.matches&&document.querySelector('#rows li[data-i="'+next.i+'"]');if(li)li.scrollIntoView({block:"nearest",behavior:"smooth"});
       }).stops=stops;
     });
   }
