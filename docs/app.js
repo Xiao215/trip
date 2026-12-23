@@ -1411,7 +1411,7 @@ function setView(v,date){
   $("moneyView").hidden=v!=="money";
   $("stripWrap").hidden=v!=="day";
   if(v==="all")requestAnimationFrame(heroWrap);
-  $("fitLabel").textContent=en()?(v==="day"?"Whole day":"Whole route"):(v==="day"?"全天":"全程");
+  fitLbl();
 
   if(was.view!==v||was.date!==state.date){
     var vEl=$(v+"View");
@@ -2791,20 +2791,21 @@ function wanderTotals(D,s){
   var f=k/r.km;
   return {km:Math.round(k*10)/10,mins:Math.round(k*1000/WALK_MPM),f:f};
 }
+function openWander(s){var r=document.querySelector('#rows li.wd[data-g="'+s.i+'"] > .grp-row');if(r&&!r.parentNode.classList.contains("open"))r.click();}
 /* The block's loop along the streets. On the whole day (open=false) it's the only mark the block has, and a tap opens it. */
 function drawLoop(s,open){
   var pts=loopLine(day(),s);if(pts.length<2)return;
-  function openIt(){var r=document.querySelector('#rows li.wd[data-g="'+s.i+'"] > .grp-row');if(r&&!r.parentNode.classList.contains("open"))r.click();}
+  function openIt(){openWander(s);}
   if(lMap){
-    window.L.polyline(pts,{color:"#ffffff",weight:5,opacity:.8,interactive:false,lineCap:"round",lineJoin:"round"}).addTo(lLayer);
-    var pl=window.L.polyline(pts,{color:"#15803d",weight:2.6,opacity:.95,dashArray:"7,7",interactive:!open,lineCap:"round",lineJoin:"round"}).addTo(lLayer);
+    window.L.polyline(pts,{color:"#ffffff",weight:open?8:5,opacity:open?.95:.8,interactive:false,lineCap:"round",lineJoin:"round"}).addTo(lLayer);
+    var pl=window.L.polyline(pts,{color:open?OPEN_WALK:"#15803d",weight:open?4:2.6,opacity:.95,dashArray:open?"7,8":"7,7",interactive:!open,lineCap:"round",lineJoin:"round"}).addTo(lLayer);
     if(!open)pl.on("click",openIt);return;
   }
   if(map&&G){
     var path=pts.map(function(p){return {lat:p[0],lng:p[1]};});
-    lines.push(new G.Polyline({map:map,path:path,strokeColor:"#ffffff",strokeOpacity:.8,strokeWeight:5,clickable:false,zIndex:3}));
+    lines.push(new G.Polyline({map:map,path:path,strokeColor:"#ffffff",strokeOpacity:open?.95:.8,strokeWeight:open?8:5,clickable:false,zIndex:3}));
     var gp=new G.Polyline({map:map,path:path,strokeOpacity:0,clickable:!open,zIndex:4,
-      icons:[{icon:{path:"M 0,-1 0,1",strokeOpacity:.95,strokeColor:"#15803d",strokeWeight:2.6,scale:3},offset:"0",repeat:"14px"}]});
+      icons:[{icon:{path:"M 0,-1 0,1",strokeOpacity:.95,strokeColor:open?OPEN_WALK:"#15803d",strokeWeight:open?4:2.6,scale:3},offset:"0",repeat:"14px"}]});
     if(!open)gp.addListener("click",openIt);lines.push(gp);
   }
 }
@@ -5071,6 +5072,8 @@ function useLeaflet(){
       lMap.setZoomAround(lMap.mouseEventToContainerPoint(e),z,{animate:false});
     },{passive:false});
     lLayer=Lf.layerGroup().addTo(lMap);
+    /* the rest of the day, under the opened card's route: one opacity for all of it, so crossing lines don't add up */
+    lMap.createPane("far");lMap.createPane("farMarks");
     drawnFor=null;redrawMap();
     var D=day();if(state.view==="day"&&D&&state.sel!=null)frame(D.segs[state.sel]);else fitView();
   }).catch(function(){useEmbed();});
@@ -5112,10 +5115,11 @@ function loadMap(){
 function bounds(pts){var b=new G.LatLngBounds();pts.forEach(function(p){b.extend({lat:p[0],lng:p[1]});});return b;}
 var FIT=null;
 /* Back to what the map last framed, after its box changed size. */
-function refitMap(){if(FIT)fitPts(FIT.pts,FIT.z);}
-function fitPts(pts,maxZoom){
+function refitMap(){if(FIT)fitPts(FIT.pts,FIT.z,FIT.far);}
+/* far: zoomed out to the whole day while a card stays open. */
+function fitPts(pts,maxZoom,far){
   if(!pts.length)return;
-  FIT={pts:pts,z:maxZoom};
+  FIT={pts:pts,z:maxZoom,far:!!far};fitLbl();
   /* The pinned map is hidden: there's no box to fit into until it's shown again. */
   if(!STAGE.offsetHeight)return;
   /* pins stand up from their place, so the top edge needs room for them under the label */
@@ -5151,6 +5155,11 @@ function embedDayRoute(D){
   return best.map(LL);
 }
 
+function isFar(){return !!(FIT&&FIT.far&&mapFocus());}
+function fitLbl(){
+  var d=state.view==="day",f=isFar();
+  $("fitLabel").textContent=en()?(f?"Back to card":d?"Whole day":"Whole route"):(f?"回到本段":d?"全天":"全程");
+}
 function fitView(){
   if(state.view!=="all"&&state.view!=="day")return;
   hideHikeMap();caption();redrawMap();
@@ -5253,14 +5262,21 @@ function showHikeMap(pts,center,zoom){
   }else if(center)fitPts([center],zoom||15);
 }
 
+/* With a card open: out to the whole day with its route still lit, then back to it. */
 $("fitBtn").addEventListener("click",function(){
+  var D=day(),F=mapFocus();
+  if(lMap&&F){
+    if(isFar()){if(state.sel!=null)frame(D.segs[state.sel]);else fitGroup(FOCUS_GRP);}
+    else{fitPts(dayPts(D),16,true);$("mapDirBtn").href=dayUrl(D.date);}
+    return;
+  }
   if(state.view==="day"&&state.sel!=null){state.sel=null;paintOpen();markSel();}
   fitView();
 });
 
 var drawnFor=null,FOCUS_GRP=null;
-/* What the map shows in the day view: the whole day, or only the opened event. A move shows its own line and
-   the stops at its ends; a stop shows the move that gets you there and where that move starts; an open
+/* What the map lights up in the day view: the whole day, or the opened event over a faint rest of the
+   day. A move shows its own line and the stops at its ends; a stop shows the move that gets you there and where that move starts; an open
    walking route shows its walks and stops. */
 function mapFocus(){
   var D=state.view==="day"?day():null;if(!D)return null;
@@ -5311,14 +5327,16 @@ function gc(a,b,n){
   return out;
 }
 function bindTip(pl,tp){if(tp&&pl&&pl.bindTooltip)pl.bindTooltip(tp,{sticky:true,className:"rt-tip",direction:"top",offset:[0,-8]});return pl;}
-function moveLine(s,col,strong,casingW,pick,tp){
+var OPEN_WALK="#ea6a0a";
+function moveLine(s,col,strong,casingW,pick,tp,open){
   var pts=s.mode==="flight"?gc(s.pts[0],s.pts[s.pts.length-1],48):s.pts;
   var walk=s.mode==="walk"||s.mode==="bike";
   if(lMap){
     var Lf=window.L;
     if(walk){
-      Lf.polyline(pts,{color:"#ffffff",weight:5,opacity:.85,interactive:false,lineCap:"round"}).addTo(lLayer);
-      var lw=Lf.polyline(pts,{color:"#16a34a",weight:3,opacity:1,dashArray:"2,6",lineCap:"round"}).addTo(lLayer);
+      /* green on the whole day; the opened walk is bold orange, like any opened route */
+      Lf.polyline(pts,{color:"#ffffff",weight:open?8:5,opacity:open?.95:.85,interactive:false,lineCap:"round",lineJoin:"round"}).addTo(lLayer);
+      var lw=Lf.polyline(pts,{color:open?OPEN_WALK:"#16a34a",weight:open?4.6:3,opacity:1,dashArray:open?"1,8":"2,6",lineCap:"round",lineJoin:"round"}).addTo(lLayer);
       if(pick)lw.on("click",pick);return;
     }
     if(s.mode==="flight"||s.mode==="ferry"){
@@ -5334,6 +5352,36 @@ function moveLine(s,col,strong,casingW,pick,tp){
   }
 }
 
+/* A line of the day outside the opened card: thin, faint (styles.css, the far panes) and ice blue, which neither the
+   card's orange nor Google's roads use, with a wide unseen line over it that's easy to hover and tap. */
+function farLine(pts,dash,tip,pick,thin){
+  var Lf=window.L;
+  function add(o){return Lf.polyline(pts,Object.assign({pane:"far",interactive:false,lineCap:"round",lineJoin:"round"},o)).addTo(lLayer);}
+  add({color:"#0e1822",weight:thin?3.8:4.6,opacity:.55});
+  add({color:"#6fd6ff",weight:thin?1.9:2.7,dashArray:dash});
+  bindTip(add({color:"#000000",weight:16,opacity:0,interactive:true}),tip).on("click",pick);
+}
+/* Walks are thin and solid here: dots would look like the opened walk's. */
+var FAR_DASH={flight:"6,7",ferry:"4,6"},FAR_THIN={walk:1,bike:1};
+/* A walk beside a hike is part of that hike's own line. */
+function inHike(X,si){
+  function trail(s){return s&&s.t==="stop"&&s.pts&&s.pts.length>1;}
+  return X.segs[si].mode==="walk"&&(trail(X.segs[si-1])||trail(X.segs[si+1]));
+}
+function drawFar(D,F){
+  D.segs.forEach(function(s,si){
+    if(F.segs.indexOf(s)>=0)return;
+    if(s.t==="wander"){
+      var lp=loopLine(D,s);
+      if(lp.length>1)farLine(lp,null,esc(plain(s.name)),function(){openWander(s);},true);
+      return;
+    }
+    if(!s.pts||s.pts.length<2||(s.t==="move"&&inHike(D,si)))return;
+    farLine(s.mode==="flight"?gc(s.pts[0],s.pts[s.pts.length-1],48):s.pts,FAR_DASH[s.mode],
+      esc(s.t==="move"?moveLabel(s,true):plain(s.name||"[["+s.place+"]]")),function(){select(s.i);},s.t==="stop"||FAR_THIN[s.mode]);
+  });
+}
+
 function redrawMap(){
   if(!map&&!lMap)return;
   var key=mapKey();if(drawnFor===key)return;drawnFor=key;
@@ -5342,8 +5390,10 @@ function redrawMap(){
 
   var D=state.view==="day"?day():null,F=D?mapFocus():null;
   function ofDay(s){return D&&D.segs[s.i]===s;}
+  $("map").classList.toggle("focused",!!F);
+  if(F&&lMap)drawFar(D,F);
   if(F)F.segs.forEach(function(s){
-    if(s.t==="move"&&s.pts&&s.pts.length>1)moveLine(s,"#f59e0b",true,6.5,ofDay(s)?function(){select(s.i);}:null,"");
+    if(s.t==="move"&&s.pts&&s.pts.length>1)moveLine(s,"#f59e0b",true,6.5,ofDay(s)?function(){select(s.i);}:null,"",true);
     else if(s.t==="stop"&&s.pts&&s.pts.length>1&&lMap){
       window.L.polyline(s.pts,{color:"#ffffff",weight:5.8,opacity:.88,interactive:false,lineCap:"round",lineJoin:"round"}).addTo(lLayer);
       window.L.polyline(s.pts,{color:"#16a34a",weight:3.5,opacity:1,dashArray:"2,7",lineCap:"round",lineJoin:"round"}).addTo(lLayer).on("click",function(){select(s.i);});
@@ -5359,10 +5409,7 @@ function redrawMap(){
       if(s.t!=="move"||!s.pts||s.pts.length<2)return;
       if(s.mode==="walk"||s.mode==="bike"){
         if(!mine)return;
-        if(s.mode==="walk"){
-          var pv=X.segs[si-1],nx=X.segs[si+1];
-          if((pv&&pv.t==="stop"&&pv.pts&&pv.pts.length>1)||(nx&&nx.t==="stop"&&nx.pts&&nx.pts.length>1))return;
-        }
+        if(inHike(X,si))return;
       }
       moveLine(s,col,mine||!D,casingW,mine?function(){select(s.i);}:function(){setView("day",X.date);},tp);
     });
@@ -5376,7 +5423,12 @@ function redrawMap(){
 
   if(D&&!F)D.segs.forEach(function(s){if(s.t==="wander")drawLoop(s,false);});
   if(D){
-    var groups={};(F?F.segs.filter(ofDay):D.segs).forEach(function(s){if(s.t!=="stop")return;(groups[s.place]=groups[s.place]||[]).push(s);});
+    var groups={},inF={};
+    if(F)F.segs.forEach(function(s){if(s.t==="stop"&&ofDay(s))inF[s.place]=1;});
+    D.segs.forEach(function(s){
+      if(s.t!=="stop"||(F&&(inF[s.place]?F.segs.indexOf(s)<0:!lMap)))return;
+      (groups[s.place]=groups[s.place]||[]).push(s);
+    });
     Object.keys(groups).forEach(function(pl){
       var stops=groups[pl];
       /* a place you also sleep at is marked, named and coloured as the stay */
@@ -5385,7 +5437,7 @@ function redrawMap(){
       addMarker(N[pl],stops.map(function(s){return s.num;}).join("·"),plain(lead.name||"[["+pl+"]]"),mCol,function(){
         var cur=state.sel!=null?D.segs[state.sel]:null,idx=stops.indexOf(cur),next=stops[(idx+1)%stops.length];
         select(next.i);var li=wide.matches&&document.querySelector('#rows li[data-i="'+next.i+'"]');if(li)li.scrollIntoView({block:"nearest",behavior:"smooth"});
-      },bed?"statue":"wp").stops=stops;
+      },F&&!inF[pl]?"far":bed?"statue":"wp").stops=stops;
     });
   }
   if(D&&F)F.segs.forEach(function(s){if(s.t==="wander"&&ofDay(s)){drawLoop(s,true);pickMarkers(s);}});
@@ -5420,7 +5472,9 @@ var PIN_SVG={
     '<path d="M157 188L179 221L157 254L135 221Z" fill="#2c2c2e"/></svg>'
 };
 function addMarker(ll,badgeTxt,nameTxt,col,onClick,pin){
-  var el=document.createElement("div");el.className="mk"+(pin?" mk-gi mk-"+pin:"");
+  var far=pin==="far",el=document.createElement("div");
+  if(far){pin=null;col="#1f6a8c";}
+  el.className="mk"+(far?" mk-far":pin?" mk-gi mk-"+pin:"");
   el.style.setProperty("--k",col||"#1f5678");
   if(pin)el.insertAdjacentHTML("beforeend",PIN_SVG[pin]);
   var badge=document.createElement("span");badge.className="mk-badge";badge.textContent=badgeTxt;
@@ -5428,7 +5482,7 @@ function addMarker(ll,badgeTxt,nameTxt,col,onClick,pin){
   el.append(badge,name);
   if(lMap){
     var w=document.createElement("div");w.appendChild(el);
-    var lm=window.L.marker(ll,{icon:window.L.divIcon({className:"l-mk",html:w,iconSize:[0,0],iconAnchor:[0,0]}),title:nameTxt}).addTo(lLayer);
+    var lm=window.L.marker(ll,{pane:far?"farMarks":"markerPane",icon:window.L.divIcon({className:"l-mk",html:w,iconSize:[0,0],iconAnchor:[0,0]}),title:nameTxt}).addTo(lLayer);
     lm.el=el;lm.nameEl=name;el.addEventListener("click",function(e){e.stopPropagation();onClick(lm);});markers.push(lm);return lm;
   }
   var m=new Marker({map:map,position:{lat:ll[0],lng:ll[1]},content:el,title:nameTxt,gmpClickable:true});
@@ -5484,9 +5538,9 @@ function rerender(lang){
   if(CFG.mode==="gate"||!T){if(CFG.mode==="gate")showTripGate();return;}
   var sel=state.sel;
   renderCur();renderHeader();renderAll();renderStrip();markStrip();renderGuide();renderPhotos();renderPrep();renderMoney();
-  $("fitLabel").textContent=en()?(state.view==="day"?"Whole day":"Whole route"):(state.view==="day"?"全天":"全程");
+  fitLbl();
   if(state.view==="day"){renderDay();if(sel!=null&&day()){state.sel=sel;paintOpen();}}
-  if(lang){redrawMap();caption();document.dispatchEvent(new CustomEvent("trip:lang"));}
+  if(lang){redrawMap();caption();if(isFar())$("mapDirBtn").href=dayUrl(state.date);document.dispatchEvent(new CustomEvent("trip:lang"));}
 }
 
 var CUR_NAMES={CAD:["加元","Canadian dollar"],CNY:["人民币","Chinese yuan"],USD:["美元","US dollar"],EUR:["欧元","Euro"],
