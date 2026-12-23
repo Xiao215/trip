@@ -2467,12 +2467,15 @@ function walkMin(a,b){return Math.max(1,Math.round(km(a,b)*1000*WALK_DETOUR/WALK
 function walkKmOf(a,b){return Math.max(0.1,Math.round(km(a,b)*WALK_DETOUR*10)/10);}
 /* Where the loop starts and ends: the place you arrive at (the stop before, or where the move before ends)
    and the one you leave from (the stop after, or where the move after starts). */
+function lastBed(D){
+  var k=T.days.indexOf(D),pd=k>0?T.days[k-1]:null;
+  return pd?pd.segs.filter(function(x){return x.t==="stop"&&x.kind==="stay";}).pop()||null:null;
+}
 function wanderFrom(D,s){
   var pv=D.segs[s.i-1];
   if(!pv){
     /* First thing in the day: you set out from last night's bed. */
-    var k=T.days.indexOf(D),pd=k>0?T.days[k-1]:null,st=pd?pd.segs.filter(function(x){return x.t==="stop"&&x.kind==="stay";}):[];
-    pv=st[st.length-1];if(!pv)return null;
+    pv=lastBed(D);if(!pv)return null;
   }
   var id=pv.t==="stop"?pv.place:pv.t==="move"&&pv.path?pv.path[pv.path.length-1]:pv.t==="wander"?wanderEdge(pv,-1):null;
   return typeof id==="string"&&N[id]?id:null;
@@ -2591,7 +2594,7 @@ function wanderAnchor(D,s){
   return '<div class="wd-anchor'+(free<15?' warn':'')+'">'+svgIc("clock")+'<span>'+
     esc(free<=0?U("现在就出发去 {p}，走 {m} 分钟",{p:nm,m:w}):U("{t} 出发去 {p}（走 {m} 分钟）· 还剩 {f}",{t:fmt(leave),p:nm,m:w,f:hmS(free)}))+'</span></div>';
 }
-/* One place on the spine: number (or, near me, an arrow pointing at it), name, why, and today's notes; a
+/* One place on the spine: letter (or, near me, an arrow pointing at it), name, why, and today's notes; a
    round tick for seen. Near me, the stub gives the walk from where you are. */
 function pickLi(p,s,n,near){
   var D=day(),key=seenKey(p),seen=SEEN[key],off=pickOffDay(p,D.date);
@@ -2607,7 +2610,7 @@ function pickLi(p,s,n,near){
     badge='<span class="num wd-arr" style="--r:'+Math.round(bearing(NEAR.pos,ll))+'deg">'+ARROW_SVG+'</span>';
     var d=km(NEAR.pos,ll);
     stub='<span class="tk-stub"><b class="tk-fig"><span class="m-num">'+(d>3?esc((Math.round(d*10)/10)+" km"):walkMin(NEAR.pos,ll)+"′")+'</span></b><small>'+esc(U("步行"))+'</small></span>';
-  }else badge='<span class="num">'+n+'</span>';
+  }else badge='<span class="num">'+pickTag(n)+'</span>';
   var more=pickMore(p),op1=more&&!near&&PKOPEN[key];
   var tick=canTick()?'<button type="button" class="wd-tick" data-tick="'+esc(key)+'" aria-pressed="'+!!seen+'" title="'+esc(U("看过了"))+'" aria-label="'+esc(U("看过了"))+'">'+TICK_SVG+'</button>':'';
   return '<li class="wd-pick'+(seen?" seen":"")+(off||(op&&op.bad)?" off":"")+(more?" has-more":"")+(op1?" open":"")+'" data-pick="'+esc(p.place)+'" data-key="'+esc(key)+'">'+
@@ -2750,12 +2753,15 @@ function showPick(pid){
   markers.forEach(function(m){if(m.pick)m.el.classList.toggle("sel",m.pick===pid);});
   document.querySelectorAll("#rows li.wd-pick").forEach(function(li){li.classList.toggle("hit",li.dataset.pick===pid);});
 }
+/* Free-time places are lettered, on the map and in the list, so they don't read as the day's numbered stops. */
+var PICK_COL="#b84d08";
+function pickTag(n){return n<=26?String.fromCharCode(64+n):String(n);}
 function pickMarkers(s){
   var n=0;
   (s.picks||[]).forEach(function(p){
     var ll=N[p.place];if(!ll)return;n++;
     var seen=!!SEEN[seenKey(p)];
-    var m=addMarker(ll,seen?"✓":String(n),plain(pickName(p)),seen?"#2b7a52":"#1f5678",function(){
+    var m=addMarker(ll,seen?"✓":pickTag(n),plain(pickName(p)),seen?"#2b7a52":PICK_COL,function(){
       showPick(p.place);var li=document.querySelector('#rows li.wd-pick[data-pick="'+p.place+'"]');if(li)li.scrollIntoView({block:"nearest",behavior:"smooth"});
     });
     m.pick=p.place;m.el.classList.add("mk-pick");if(seen)m.el.classList.add("seen");
@@ -5291,6 +5297,50 @@ function fromStop(D,mi){
   for(var j=mi-1;j>=0;j--){var q=D.segs[j];if(q.t==="stop"&&q.place===p[0])return q;}
   return null;
 }
+/* How you get to stop i: {segs, hops, from}. Usually the move before it and the stop that starts from. With no move
+   (it follows free time or another stop, or the ride ends a short walk away) a hop, a line, joins it to the place
+   before. from: where you set out, when that isn't one of the day's stops: {place, tag: its letter, bed}. */
+var HOP_MIN=0.03,HOP_MAX=3;
+function arrival(D,i){
+  var s=D.segs[i],at=LL(s.place),j=i,segs=[],hops=[],from=null;
+  function hop(pts){
+    var d=km(pts[0],at);if(d<HOP_MIN||d>HOP_MAX)return false;
+    hops.push(pts);return true;
+  }
+  function letter(w,id){var n=(w.picks||[]).filter(function(q){return N[q.place];}).map(function(q){return q.place;}).indexOf(id);return n<0?"":pickTag(n+1);}
+  var pd=T.days[T.days.indexOf(D)-1],bed=(lastBed(D)||{}).place||(pd&&pd.stay);
+  /* lunch where you already are: how you got to that place */
+  while(j&&D.segs[j-1].t==="stop"&&D.segs[j-1].place===s.place)j--;
+  var pv=D.segs[j-1],ib=inboundMove(D,j);
+  if(ib){
+    var o=ib.date===D.date?fromStop(D,j-1):null,p=ib.seg.path||[];
+    if(o)segs.push(o);
+    else if(ib.date===D.date&&ib.seg.mode!=="flight"&&typeof p[0]==="string"&&N[p[0]]){
+      var w=D.segs[j-2];
+      from={place:p[0],tag:w&&w.t==="wander"?letter(w,p[0]):"",bed:p[0]===bed};
+    }
+    segs.push(ib.seg);
+    if(p.length)hop([LL(p[p.length-1]),at]);
+  }else if(pv&&pv.t==="stop"){
+    if(hop([LL(pv.place),at]))segs.push(pv);
+  }else if(pv&&pv.t==="wander"){
+    var st=wanderRoute(D,pv).stops.filter(function(x){return x.place!==s.place&&km(N[x.place],at)>=HOP_MIN;}),last=st[st.length-1];
+    if(last){
+      var same=D.segs.slice(0,j).filter(function(x){return x.t==="stop"&&x.place===last.place;}).pop();
+      if(hop(tailFrom(loopLine(D,pv),N[last.place],at))){if(same)segs.push(same);else from={place:last.place,tag:letter(pv,last.place),bed:last.place===bed};}
+    }
+  }else if(!pv){
+    if(bed&&N[bed]&&bed!==s.place&&hop([N[bed],at]))from={place:bed,tag:"",bed:true};
+  }
+  return {segs:segs,hops:hops,from:from};
+}
+/* The end of a walked line, from where it last passes a place. */
+function tailFrom(g,from,to){
+  var best=Infinity,k=0;
+  g.forEach(function(q){best=Math.min(best,km(q,from));});
+  g.forEach(function(q,n){if(n<g.length-1&&km(q,from)<=best+.02)k=n;});
+  return g.length>1&&best<=LOOP_END?[from].concat(g.slice(k),[to]):[from,to];
+}
 function focusOf(D,i){
   var s=D.segs[i],out=[s];
   if(s.t==="move"){
@@ -5298,12 +5348,8 @@ function focusOf(D,i){
     if(pv)out.unshift(pv);
     if(nx&&nx.t==="stop"&&nx.place===p[p.length-1])out.push(nx);
   }else{
-    var ib=inboundMove(D,i);
-    if(ib){
-      out.unshift(ib.seg);
-      var o=ib.date===D.date?fromStop(D,i-1):null;
-      if(o)out.unshift(o);
-    }
+    var a=arrival(D,i);
+    return {key:"s"+i,segs:a.segs.concat(out),hops:a.hops,from:a.from};
   }
   return {key:"s"+i,segs:out};
 }
@@ -5315,6 +5361,7 @@ function focusPts(F){
     else if(s.pts&&s.pts.length>1)a=a.concat(s.pts);
     else if(s.place)a.push(LL(s.place));
   });
+  (F.hops||[]).forEach(function(x){a=a.concat(x);});
   return a;
 }
 function mapKey(){var F=mapFocus();return (state.view==="day"?state.date:"all")+NM+(F?"|"+F.key:"");}
@@ -5328,15 +5375,19 @@ function gc(a,b,n){
 }
 function bindTip(pl,tp){if(tp&&pl&&pl.bindTooltip)pl.bindTooltip(tp,{sticky:true,className:"rt-tip",direction:"top",offset:[0,-8]});return pl;}
 var OPEN_WALK="#ea6a0a";
+/* A walk: green on the whole day; the opened one is bold orange, like any opened route. */
+function walkLine(pts,open){
+  var Lf=window.L;
+  Lf.polyline(pts,{color:"#ffffff",weight:open?8:5,opacity:open?.95:.85,interactive:false,lineCap:"round",lineJoin:"round"}).addTo(lLayer);
+  return Lf.polyline(pts,{color:open?OPEN_WALK:"#16a34a",weight:open?4.6:3,opacity:1,dashArray:open?"1,8":"2,6",lineCap:"round",lineJoin:"round"}).addTo(lLayer);
+}
 function moveLine(s,col,strong,casingW,pick,tp,open){
   var pts=s.mode==="flight"?gc(s.pts[0],s.pts[s.pts.length-1],48):s.pts;
   var walk=s.mode==="walk"||s.mode==="bike";
   if(lMap){
     var Lf=window.L;
     if(walk){
-      /* green on the whole day; the opened walk is bold orange, like any opened route */
-      Lf.polyline(pts,{color:"#ffffff",weight:open?8:5,opacity:open?.95:.85,interactive:false,lineCap:"round",lineJoin:"round"}).addTo(lLayer);
-      var lw=Lf.polyline(pts,{color:open?OPEN_WALK:"#16a34a",weight:open?4.6:3,opacity:1,dashArray:open?"1,8":"2,6",lineCap:"round",lineJoin:"round"}).addTo(lLayer);
+      var lw=walkLine(pts,open);
       if(pick)lw.on("click",pick);return;
     }
     if(s.mode==="flight"||s.mode==="ferry"){
@@ -5352,17 +5403,15 @@ function moveLine(s,col,strong,casingW,pick,tp,open){
   }
 }
 
-/* A line of the day outside the opened card: thin, faint (styles.css, the far panes) and ice blue, which neither the
-   card's orange nor Google's roads use, with a wide unseen line over it that's easy to hover and tap. */
-function farLine(pts,dash,tip,pick,thin){
+/* A line of the day outside the opened card: small faint dots (styles.css, the far panes) in ice blue, which neither
+   the card's orange nor Google's roads use, with a wide unseen line over it that's easy to hover and tap. */
+function farLine(pts,tip,pick){
   var Lf=window.L;
   function add(o){return Lf.polyline(pts,Object.assign({pane:"far",interactive:false,lineCap:"round",lineJoin:"round"},o)).addTo(lLayer);}
-  add({color:"#0e1822",weight:thin?3.8:4.6,opacity:.55});
-  add({color:"#6fd6ff",weight:thin?1.9:2.7,dashArray:dash});
+  add({color:"#0e1822",weight:4.2,opacity:.6,dashArray:"0.1,7"});
+  add({color:"#6fd6ff",weight:2.6,dashArray:"0.1,7"});
   bindTip(add({color:"#000000",weight:16,opacity:0,interactive:true}),tip).on("click",pick);
 }
-/* Walks are thin and solid here: dots would look like the opened walk's. */
-var FAR_DASH={flight:"6,7",ferry:"4,6"},FAR_THIN={walk:1,bike:1};
 /* A walk beside a hike is part of that hike's own line. */
 function inHike(X,si){
   function trail(s){return s&&s.t==="stop"&&s.pts&&s.pts.length>1;}
@@ -5373,12 +5422,12 @@ function drawFar(D,F){
     if(F.segs.indexOf(s)>=0)return;
     if(s.t==="wander"){
       var lp=loopLine(D,s);
-      if(lp.length>1)farLine(lp,null,esc(plain(s.name)),function(){openWander(s);},true);
+      if(lp.length>1)farLine(lp,esc(plain(s.name)),function(){openWander(s);});
       return;
     }
     if(!s.pts||s.pts.length<2||(s.t==="move"&&inHike(D,si)))return;
-    farLine(s.mode==="flight"?gc(s.pts[0],s.pts[s.pts.length-1],48):s.pts,FAR_DASH[s.mode],
-      esc(s.t==="move"?moveLabel(s,true):plain(s.name||"[["+s.place+"]]")),function(){select(s.i);},s.t==="stop"||FAR_THIN[s.mode]);
+    farLine(s.mode==="flight"?gc(s.pts[0],s.pts[s.pts.length-1],48):s.pts,
+      esc(s.t==="move"?moveLabel(s,true):plain(s.name||"[["+s.place+"]]")),function(){select(s.i);});
   });
 }
 
@@ -5399,6 +5448,7 @@ function redrawMap(){
       window.L.polyline(s.pts,{color:"#16a34a",weight:3.5,opacity:1,dashArray:"2,7",lineCap:"round",lineJoin:"round"}).addTo(lLayer).on("click",function(){select(s.i);});
     }
   });
+  if(F&&lMap)(F.hops||[]).forEach(function(x){walkLine(x,true);});
   if(!F)T.days.forEach(function(X){
     var mine=D===X;
     var cCol=(T.countries[X.c]||{}).color||"#2F6C8F";
@@ -5425,6 +5475,7 @@ function redrawMap(){
   if(D){
     var groups={},inF={};
     if(F)F.segs.forEach(function(s){if(s.t==="stop"&&ofDay(s))inF[s.place]=1;});
+    if(F&&F.from)inF[F.from.place]=1;
     D.segs.forEach(function(s){
       if(s.t!=="stop"||(F&&(inF[s.place]?F.segs.indexOf(s)<0:!lMap)))return;
       (groups[s.place]=groups[s.place]||[]).push(s);
@@ -5439,6 +5490,10 @@ function redrawMap(){
         select(next.i);var li=wide.matches&&document.querySelector('#rows li[data-i="'+next.i+'"]');if(li)li.scrollIntoView({block:"nearest",behavior:"smooth"});
       },F&&!inF[pl]?"far":bed?"statue":"wp").stops=stops;
     });
+  }
+  if(F&&F.from){
+    var fr=F.from,fm=addMarker(N[fr.place],fr.tag,plain("[["+fr.place+"]]"),PICK_COL,function(){},fr.bed?"statue":"wp");
+    if(!fr.tag)fm.el.querySelector(".mk-badge").remove();
   }
   if(D&&F)F.segs.forEach(function(s){if(s.t==="wander"&&ofDay(s)){drawLoop(s,true);pickMarkers(s);}});
   if(D)gpsMarker();

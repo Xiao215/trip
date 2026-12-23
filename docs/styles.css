@@ -3486,7 +3486,7 @@ li.open > .row.move .n { color: var(--text-dim); }
 .wd-route::before { border-left-style: dashed; }
 .wd-route > li > .row { cursor: default; }
 .wd-route > li.wd-pick > .row { cursor: pointer; }
-.wd-route .wd-pick .num { background: var(--fjord); }
+.wd-route .wd-pick .num { background: #b84d08; }
 .wd-route .wd-pick.seen .num { background: var(--emerald); }
 .wd-route .wd-pick.hit .tk { border-color: color-mix(in srgb, var(--fjord) 55%, var(--hairline)); background: var(--surface-2); }
 .wd-route .tk-d { -webkit-line-clamp: 3; }
