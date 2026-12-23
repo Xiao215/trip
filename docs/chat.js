@@ -108,6 +108,7 @@ function openChat(focus){
     scrim.classList.add("open");fab.setAttribute("aria-expanded","true");
     if(phone.matches)sheetOn();
     setBadge();scroll(true);
+    if(signedIn())join.hidden=true; /* signed in since, maybe in another tab */
     if(!checked&&canProbeHealth())health();
   }
   if(focus!==false)typeHere();
@@ -542,8 +543,9 @@ $("chatPics").addEventListener("click",function(e){var b=e.target.closest("[data
 text.addEventListener("input",grow);
 
 document.addEventListener("trip:auth",function(){
+  if(signedIn())join.hidden=true;
   if(isGuestMode()){closeChat();return;}
-  if(signedIn()){window.__NT_BACKEND_UP=true;join.hidden=true;checked=false;}
+  if(signedIn()){window.__NT_BACKEND_UP=true;checked=false;}
 });
 
 window.tripChat={ask:function(q){if(isGuestMode())return;var C=active();if(C.quote&&!C.msgs.length){C.quote=null;save();paintQuote();}ask(q,null,null);},quote:function(a,b){if(isGuestMode())return;startQuote(a,b);},open:function(){openChat();}};

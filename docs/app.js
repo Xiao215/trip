@@ -6342,10 +6342,13 @@ function enterTrip(j){
       GINFO_OFF=false;GPHOTOS_OFF=false;
       Object.keys(GINFO).forEach(function(k){if(!GINFO[k]||!Object.keys(GINFO[k]).length)delete GINFO[k];});
       Object.keys(GPHOTOS).forEach(function(k){if(!GPHOTOS[k]||!GPHOTOS[k].length)delete GPHOTOS[k];});
-      morph(function(){applyPlan(p);});
-      applyAccessUI();
-      if(p.access==="member")loadVault();
-      document.dispatchEvent(new CustomEvent("trip:auth"));
+      /* All inside: a view transition runs this later, and until applyPlan the page still counts as a guest's. */
+      morph(function(){
+        applyPlan(p);
+        applyAccessUI();
+        if(p.access==="member")loadVault();
+        document.dispatchEvent(new CustomEvent("trip:auth"));
+      });
     }else{keepPlan(p);start(p);}
     infoToast(U("欢迎，{n}",{n:firstName()}));
   },function(){signInBusy(false);if(ll)ll.hidden=true;signInErr(U("无法连接行程服务器。"));});
