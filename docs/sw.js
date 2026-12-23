@@ -1,6 +1,6 @@
 /* Offline copy of the trip planner (registered by app.js). */
 /* nt-guides: the deep-dive articles, which the page keeps itself (app.js fetchGuide) */
-var SHELL="nt-shell-v69",PHOTOS="nt-photos",FONTS="nt-fonts-v1",DATA="nt-data-v1",GUIDES="nt-guides",KEEP=[SHELL,PHOTOS,FONTS,DATA,GUIDES];
+var SHELL="nt-shell-v70",PHOTOS="nt-photos",FONTS="nt-fonts-v1",DATA="nt-data-v1",GUIDES="nt-guides",KEEP=[SHELL,PHOTOS,FONTS,DATA,GUIDES];
 var CORE=["./","index.html","privacy.html","tokens.css","styles.css","app.js","chat.js","config.js",
   "img/genshin/paimon-snack.webp"];
 
@@ -25,10 +25,10 @@ self.addEventListener("fetch",function(e){
 
 function fresh(req,name,wait){
   return caches.open(name).then(function(c){
-    var nav=req.mode==="navigate";
-    function saved(){return c.match(req,{ignoreSearch:nav}).then(function(r){return r||(nav?c.match("./").then(function(x){return x||c.match("index.html");}):null);});}
-    var isLocal=/^(\[::1\]|::1|localhost|127\.0\.0\.1)$/.test(location.hostname);
     /* every page address (?trip=…) is the same index.html: keep one copy of it, not one per address */
+    var page=req.mode==="navigate",nav=page&&/\/(index\.html)?$/.test(new URL(req.url).pathname);
+    function saved(){return c.match(nav?"./":req,{ignoreSearch:page}).then(function(r){return r||(nav?c.match("index.html"):null);});}
+    var isLocal=/^(\[::1\]|::1|localhost|127\.0\.0\.1)$/.test(location.hostname);
     var net=fetch(req,isLocal?{cache:"no-store"}:undefined).then(function(r){if(!r.ok)throw new Error(r.status);c.put(nav?"./":req,r.clone());return r;});
     return new Promise(function(resolve,reject){var done=false;
       function give(r){if(!done&&r){done=true;resolve(r);}}

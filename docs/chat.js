@@ -51,12 +51,19 @@ function load(k){try{return JSON.parse(localStorage.getItem(k));}catch(e){return
 function keep(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
 var S=load(KEY)||{};
 if(!S.chats){S.chats=S.msgs&&S.msgs.length?[{id:uid(),msgs:S.msgs,ts:Date.now()}]:[];delete S.msgs;}
+/* Chats belong to the login that had them: someone else signing in on this device starts afresh. */
+function mineOnly(){
+  var u=window.tripSession&&window.tripSession.user(),id=u&&u.id;if(!id)return false;
+  if(S.by&&S.by!==id)S={chats:[],by:id};else if(S.by===id)return false;
+  S.by=id;return true;
+}
+mineOnly();
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
 function active(){var c=S.chats.filter(function(x){return x.id===S.at;})[0];
   if(!c){c=S.chats.slice().sort(function(a,b){return b.ts-a.ts;})[0];if(!c){c={id:uid(),msgs:[],ts:Date.now()};S.chats.unshift(c);}S.at=c.id;}return c;}
 function save(){S.chats.forEach(function(c){if(c.msgs.length>60)c.msgs=c.msgs.slice(-60);});
   var kept=S.chats.filter(function(c){return c.msgs.length||c.id===S.at;}).sort(function(a,b){return b.ts-a.ts;}).slice(0,30);
-  keep(KEY,{at:S.at,chats:kept});}
+  keep(KEY,{at:S.at,chats:kept,by:S.by});}
 
 var $=function(id){return document.getElementById(id);};
 var chat=$("chat"),log=$("chatLog"),form=$("chatForm"),text=$("chatText"),join=$("chatJoin"),sub=$("chatSub"),badge=$("chatBadge"),send=$("chatSend"),fab=$("askBtn"),scrim=$("chatScrim"),quoteBox=$("chatQuote");
@@ -364,7 +371,7 @@ function health(){
   if(!canProbeHealth()){status={state:"local"};showStatus();return;}
   fetch(API+"/api/health").then(function(r){return r.ok?r.json():Promise.reject();})
     .then(function(){checked=true;status={state:"ok"};window.__NT_BACKEND_UP=true;showStatus();showJoin();})
-    .catch(function(){checked=true;window.__NT_BACKEND_UP=false;status={state:LOCALDEV?"local":"down"};showStatus();});
+    .catch(function(){checked=true;if(LOCALDEV)window.__NT_BACKEND_UP=false;/* elsewhere it may only be a lost signal */status={state:LOCALDEV?"local":"down"};showStatus();});
 }
 showStatus();render();
 if(canProbeHealth())health();
@@ -545,6 +552,7 @@ text.addEventListener("input",grow);
 document.addEventListener("trip:auth",function(){
   if(signedIn())join.hidden=true;
   if(isGuestMode()){closeChat();return;}
+  if(mineOnly()&&!busy)render();
   if(signedIn()){window.__NT_BACKEND_UP=true;checked=false;}
 });
 

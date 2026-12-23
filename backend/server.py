@@ -37,7 +37,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from atomic import read_json, write_bytes, write_json
-from auth import LINK_UID, Accounts, Members, bearer, clean_name, is_link_user, norm_email, public_user, verify_google
+from auth import LINK_UID, MAX_MEMBERS, Accounts, Members, bearer, clean_name, is_link_user, norm_email, public_user, verify_google
 from plan import Plan, PlanError
 
 load_dotenv(Path(__file__).with_name(".env"))  # settings already in the environment (systemd, a launcher) win
@@ -530,25 +530,51 @@ class TripStore:
             self.sys_cache.update(rev=self.plan.rev, system=build_system_prompt(self.plan.trip))
         return self.sys_cache["system"]
 
-    def ledger_members(self) -> list[dict]:
-        """The trip's members as the ledger names them (their ledger name, else their trip name, else their account's),
-        with their picture and the key of their member entry."""
+    def _name_members(self, data: dict) -> list[dict]:
+        """The trip's members as the ledger names them: their ledger name, else their trip name, else their account's.
+        Entries hold names, so `data["names"]` (email or account id -> name) remembers each member's: when it changes,
+        as when someone added by email first signs in, their entries are renamed too. Two members never share a name,
+        and nobody takes over the entries of someone who left. Updates `data` in place."""
+        members = [(m["email"] or m["key"], m) for m in self.members.listing(ACCOUNTS)["members"]]
+        kept = {k: v for k, v in (data.get("names") or {}).items() if k in dict(members)}
+        used = {n for x in data.get("items", []) for n in (x["paidBy"], *x["split"])}
         out: list[dict] = []
-        for m in self.members.listing(ACCOUNTS)["members"]:
-            a = m["account"] or {}
-            n = (m["ledgerName"] or m["name"] or a.get("given") or a.get("name") or m["email"].split("@")[0]).strip()[:24]
-            if n and all(x["name"] != n for x in out):
-                out.append({"name": n, "picture": a.get("picture", ""), "uid": a.get("id", "")})
+        names: dict[str, str] = {}
+        for key, m in members:
+            a, was = m["account"] or {}, kept.get(key)
+            wants = [w for w in ((v or "").strip()[:24] for v in (m["ledgerName"], m["name"], a.get("given"), a.get("name"),
+                                                                  m["email"].split("@")[0])) if w]
+            if not wants:
+                continue
+            blocked = set(names.values()) | {v for k, v in kept.items() if k != key} | (used - {was} if was else set())
+            wants += [f"{wants[0][:20]} {i}" for i in range(2, MAX_MEMBERS + 22)]
+            name = next(w for w in wants if w not in blocked)
+            if was and was != name:
+                for x in data.get("items", []):
+                    x["paidBy"] = name if x["paidBy"] == was else x["paidBy"]
+                    x["split"] = [name if n == was else n for n in x["split"]]
+            names[key] = kept[key] = name
+            out.append({"name": name, "picture": a.get("picture", ""), "uid": a.get("id", "")})
+        data["names"] = names
         return out
 
     def member_names(self) -> list[str]:
-        return [m["name"] for m in self.ledger_members()]
+        return self.read_ledger()["linked"]
+
+    def ledger_name(self, user: dict | None) -> str:
+        """What the ledger calls this signed-in member."""
+        self.read_ledger()  # up to date with the member list
+        names = read_json(self.expenses_file, {}).get("names") or {}
+        return (names.get(norm_email(user.get("email"))) or names.get(user["id"]) or "") if user else ""
 
     def read_ledger(self) -> dict:
         """The shared ledger. Its people are the trip's members (a Splitwise-style group) followed by anyone added by
         hand on the 账本 tab; `linked` names the members, who leave the ledger only by leaving the trip."""
         data = read_json(self.expenses_file, {})
-        mem = self.ledger_members()
+        before = data.get("names") or {}
+        mem = self._name_members(data)
+        if data["names"] != before:
+            write_json(self.expenses_file, data)
         linked = [m["name"] for m in mem]
         extra = [p for p in data.get("people", []) if p not in linked]
         return {"people": linked + extra, "items": data.get("items", []), "linked": linked,
@@ -556,8 +582,9 @@ class TripStore:
 
     def write_ledger(self, data: dict) -> None:
         # only the names added by hand are stored: members' names come from the member list, so a rename follows through
-        linked = set(data.get("linked") or self.member_names())
-        write_json(self.expenses_file, {**{k: v for k, v in data.items() if k not in ("linked", "pictures")},
+        linked = set(data["linked"])
+        names = read_json(self.expenses_file, {}).get("names") or {}  # emails: kept in the file, never sent to the page
+        write_json(self.expenses_file, {"names": names, **{k: v for k, v in data.items() if k not in ("linked", "pictures")},
                                         "people": [p for p in data.get("people", []) if p not in linked]})
 
     def read_seen(self) -> dict:
@@ -1738,12 +1765,11 @@ def _auth_options() -> dict:
 
 
 def _me_fields(store: TripStore, who: Who) -> dict:
-    entry = store.members.entry(who.user) if who.user else None
     return {
         "user": public_user(who.user),
         "tripRole": who.role,
         "name": who.name,
-        "ledgerName": (entry or {}).get("ledgerName", ""),
+        "ledgerName": store.ledger_name(who.user) if who.role else "",
     }
 
 
@@ -1958,7 +1984,7 @@ async def remove_member(body: MemberKeyIn, store: Store, who: Owner):
 @router.post("/api/invites")
 async def create_invite(body: InviteIn, store: Store, who: Owner):
     token = store.members.create_invite(body.role, by=who.user["email"] or who.user["id"], days=body.days, uses=body.uses,
-                                        personal=body.personal, name=body.name)
+                                        personal=body.personal, name=body.name, reuse=True)
     return {"token": token, "days": body.days, "uses": 1 if body.personal else body.uses, "role": body.role}
 
 
@@ -2134,8 +2160,7 @@ async def draft_expense(body: DraftIn, store: Store, who: Member):
     daily_limit()
     data = store.read_ledger()
     people = data["people"]
-    entry = store.members.entry(who.user) or {}
-    me = next((n for n in (entry.get("ledgerName"), who.name) if n and n in people), who.name or "the person typing")
+    me = store.ledger_name(who.user) or who.name or "the person typing"
     dest_tz, _ = trip_dest_tz(store.plan.trip)
     today = body.today or datetime.now(dest_tz).strftime("%Y-%m-%d")
     local = ", ".join(store.plan.trip.get("currencies") or []) or "unknown"
@@ -2452,20 +2477,20 @@ async def decide(pid: str, body: DecideIn, store: Store, who: Member):
                     p.update(state="failed", error=f"{', '.join(missing)} 已经不在账本成员里了。")
                 else:
                     iid = secrets.token_urlsafe(9)
-                    data["items"].append({"id": iid, **e, "ts": int(time.time() * 1000), **({"addedBy": who} if who else {})})
+                    data["items"].append({"id": iid, **e, "ts": int(time.time() * 1000), **({"addedBy": who.name} if who.name else {})})
                     store.write_ledger(data)
                     p.update(state="applied", change_id=iid)
-                    print(f"[{store.slug}:money] {iid} added from proposal {pid} (approved by {who or '?'})", flush=True)
+                    print(f"[{store.slug}:money] {iid} added from proposal {pid} (approved by {who.name or '?'})", flush=True)
         else:
             async with store.plan_lock:
                 try:
-                    q, extra = p["payload"], {"approved_by": who} if who else {}
+                    q, extra = p["payload"], {"approved_by": who.name} if who.name else {}
                     if p["kind"] == "edit":
                         out = store.plan.edit(q["changes"], q["en"], p["by"], q["summary"], validate=render_trip, extra=extra)
                     else:
                         out = store.plan.undo(q["change_id"], p["by"], q["also_later"], extra=extra)
                     p.update(state="applied", change_id=out["change_id"])
-                    print(f"[{store.slug}:plan] {out['change_id']} applied proposal {pid} (approved by {who or '?'})", flush=True)
+                    print(f"[{store.slug}:plan] {out['change_id']} applied proposal {pid} (approved by {who.name or '?'})", flush=True)
                 except PlanError as e:
                     p.update(state="failed", error=str(e)[:600])
     return {"card": _card(p), **store.plan_meta()}

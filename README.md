@@ -105,9 +105,9 @@ The site's code is public (GitHub Pages). Each trip's plan, ledger, chats, files
 - **Members, and who can sign in.** Each trip has its own list of people, each one `owner` or `member`. Owners can invite people, remove them and switch the trip's visibility. People get on a list in three ways:
   - they open a **personal invite link** (Invite someone, in the menu under the owner's avatar) and type their name, with no Google account, so it also works inside WeChat. It works once, for 14 days;
   - an owner adds their email: Members in the menu under their avatar, or `plan.sh add-member`;
-  - they open a group link and sign in with Google (Copy a group link, or `plan.sh invite`; valid 14 days for up to 10 people by default).
+  - they open a group link and sign in with Google (the group link under Invite someone, or `plan.sh invite`; valid 14 days for up to 10 people by default).
 
-  Owners see links nobody has used yet under Members, and can cancel them.
+  Open links are listed under Invite someone, where owners can copy them again or turn them off. A trip has one group link, and a friend one open link: asking again gives the same one, good for another 14 days.
 
   Only those people can sign in at all. A Google account whose email is on no trip's list on the server, and that holds no open invite, is refused at sign-in: the page shows "This account isn't on this trip" with that email and a button to use another account, and the server creates no account for it. Someone on another trip's list may sign in but sees only what a guest sees here.
 - **People who joined by link.** Whoever opens a personal link first can use it, so send each one privately. There's no password behind these accounts: a lost login (a new phone, WeChat's browser versus Safari) comes back only through a new link to the same member. They can make one themselves (Sign in on another device, valid 1 day), or an owner can (the link icon beside their name, 14 days). An owner can't make one for someone who is also on another trip, since it would open that trip too. Removing them from their last trip deletes the account.
@@ -116,7 +116,7 @@ The site's code is public (GitHub Pages). Each trip's plan, ledger, chats, files
 - **Signing in:**
   - Google's ID token goes to `POST /api/auth/google`. The server checks it with `google-auth` and returns its own login token, good for 90 days and renewed while in use. The page keeps that token in `localStorage` (`nt-session`, one sign-in for every trip) and sends it as `Authorization: Bearer …`.
   - Only a hash of each token is stored, in `data/auth/`.
-  - A personal invite link goes to `POST /api/auth/link` with the name typed, and gives the same kind of login token. The link's own token is stored only as a hash.
+  - A personal invite link goes to `POST /api/auth/link` with the name typed, and gives the same kind of login token. `members.json` holds only a hash of each link's token. The tokens of open links are in `invite_tokens.json` beside it, so owners can copy them again; the backup leaves that file out.
   - In in-app browsers (WeChat, Instagram, …), where Google refuses to sign in, the card (without a personal link) asks you to open the page in Safari or Chrome.
 
 ## Run your own copy

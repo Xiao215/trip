@@ -224,7 +224,7 @@ var UIEN={
   "累计支出":"Total spent","{n} 笔记录":"{n} entries","成员":"Traveler","已付":"Paid","应摊":"Share","差额":"Balance",
   "结清方案":"Settlement","{a} 支付给 {b}":"{a} → {b}","账目已平，无需转账。":"All balances settled.",
   "记一笔开销":"Log an expense","例：超市采购、加油、晚餐":"e.g. groceries, fuel, dinner","说一句或拍张小票，例：昨晚晚餐 86 欧":"Say it or snap a receipt, e.g. dinner last night €86","上个月":"Previous month","下个月":"Next month","行程日":"Trip days","金额":"Amount","日期":"Date","谁付的":"Paid by","平摊给":"Split","保存记录":"Save expense",
-  "暂无开销记录。":"No expenses logged yet.","{p} 付款":"Paid by {p}","全员平摊":"split equally","个人消费":"personal","{n} 人平摊（{w}）":"split {n} ways ({w})","待同步":"pending",
+  "暂无开销记录。":"No expenses logged yet.","{p} 付款":"Paid by {p}","全员平摊":"split equally","个人消费":"personal","{n} 人平摊（{w}）":"split {n} ways ({w})","待同步":"pending","没存上":"not saved","还有 {n} 笔账没同步，退出会丢失。":"{n} unsynced ledger changes will be lost.",
   "请输入大于 0 的金额。":"Enter an amount greater than 0.","请至少选择一人分摊。":"Select at least one person.",
   "确定删除「{w}」？":"Delete “{w}”?","确定移除成员 {p}？":"Remove {p}?","{p} 名下仍有账目，请先删除相关记录。":"{p} still has logged expenses.",
   "晴":"Clear","晴间多云":"Partly cloudy","阴":"Overcast","雾":"Fog","毛毛雨":"Drizzle","雨":"Rain","雪":"Snow","阵雨":"Showers","阵雪":"Snow showers","雷雨":"Thunderstorm",
@@ -250,7 +250,7 @@ var UIEN={
   "成员":"Members",
   "退出登录":"Sign out","链接":"Link","移除":"Remove",
   "邮箱":"Email","添加":"Add","载入中…":"Loading…",
-  "确定移除这位成员？":"Remove this member?","加入「{t}」":"Join {t}",
+  "加入「{t}」":"Join {t}",
   "已登录：{e}":"Signed in as {e}","换个账号":"Use another account",
   "复制链接":"Copy link","连接失败":"Connection problem","暂时连不上行程服务器":"Can't reach the trip server",
   "浏览器拦住了连接":"Your browser blocked the connection","点地址栏左边的图标，允许访问本地网络，页面会自动重新载入。":"Click the icon to the left of the address, then allow local network access. The page reloads by itself.",
@@ -266,12 +266,11 @@ var UIEN={
   "邀请链接已失效，请向行程管理员要新的。":"This invite link has expired. Ask the trip owner for a new one.",
   "欢迎，{n}":"Welcome, {n}","欢迎回来，{n}":"Welcome back, {n}",
   "通过邀请链接加入":"Joined by invite link","在另一台设备登录":"Sign in on another device","复制链接，1 天内有效":"Copy a link, good for 1 day",
-  "{n} 的链接好了":"{n}'s link is ready","只能用一次，14 天内有效":"works once, for 14 days",
-  "再邀请一个":"Invite another","朋友的名字":"Friend's name","生成链接":"Make link","大家都有 Google 账号？":"Everyone has Google?","复制群链接":"Copy a group link","（最多 10 人）":"(up to 10 people)",
+  "停用":"Turn off","停用 {n}":"Turn off {n}","需要 Google":"Google only","需要 Google · 最多 10 人":"Google only · 10 max","还没用":"unused",
+  "朋友的名字":"Friend's name","生成链接":"Make link",
   "给 {n} 新的登录链接":"New sign-in link for {n}","登录链接已复制，只能用一次，14 天内有效。":"Sign-in link copied. It works once, for 14 days.",
-  "登录链接":"Sign-in link","邀请链接":"Invite link","群链接":"Group link","登录链接还没用":"sign-in link not used yet","链接还没用":"link not used yet","还能加入 {n} 人":"{n} places left","剩 {n} 天":"{n}d left",
-  "取消这个链接":"Cancel this link","取消这个链接？拿到它的人就不能再用了。":"Cancel this link? Whoever has it won't be able to use it.",
-  "你是用邀请链接加入的。退出后要请行程管理员发新链接才能再登录，确定退出？":"You joined with an invite link. Once you sign out, you'll need a new link from the trip owner to get back in. Sign out?",
+  "邀请链接":"Invite link","群链接":"Group link","旧群链接":"Old group link","剩 {n} 天":"{n}d",
+  "退出后需要新链接才能再登录。":"You'll need a new link to get back in.","仍要退出":"Sign out anyway",
   "这个邀请链接已经用过或过期了。请向行程管理员要一个新的。":"This invite link was already used or has expired. Ask the trip owner for a new one.",
   "你的名字":"Your name","加入行程":"Join the trip","或":"or","请向行程管理员要邀请链接。":"Ask the trip owner for an invite link.",
   "已经有同行人叫这个名字了，换一个吧。":"Someone on this trip already uses that name. Pick another.","写一下你的名字。":"Enter your name.","这个链接要用 Google 登录。":"This link needs Google sign-in.",
@@ -536,7 +535,12 @@ function tzOf(d){
 }
 function day(){return BYDATE[state.date]||null;}
 function dayNum(d){var i=DATES.indexOf(d);return i>=0?i+1:1;}
-function dur(s){if(s.mins)return s.mins;if(!s.start||!s.end)return 0;var d=mins(s.end)-mins(s.start);return d<0?d+1440:d;}
+/* A flight's length as its note gives it ("3h 55m"): its two clocks are in different time zones. Not "+6h", the zone change. */
+function noteMins(s){
+  if(s.mode!=="flight"||(s.path||[]).length>2)return 0;
+  var m=String(s.note||"").match(/(?:^|[^+\-−\d])(\d+)\s*h(?:\s*(\d+)\s*m)?/i);return m?+m[1]*60+ +(m[2]||0):0;
+}
+function dur(s){if(s.mins)return s.mins;var fm=noteMins(s);if(fm)return fm;if(!s.start||!s.end)return 0;var d=mins(s.end)-mins(s.start);return d<0?d+1440:d;}
 function liveDate(){for(var i=0;i<DATES.length;i++){if(nowIn(tzOf(DATES[i])).date===DATES[i])return DATES[i];}return null;}
 function dayLabel(d){var D=BYDATE[d];return D?plain(D.short||D.title):U("规划中");}
 
@@ -597,6 +601,7 @@ function index(trip){
   });
   GUIDE_CITIES=deriveGuideCities();
   TRIP_STATS=calcTripStats();
+  drawnFor=null;FOCUS_GRP=null;/* both hold the old plan's items */
 }
 
 function boot(trip){
@@ -616,7 +621,8 @@ function boot(trip){
   if(!isGuest()&&backendAvailable()&&hasCreds())loadVault();
   if(OUT.length&&hasCreds())flush();
   paintOnline();
-  setInterval(function(){if(state.view==="day"&&liveDate()===state.date)renderGlance();},60000);
+  if(SEENQ.length&&seenSync())flushSeen().catch(function(){});
+  setInterval(nowTick,60000);
   window.addEventListener("hashchange",function(){
     var hh=decodeURIComponent(location.hash.slice(1));
     if(hh.indexOf("guide/")===0){var gid=hh.slice(6);if(T.places[gid]){state.guideId=gid;setView("guide");renderGuide();return;}}
@@ -1435,14 +1441,17 @@ function setView(v,date){
   }
 
   markStrip();
+  if(was.view!==v||was.date!==state.date)setTimeout(nearCheck,0);
   if(v==="all")setTimeout(syncJewelArrows,30);
   if(v==="prep"&&!isGuest())loadVault();
   if(v==="money")loadMoney();
   if(v==="guide")renderGuide();
   if(v==="photos")renderPhotos();
   if(v==="day"){
-    renderDay();
     var D=day(),cur=D&&liveDate()===state.date?nowSeg():null;
+    if(cur&&cur.t==="wander")GOPEN[state.date+"|"+cur.i]=false;/* so openWander really opens it, map and all */
+    renderDay();
+    if(cur&&cur.t==="wander"){openWander(cur);return;}
     if(cur){select(cur.i,false);return;}
   }
   if(showMap){
@@ -1470,12 +1479,35 @@ function moveLabel(s,asText){
   var t=s.label||("[["+s.path[0]+"]] → [["+s.path[s.path.length-1]+"]]");
   return asText?plain(t):tx(t);
 }
+/* What's on now; between two items, the next one; after the last, the last. */
 function nowSeg(){
-  var D=day(),t=nowIn(tzOf(state.date)).mins,segs=D.segs.filter(function(s){return s.start;}),best=null;
+  var D=day(),t=nowIn(tzOf(state.date)).mins,segs=D.segs.filter(function(s){return s.start;}),best=null,next=null;
   if(!segs.length)return null;
-  for(var i=0;i<segs.length;i++){var s=segs[i],e=s.end||s.start;if(t>=mins(s.start)&&t<=mins(e)){if(s.t==="stop"&&s.start!==e)return s;best=best||s;}}
-  if(best)return best;if(t<mins(segs[0].start))return segs[0];return segs[segs.length-1];
+  for(var i=0;i<segs.length;i++){
+    var s=segs[i],a=mins(s.start),e=mins(s.end||s.start);
+    /* past midnight: a ride that lands before the next item left yesterday, anything else ends tomorrow */
+    if(e<a){if(segs[i+1]&&mins(segs[i+1].start)<a)a=0;else e=1440;}
+    if(t>=a&&t<=e){if(s.t==="stop"&&a!==e)return s;best=best||s;}
+    else if(a>t)next=next||s;
+  }
+  return best||next||segs[segs.length-1];
 }
+/* A page left open: move the "now" marks along when the item or the day changes. */
+var nowAt=null;
+function nowTick(){
+  if(!T||!state.date)return;
+  var live=liveDate(),cur=live===state.date&&day()?nowSeg():null,key=state.date+"|"+live+"|"+(cur?cur.i:"");
+  if(state.view==="day"&&live===state.date)renderGlance();
+  if(key===nowAt)return;nowAt=key;
+  document.querySelectorAll("#strip .sd").forEach(function(b){b.classList.toggle("today",b.dataset.date===live);});
+  document.querySelectorAll("#rows li.now").forEach(function(li){li.classList.remove("now");});
+  if(cur){
+    var li=document.querySelector('#rows li[data-i="'+cur.i+'"],#rows li.wd[data-g="'+cur.i+'"]');
+    if(li)li.classList.add("now");
+  }
+  drawnFor=null;if(state.view==="day")redrawMap();
+}
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")nowTick();});
 
 function renderDay(){
   var D=day(),d=state.date,idx=dayNum(d),col=colorOf(d),co=T.countries[cOf(d)]||{};
@@ -2413,6 +2445,7 @@ function closeGroups(keep){
     var gf=el.querySelector(":scope > .grp-fold");animateFold(gf,false);
     GOPEN[state.date+"|"+el.dataset.g]=false;
   });
+  if(NEAR.on)setTimeout(nearCheck,0);/* after the one being opened has opened */
 }
 function closeOpts(keep){
   document.querySelectorAll("#rows li.opts.open").forEach(function(el){
@@ -2546,14 +2579,22 @@ function seenKey(p){return state.date+"|"+p.place;}
 function canTick(){return !isGuest();}
 function seenSync(){return backendAvailable()&&hasCreds()&&!isGuest();}
 function applySeenQ(){SEENQ.forEach(function(o){if(o.on)SEEN[o.key]=SEEN[o.key]||{at:o.at,by:o.by||""};else delete SEEN[o.key];});}
+var seenFlight=null;
 function flushSeen(){
-  if(!SEENQ.length)return Promise.resolve();
-  var o=SEENQ[0];
-  return mApi("/api/seen",{body:{key:o.key,on:o.on}}).then(function(j){
-    SEENQ.shift();store("nt-seen-q",SEENQ);
-    if(j&&j.items){SEEN=j.items;applySeenQ();store("nt-seen",SEEN);}
-    return flushSeen();
-  });
+  if(seenFlight)return seenFlight;
+  function sent(o){SEENQ=SEENQ.filter(function(x){return x!==o;});store("nt-seen-q",SEENQ);}
+  seenFlight=(function step(){
+    if(!SEENQ.length)return Promise.resolve();
+    var o=SEENQ[0];
+    return mApi("/api/seen",{body:{key:o.key,on:o.on}}).then(function(j){
+      sent(o);
+      if(j&&j.items){SEEN=j.items;applySeenQ();store("nt-seen",SEEN);}
+      return step();
+    },function(e){if(e.code===400||e.code===422){sent(o);return step();}throw e;});/* refused for good: don't hold up the rest */
+  })();
+  function done(){seenFlight=null;}
+  seenFlight.then(done,done);
+  return seenFlight;
 }
 function loadSeen(force){
   if(!seenSync()||(!force&&Date.now()-seenAt<60000))return;
@@ -2566,17 +2607,20 @@ function toggleSeen(key){
   var on=!SEEN[key],me=(ME&&ME.name)||"";
   if(on)SEEN[key]={at:Date.now(),by:me};else delete SEEN[key];
   store("nt-seen",SEEN);repaintWander();
-  if(!seenSync())return;
+  if(!hasCreds()||isGuest())return;
   SEENQ=SEENQ.filter(function(o){return o.key!==key;});SEENQ.push({key:key,on:on,at:Date.now(),by:me});store("nt-seen-q",SEENQ);
-  flushSeen().catch(function(){}).then(repaintWander);
+  if(seenSync())flushSeen().catch(function(){}).then(repaintWander);
 }
 
+function nearOff(){
+  NEAR.on=false;NEAR.pos=NEAR.painted=null;NEAR.err="";
+  if(NEAR.watch!=null&&navigator.geolocation)navigator.geolocation.clearWatch(NEAR.watch);
+  NEAR.watch=null;repaintWander();drawnFor=null;redrawMap();
+}
+/* GPS runs only while a free-time block is open: its button is the only way to turn it off. */
+function nearCheck(){if(NEAR.on&&!(state.view==="day"&&document.querySelector("#rows li.wd.open")))nearOff();}
 function nearToggle(){
-  if(NEAR.on){
-    NEAR.on=false;NEAR.pos=NEAR.painted=null;NEAR.err="";
-    if(NEAR.watch!=null&&navigator.geolocation)navigator.geolocation.clearWatch(NEAR.watch);
-    NEAR.watch=null;repaintWander();drawnFor=null;redrawMap();return;
-  }
+  if(NEAR.on){nearOff();return;}
   NEAR.on=true;NEAR.err="";
   if(!navigator.geolocation){NEAR.err=U("这台设备无法定位");repaintWander();return;}
   repaintWander();
@@ -2738,7 +2782,7 @@ function wanderRow(s,cur){
       if(state.sel!=null){state.sel=null;paintOpen();}markSel();
       box.innerHTML=wanderBody(s);loadSeen();
     }else{if(FOCUS_GRP&&FOCUS_GRP.li===li)FOCUS_GRP=null;markSel();}
-    GOPEN[id]=on;li.classList.toggle("open",on);b.setAttribute("aria-expanded",on);
+    GOPEN[id]=on;li.classList.toggle("open",on);b.setAttribute("aria-expanded",on);nearCheck();
     animateFold(fold,on);if(on)underPin(li);
     if(on){fitGroup(FOCUS_GRP);setCaption(plain(s.name),span?hmS(span):"");}else if(state.sel==null)fitView();
   });
@@ -3175,11 +3219,13 @@ function parseFlightFact(f){
 function flightFromMove(s,dt){
   if(!s||s.t!=="move"||s.mode!=="flight"||!s.path||s.path.length<2)return null;
   var note=s.note||"",codes=detectAirlines(note),p0=String(s.path[0]).toUpperCase(),p1=String(s.path[s.path.length-1]).toUpperCase();
-  var dr=s.mins?hmS(s.mins):"";
+  var len=s.mins||noteMins(s),dr=len?hmS(len):"",f=parseFlightFact(["",note])||{};
+  /* the day it leaves and lands: from the note when it has both ("6/29 17:20 … 6/30 07:10") */
+  var dated=!!(f.dateDep&&f.dateArr),over=dated?f.nextDay:!!(s.start&&s.end&&mins(s.end)<mins(s.start));
   var tm=note.match(/([+-]\s*\d+\s*h)/i),pm=note.match(FL_PRICE_RE),mdStr=dt?md(dt):"";
   var aname=codes.length?codes.map(function(c){return AIRLINES[c].name;}).join(" / "):(s.carrier||"Flight");
   return {codes:codes,airline:aname,tag:"",from:p0,fromCity:iataCity(p0),to:p1,toCity:iataCity(p1),
-    dep:s.start||"",arr:s.end||"",dateDep:mdStr,dateArr:mdStr,dur:dr,tz:tm?tm[1].replace(/\s+/g,""):"",price:pm?pm[0]:"",direct:/直飞|nonstop|direct/i.test(note)};
+    dep:s.start||"",arr:s.end||"",dateDep:dated?f.dateDep:mdStr,dateArr:dated?f.dateArr:over&&dt?md(addDays(dt,1)):mdStr,nextDay:over,dur:dr,tz:tm?tm[1].replace(/\s+/g,""):"",price:pm?pm[0]:"",direct:/直飞|nonstop|direct/i.test(note)};
 }
 /* Rail, metro, tram and ferry operators the page knows by name. Each one only counts where it runs ("box": one or more
    [south, west, north, east] areas, checked against the move's own points), so a word like 地铁 (metro) becomes the
@@ -3496,7 +3542,7 @@ function backendAvailable(){
 
 function loadPlaceInfo(id,cb){
   if(!id||GINFO_OFF||!backendAvailable()){if(cb)cb(null);return;}
-  if(GINFO[id]){if(cb)cb(GINFO[id]);return;}
+  if(GINFO[id]){if(cb)Promise.resolve().then(function(){cb(GINFO[id]);});return;}/* later, once the card is on the page */
   if(GINFO_WAIT[id]){if(cb)GINFO_WAIT[id].push(cb);return;}
   GINFO_WAIT[id]=cb?[cb]:[];
   fetch(planApi()+"/api/place-info/"+encodeURIComponent(id),{headers:authHeaders()})
@@ -4673,7 +4719,7 @@ function bkGroups(shown,today){
 }
 
 var OPEN_BK_ID="";
-var VAULT=store("nt-bk-vault")||{},VAULT_EDIT="",VAULT_BUSY={},VAULT_ERR={},vaultLoaded=false;
+var VAULT=store("nt-bk-vault")||{},VAULT_EDIT="",VAULT_DRAFT={},VAULT_BUSY={},VAULT_ERR={},vaultLoaded=false;
 var VAULT_FIELDS=[
   ["ref","确认号 / PNR","text","ABC123"],
   ["provider","预订平台 / 供应商","text","Booking.com"],
@@ -4682,6 +4728,12 @@ var VAULT_FIELDS=[
   ["address","准确地址","text","1 Main Street, City"],
   ["checkin","入住 / 取车 / 门禁说明","text","15:00 · 1234#"]
 ];
+function vaultTyped(f){
+  var v={notes:f.elements.notes.value};
+  VAULT_FIELDS.forEach(function(k){v[k[0]]=f.elements[k[0]].value;});
+  return v;
+}
+document.addEventListener("input",function(e){var f=e.target.closest&&e.target.closest("[data-v-form]");if(f)VAULT_DRAFT[f.dataset.vForm]=vaultTyped(f);});
 function vaultHasContent(v){
   if(!v)return false;
   if(v.files&&v.files.length)return true;
@@ -4711,7 +4763,7 @@ function saveVaultDetails(bid,payload){
     });
   }).then(function(j){
     VAULT=j.items||{};store("nt-bk-vault",VAULT);
-    delete VAULT_BUSY[bid];delete VAULT_ERR[bid];VAULT_EDIT="";OPEN_BK_ID=bid;
+    delete VAULT_BUSY[bid];delete VAULT_ERR[bid];delete VAULT_DRAFT[bid];VAULT_EDIT="";OPEN_BK_ID=bid;
     renderPrep();infoToast(U("已保存私密预订详情"));
   }).catch(function(e){
     delete VAULT_BUSY[bid];VAULT_ERR[bid]=(e&&e.message)||U("保存失败，请检查网络连接。");OPEN_BK_ID=bid;renderPrep();
@@ -4778,8 +4830,9 @@ function openVaultFile(fid,name,mime){
       openLb([{ph:{src:url,alt:name||"",author:U("私密预订凭证")}}],0);
       return;
     }
-    var w=window.open(url,"_blank","noopener");
-    if(!w){
+    var w=window.open(url,"_blank");/* with "noopener" it always returns null, as if it was blocked */
+    if(w)w.opener=null;
+    else{
       var a=document.createElement("a");a.href=url;a.download=name||fid;a.target="_blank";a.rel="noopener";
       document.body.appendChild(a);a.click();a.remove();
     }
@@ -4801,6 +4854,7 @@ function renderBookingVault(bid){
   h+='</div>';
 
   if(editing){
+    var saved=v;v=Object.assign({},saved,VAULT_DRAFT[bid]);/* typed but not saved yet: a redraw keeps it */
     h+='<form class="bk-v-form" data-v-form="'+esc(bid)+'">';
     h+='<div class="bk-v-grid">'+VAULT_FIELDS.map(function(f){
       return '<label class="bk-v-fld"><span>'+esc(U(f[1]))+'</span><input class="field" name="'+f[0]+'" type="'+f[2]+'" value="'+esc(v[f[0]]||"")+'" placeholder="'+esc(f[3])+'"></label>';
@@ -4810,6 +4864,7 @@ function renderBookingVault(bid){
       '<button type="button" class="btn-secondary" data-v-edit="'+esc(bid)+'">'+esc(U("取消"))+'</button>'+
       '<label class="btn-secondary bk-v-up'+(busy?" disabled":"")+'"><span>'+esc(busy==="upload"?U("上传中…"):U("上传 PDF / 截图"))+'</span><input type="file" data-v-file="'+esc(bid)+'" accept="application/pdf,image/jpeg,image/png,image/webp,image/gif" multiple hidden'+(busy?" disabled":"")+'></label>'+
     '</div></form>';
+    v=saved;
   }else if(has){
     var rows=[];
     VAULT_FIELDS.forEach(function(f){
@@ -4962,16 +5017,15 @@ $("prepView").addEventListener("change",function(e){
 $("prepView").addEventListener("submit",function(e){
   var f=e.target.closest("[data-v-form]");if(!f)return;
   e.preventDefault();
-  var bid=f.dataset.vForm,payload={};
-  VAULT_FIELDS.forEach(function(fld){payload[fld[0]]=(f.elements[fld[0]]&&f.elements[fld[0]].value||"").trim();});
-  payload.notes=(f.elements.notes&&f.elements.notes.value||"").trim();
+  var bid=f.dataset.vForm,payload=vaultTyped(f);
+  Object.keys(payload).forEach(function(k){payload[k]=payload[k].trim();});
   saveVaultDetails(bid,payload);
 });
 $("prepView").addEventListener("click",function(e){
   var ve=e.target.closest("[data-v-edit]");
   if(ve){
     var bid=ve.dataset.vEdit;
-    VAULT_EDIT=VAULT_EDIT===bid?"":bid;
+    delete VAULT_DRAFT[bid];VAULT_EDIT=VAULT_EDIT===bid?"":bid;
     OPEN_BK_ID=bid;delete VAULT_ERR[bid];renderPrep();return;
   }
   var vc=e.target.closest("[data-v-copy]");
@@ -5094,7 +5148,7 @@ function useLeaflet(){
     /* the rest of the day, under the opened card's route: one opacity for all of it, so crossing lines don't add up */
     lMap.createPane("far");lMap.createPane("farMarks");
     drawnFor=null;redrawMap();
-    var D=day();if(state.view==="day"&&D&&state.sel!=null)frame(D.segs[state.sel]);else fitView();
+    var D=day();if(state.view==="day"&&D&&state.sel!=null)frame(D.segs[state.sel]);else fitFocus();
   }).catch(function(){useEmbed();});
 }
 
@@ -5102,7 +5156,7 @@ function useEmbed(){
   if(embed)return;map=null;lMap=null;you=null;markers=[];lines=[];
   var box=$("map");box.innerHTML="";
   embed=document.createElement("iframe");embed.title=U("行程地图");embed.setAttribute("allowfullscreen","");box.appendChild(embed);
-  var D=day();if(state.view==="day"&&D&&state.sel!=null)frame(D.segs[state.sel]);else fitView();
+  var D=day();if(state.view==="day"&&D&&state.sel!=null)frame(D.segs[state.sel]);else fitFocus();
 }
 var reloadEmbed=false;
 function embedTo(src){if(embed&&(reloadEmbed||embed.getAttribute("src")!==src))embed.setAttribute("src",src);reloadEmbed=false;}
@@ -5127,7 +5181,7 @@ function loadMap(){
       clickableIcons:false,gestureHandling:wide.matches||state.view==="day"?"greedy":"cooperative"
     });
     redrawMap();
-    var D=day();if(state.view==="day"&&D&&state.sel!=null)frame(D.segs[state.sel]);else fitView();
+    var D=day();if(state.view==="day"&&D&&state.sel!=null)frame(D.segs[state.sel]);else fitFocus();
   }).catch(function(){useLeaflet();});
 }
 
@@ -5322,6 +5376,7 @@ function arrival(D,i){
   }
   function letter(w,id){var n=(w.picks||[]).filter(function(q){return N[q.place];}).map(function(q){return q.place;}).indexOf(id);return n<0?"":pickTag(n+1);}
   var pd=T.days[T.days.indexOf(D)-1],bed=(lastBed(D)||{}).place||(pd&&pd.stay);
+  if(!at)return {segs:segs,hops:hops,from:from};
   /* lunch where you already are: how you got to that place */
   while(j&&D.segs[j-1].t==="stop"&&D.segs[j-1].place===s.place)j--;
   var pv=D.segs[j-1],ib=inboundMove(D,j);
@@ -5677,7 +5732,12 @@ function ledgerCurrencies(){
   });
   return out;
 }
-var MNY=store("nt-money")||{people:[],items:[]},OUT=store("nt-money-out")||[],mState={status:"",err:""},mTimer=null,flushing=null,formKey=null;
+var MNY=store("nt-money")||{people:[],items:[]},OUT=store("nt-money-out")||[],mState={status:"",err:""},mTimer=null,flushing=null,inFlight=null,formKey=null;
+/* OUT: changes waiting to be sent, each `by` the account that made it, so another login on this device never sends or
+   sees them. `fail`: why the server refused one; it stays listed for its author to delete, and is tried again next load. */
+OUT.forEach(function(o){delete o.fail;});
+function myOut(){var u=(sessionUser()||{}).id;return OUT.filter(function(o){return !o.by||o.by===u;});}
+function outDone(o){var i=OUT.indexOf(o);if(i>=0)OUT.splice(i,1);store("nt-money-out",OUT);}
 function settleCur(){return CUR==="local"?homeCurrencies()[0]:CUR;}
 function fxTo(v,from,to){return FX&&FX[from]&&FX[to]?v/FX[from]*FX[to]:null;}
 function fmtC(v,code,typed){
@@ -5688,9 +5748,9 @@ function fmtC(v,code,typed){
 function mcat(k){return MCAT.filter(function(c){return c[0]===k;})[0]||MCAT[MCAT.length-1];}
 function mDay(){return liveDate()||homeToday();}
 function mItems(){
-  var del={},have={};OUT.forEach(function(o){if(o.op==="del")del[o.id]=1;});
+  var del={},have={},out=myOut();out.forEach(function(o){if(o.op==="del")del[o.id]=1;});
   var list=MNY.items.filter(function(x){have[x.id]=1;return !del[x.id];});
-  OUT.forEach(function(o){if(o.op==="add"&&!have[o.item.id])list.push(Object.assign({pending:true},o.item));});
+  out.forEach(function(o){if(o.op==="add"&&!have[o.item.id]&&!del[o.item.id])list.push(Object.assign({pending:true,fail:o.fail},o.item));});
   return list;
 }
 function balances(items){
@@ -5736,27 +5796,36 @@ function loadMoney(){
 function flush(){
   if(flushing||!backendAvailable())return flushing||Promise.resolve();
   flushing=(function step(){
-    if(!OUT.length)return Promise.resolve();
-    var o=OUT[0];
+    var o=inFlight=myOut().filter(function(x){return !x.fail;})[0]||null;
+    if(!o)return Promise.resolve();
     var p=o.op==="add"?mApi("/api/expenses",{body:o.item}):mApi("/api/expenses/"+encodeURIComponent(o.id)+"/delete",{post:true});
-    return p.then(function(j){gotLedger(j);OUT.shift();store("nt-money-out",OUT);return step();},function(e){
-      if(e.code&&e.code!==401&&e.code!==429&&e.code<500){OUT.shift();store("nt-money-out",OUT);mState.err=e.message;return step();}throw e;
+    return p.then(function(j){gotLedger(j);outDone(o);return step();},function(e){
+      if(e.code&&e.code!==401&&e.code!==429&&e.code<500){
+        if(o.op==="add"&&!OUT.some(function(x){return x.op==="del"&&x.id===o.item.id;})){o.fail=e.message;store("nt-money-out",OUT);}else outDone(o);
+        mState.err=e.message;return step();
+      }throw e;
     });
-  })().then(function(){mState.status="ok";},offlineLedger).then(function(){flushing=null;renderMoney();});
+  })().then(function(){mState.status="ok";},offlineLedger).then(function(){flushing=inFlight=null;renderMoney();});
   return flushing;
 }
 document.addEventListener("trip:money",function(){if(hasCreds())loadMoney();});
+addEventListener("online",function(){
+  if(!T||!hasCreds())return;
+  if(myOut().length)flush();
+  if(SEENQ.length&&seenSync())flushSeen().catch(function(){});
+});
 
-function addExpense(item){mState.err="";OUT.push({op:"add",item:item});store("nt-money-out",OUT);renderMoney();if(hasCreds())flush();}
+function addExpense(item){mState.err="";OUT.push({op:"add",item:item,by:(sessionUser()||{}).id});store("nt-money-out",OUT);renderMoney();if(hasCreds())flush();}
 function delExpense(id){
   mState.err="";var i=-1;OUT.forEach(function(o,k){if(o.op==="add"&&o.item.id===id)i=k;});
-  if(i>=0)OUT.splice(i,1);else OUT.push({op:"del",id:id});
+  /* one being sent right now may already be saved: delete it after */
+  if(i>=0&&OUT[i]!==inFlight)OUT.splice(i,1);else OUT.push({op:"del",id:id,by:(sessionUser()||{}).id});
   store("nt-money-out",OUT);renderMoney();if(hasCreds())flush();
 }
 
 function renderMoney(){
   if(!T)return;
-  var items=mItems(),sc=settleCur(),B=balances(items),st=mState.status,P=MNY.people,pend=OUT.length;
+  var items=mItems(),sc=settleCur(),B=balances(items),st=mState.status,P=MNY.people,pend=myOut().filter(function(o){return !o.fail;}).length;
   $("moneySub").textContent=items.length?items.length:"";
   renderBudget();
   $("moneyHint").textContent=U("按 {c} 折算结算",{c:sc});
@@ -5814,7 +5883,7 @@ function renderMoney(){
       var c=mcat(x.cat),v=fxTo(x.amount,x.currency,sc),all=x.split.length===P.length&&P.every(function(p){return x.split.indexOf(p)>=0;});
       var who=U("{p} 付款",{p:esc(x.paidBy)})+" · "+(all?U("全员平摊"):x.split.length===1&&x.split[0]===x.paidBy?U("个人消费"):U("{n} 人平摊（{w}）",{n:x.split.length,w:x.split.join(", ")}));
       return '<li class="mny-it">'+mCatIcon(c,en()?c[2]:c[1])+
-        '<div class="mny-w"><b>'+esc(x.what)+'</b><small>'+esc(who)+(x.pending?' · '+esc(U("待同步")):"")+'</small></div>'+
+        '<div class="mny-w"><b>'+esc(x.what)+'</b><small>'+esc(who)+(x.fail?' · <span class="mny-fail" title="'+esc(x.fail)+'">'+esc(U("没存上"))+'</span>':x.pending?' · '+esc(U("待同步")):"")+'</small></div>'+
         '<div class="mny-amt"><b>'+esc(fmtC(x.amount,x.currency,true))+'</b>'+(x.currency!==sc&&v!=null?'<small>≈ '+esc(fmtC(v,sc))+'</small>':'')+'</div>'+
         '<button type="button" class="mny-del" data-del="'+esc(x.id)+'" aria-label="'+esc(U("删除"))+'">'+MNY_SVG.x+'</button></li>';
     }).join("")+'</ul></div>';
@@ -5902,7 +5971,8 @@ function mAddMonth(d,n){
 
 function renderMoneyForm(){
   var P=MNY.people,f=$("moneyAdd"),own=!!(ME&&ME.tripRole==="owner"),
-    key=P.join("\u0001")+"|"+NM+"|"+ledgerCurrencies().join(",")+"|"+JSON.stringify(MNY.pictures||{})+"|"+(ME?ME.ledgerName+"/"+ME.name:"")+"|"+own;if(!P.length||key===formKey)return;formKey=key;
+    key=P.join("\u0001")+"|"+NM+"|"+ledgerCurrencies().join(",")+"|"+JSON.stringify(MNY.pictures||{})+"|"+(ME?ME.ledgerName+"/"+ME.name:"")+"|"+own+"|"+mDay();if(!P.length||key===formKey)return;
+  var typed=formKey&&JSON.stringify(mForm())!==f._clean?mForm():null;formKey=key;/* a rebuild keeps an unsaved expense */
   var me=mMe(P),day0=mDay(),cur=countryCur(cOf(day0))||settleCur(),solo=P.length<2;
   var quiet=' data-1p-ignore data-lpignore="true" data-form-type="other"';/* keep password managers' icons out of the fields */
   function lbl(t,id){return id?'<label class="mny-lbl" for="'+id+'">'+esc(U(t))+'</label>':'<span class="mny-lbl">'+esc(U(t))+'</span>';}
@@ -5948,12 +6018,29 @@ function renderMoneyForm(){
         }).join("")+'</div></div>'+
     '</div>'+
     '<div class="mny-foot"><span class="mny-sum tabular" id="mnyShare"></span><span class="mny-err" id="mnyAddErr" role="alert"></span><button class="btn-primary" type="submit">'+esc(U("保存记录"))+'</button></div>';
-  mAi.pic=null;mPickPaint();mAiPaint();mShare();
+  f._clean=JSON.stringify(mForm());
+  if(typed)mForm(typed);
+  mPickPaint();mAiPaint();mShare();
+}
+/* What the form holds; with `v`, puts it back (someone new on the trip stays ticked). */
+function mForm(v){
+  var f=$("moneyAdd"),one=function(n,x){return [].slice.call(f.querySelectorAll("[name="+n+"]")).filter(function(e){return x==null?e.checked:e.value===x;})[0];},
+    split=[].slice.call(f.querySelectorAll("[name=split]"));
+  if(!v)return {ai:$("mnyAiIn").value,what:f.what.value,amount:f.amount.value,currency:f.currency.value,date:f.date.value,
+    cat:(one("cat")||{}).value,paidBy:(one("paidBy")||{}).value,off:split.filter(function(x){return !x.checked;}).map(function(x){return x.value;})};
+  $("mnyAiIn").value=v.ai;["what","amount","currency","date"].forEach(function(k){f[k].value=v[k];});
+  ["cat","paidBy"].forEach(function(k){var e=v[k]&&one(k,v[k]);if(e)e.checked=true;});
+  split.forEach(function(x){x.checked=v.off.indexOf(x.value)<0;});
+}
+/* A typed amount: 1,250.50 and 1.250,50 both work, and a comma before one or two last digits is a decimal comma. */
+function mAmt(s){
+  s=String(s).replace(/[\s']/g,"");
+  return +(/^\d+(\.\d{3})*,\d{1,2}$/.test(s)?s.replace(/\./g,"").replace(",","."):s.replace(/,/g,""));
 }
 /* "each pays X" under the form, so a split is easy to check */
 function mShare(){
   var f=$("moneyAdd"),o=$("mnyShare");if(!f||!o||!f.amount)return;
-  var amt=+String(f.amount.value).replace(/[,\s]/g,""),n=f.querySelectorAll("[name=split]:checked").length,c=f.currency.value;
+  var amt=mAmt(f.amount.value),n=f.querySelectorAll("[name=split]:checked").length,c=f.currency.value;
   o.textContent=amt>0&&n>1&&c?U("每人 {v}",{v:fmtC(amt/n,c,true)}):"";
 }
 function mAiPaint(){
@@ -6002,7 +6089,7 @@ function mAiApply(f,d){
 
 $("moneyAdd").addEventListener("submit",function(e){
   e.preventDefault();var f=this,err=$("mnyAddErr");
-  var amt=+String(f.amount.value).replace(/[,\s]/g,""),split=[].slice.call(f.querySelectorAll("[name=split]:checked")).map(function(x){return x.value;});
+  var amt=mAmt(f.amount.value),split=[].slice.call(f.querySelectorAll("[name=split]:checked")).map(function(x){return x.value;});
   var pb=(f.querySelector("[name=paidBy]:checked")||{}).value,cur=f.currency.value;
   if(!f.what.value.trim()){err.textContent=U("写一下这笔是什么。");f.what.focus();return;}
   if(!(amt>0)){err.textContent=U("请输入大于 0 的金额。");f.amount.focus();return;}
@@ -6015,7 +6102,7 @@ $("moneyAdd").addEventListener("submit",function(e){
   var me=mMe(MNY.people);f.what.value="";f.amount.value="";
   [].forEach.call(f.querySelectorAll("[name=paidBy]"),function(x){x.checked=x.value===me;});
   [].forEach.call(f.querySelectorAll("[name=split]"),function(x){x.checked=true;});
-  mAi.msg="";mAiPaint();mShare();$("mnyAiIn").focus();
+  f._clean=JSON.stringify(mForm());mAi.msg="";mAiPaint();mShare();$("mnyAiIn").focus();
 });
 $("moneyAdd").addEventListener("input",function(e){if(e.target.name==="amount")mShare();});
 $("moneyAdd").addEventListener("change",function(e){
@@ -6251,23 +6338,55 @@ function apiJson(path,body){
   return fetch(planApi()+path,{method:body?"POST":"GET",cache:"no-store",headers:Object.assign(body?{"Content-Type":"application/json"}:{},authHeaders()),body:body?JSON.stringify(body):undefined})
     .then(function(r){return r.json().catch(function(){return {};}).then(function(j){if(r.ok)return j;var e=httpErr(r.status);e.detail=j.detail;throw e;});});
 }
-/* The invite panel: one link per friend. They open it anywhere, WeChat included, and join with just their name. */
-function renderInvite(url,name){
+/* The invite panel: a link per friend (they open it anywhere, WeChat included, and join with just their name), one
+   group link, and every link still open, to copy again or turn off. */
+function renderInvite(){
   var box=$("accInvite");if(!box)return;
-  if(url){
-    box.innerHTML='<p class="acc-note"><b>'+esc(U("{n} 的链接好了",{n:name}))+'</b> · '+esc(U("只能用一次，14 天内有效"))+'</p>'+
-      '<input class="field" readonly value="'+esc(url)+'" aria-label="'+esc(U("链接"))+'">'+
-      '<div class="acc-in-row"><button type="button" class="btn-primary" data-inv-copy="'+esc(url)+'">'+esc(U("复制链接"))+'</button>'+
-      '<button type="button" class="btn-secondary" data-inv-more>'+esc(U("再邀请一个"))+'</button></div>';
-    return;
-  }
   box.innerHTML='<form class="acc-in-row" id="accInvForm"><input class="field" id="accInvName" maxlength="24" autocomplete="off" required placeholder="'+esc(U("朋友的名字"))+'" aria-label="'+esc(U("朋友的名字"))+'">'+
-    '<button type="submit" class="btn-primary">'+esc(U("生成链接"))+'</button></form><p class="acc-err" id="accInvErr" role="alert"></p>'+
-    '<p class="acc-note">'+esc(U("大家都有 Google 账号？"))+' <button type="button" class="link-btn" data-inv-group>'+esc(U("复制群链接"))+'</button> '+esc(U("（最多 10 人）"))+'</p>';
+    '<button type="submit" class="btn-primary">'+esc(U("生成链接"))+'</button></form><p class="acc-err" id="accInvErr" role="alert"></p><div class="acc-links" id="accLinks"></div>';
+}
+function renderLinks(list){
+  var box=$("accLinks");if(!box)return;
+  var now=Date.now()/1000,all=(list.invites||[]).filter(function(i){return !i.uid;}).reverse();
+  var group=all.filter(function(i){return !i.personal&&i.token&&i.role!=="owner";})[0];
+  function row(i,nm,sub){
+    return '<div class="acc-mem inv"><span class="acc-av" aria-hidden="true">'+(i&&i.personal?ACC_SVG.link:ACC_SVG.people)+'</span>'+
+      '<span class="acc-txt"><b>'+esc(nm)+'</b><small>'+esc(sub+(i?" · "+U("剩 {n} 天",{n:Math.max(1,Math.ceil((i.exp-now)/86400))}):""))+'</small></span>'+
+      (!i?'<button type="button" class="acc-cp" data-inv-group>'+esc(U("复制"))+'</button>'
+        :i.token?'<button type="button" class="acc-cp" data-inv-copy="'+esc(inviteUrl(i.token))+'">'+esc(U("复制"))+'</button>':'<span></span>')+
+      (i?'<button type="button" class="acc-x" data-inv-cancel="'+esc(i.id)+'" aria-label="'+esc(U("停用 {n}",{n:nm}))+'" title="'+esc(U("停用"))+'">'+ACC_SVG.x+'</button>':'<span></span>')+'</div>';
+  }
+  box.innerHTML=row(group,U("群链接"),group?U("需要 Google"):U("需要 Google · 最多 10 人"))+
+    all.filter(function(i){return i!==group;}).map(function(i){
+      return i.personal?row(i,i.name||U("邀请链接"),U("还没用")):row(i,i.token?U("群链接"):U("旧群链接"),U("需要 Google"));
+    }).join("");
+}
+function loadLinks(){return apiJson("/api/members").then(renderLinks);}
+/* Makes a link (or gets the open one again), copies it, and shows it in the list. */
+function makeLink(body){
+  return apiJson("/api/invites",Object.assign({role:"member",days:14},body)).then(function(j){
+    var url=inviteUrl(j.token);
+    copyText(url,function(ok){
+      loadLinks().catch(function(){}).then(function(){
+        var b=document.querySelector('#accLinks [data-inv-copy="'+url+'"]');
+        if(b&&ok)saidCopied(b);else if(!b)accByHand(url);
+      });
+    });
+  });
+}
+function saidCopied(b){b.textContent=U("已复制");b.classList.add("ok");clearTimeout(b._t);b._t=setTimeout(function(){b.textContent=U("复制");b.classList.remove("ok");},1800);}
+/* Asks on the button itself: the first click turns it into `label`, and only a second one (not a double click) goes
+   ahead. True on that one. It turns back after a few seconds, unless `stay`. */
+function sure(b,label,stay){
+  if(b._sure)return Date.now()-b._sure>400;
+  var was=b.innerHTML,aria=b.getAttribute("aria-label");
+  b._sure=Date.now();b.classList.add("sure");b.textContent=label;if(aria)b.setAttribute("aria-label",label+" · "+aria);
+  if(!stay)setTimeout(function(){b._sure=0;b.classList.remove("sure");b.innerHTML=was;if(aria)b.setAttribute("aria-label",aria);},4000);
+  return false;
 }
 function renderMembers(list){
   var box=$("accMembers");if(!box)return;
-  var me=sessionUser()||{},now=Date.now()/1000;
+  var me=sessionUser()||{};
   box.innerHTML=(list.members||[]).map(function(x){
     var a=x.account||{},nm=x.name||a.name||x.email,mine=a.id===me.id,sub=x.link?U("通过邀请链接加入"):x.email;
     return '<div class="acc-mem">'+avatarHtml(a.id?a:{email:x.email},"acc-av")+
@@ -6276,19 +6395,11 @@ function renderMembers(list){
       (mine?'':'<button type="button" class="acc-x" data-acc-rm="'+esc(x.key)+'" aria-label="'+esc(U("移除"))+'" title="'+esc(U("移除"))+'">'+ACC_SVG.x+'</button>')+
     '</div>';
   }).join("")+
-  (list.invites||[]).map(function(i){
-    var d=Math.max(1,Math.ceil((i.exp-now)/86400)),who=i.uid&&(list.members||[]).filter(function(x){return x.key===i.uid;})[0],nm=who?who.name||(who.account||{}).name:i.name;
-    return '<div class="acc-mem inv"><span class="acc-av" aria-hidden="true">'+ACC_SVG.link+'</span>'+
-      '<span class="acc-txt"><b>'+esc(nm||(i.uid?U("登录链接"):i.personal?U("邀请链接"):U("群链接")))+'</b><small>'+esc((i.uid?U("登录链接还没用"):i.personal?U("链接还没用"):U("还能加入 {n} 人",{n:i.left}))+" · "+U("剩 {n} 天",{n:d}))+'</small></span><span></span>'+
-      '<button type="button" class="acc-x" data-inv-cancel="'+esc(i.id)+'" aria-label="'+esc(U("取消这个链接"))+'" title="'+esc(U("取消这个链接"))+'">'+ACC_SVG.x+'</button></div>';
-  }).join("")+
   '<form class="acc-in-row" id="accAdd"><input class="field" id="accAddIn" type="email" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="'+esc(U("添加邮箱"))+'" aria-label="'+esc(U("邮箱"))+'" required>'+
   '<button type="submit" class="btn-secondary">'+esc(U("添加"))+'</button></form><p class="acc-err" id="accErr" role="alert"></p>';
 }
 /* the ledger's people are the trip's members, so a change here shows on 账本 too */
 function membersChanged(j){renderMembers(j);if(state.view==="money"&&hasCreds())loadMoney();}
-/* The open member list again, after links were made or used up. */
-function freshMembers(){var box=$("accMembers");if(box&&!box.hidden)apiJson("/api/members").then(renderMembers,function(){});}
 function loadMembers(){
   var box=$("accMembers");if(!box)return;
   box.hidden=false;box.innerHTML='<p class="acc-note">'+esc(U("载入中…"))+'</p>';
@@ -6314,20 +6425,16 @@ if($("accessBtn"))$("accessBtn").addEventListener("click",function(){
 if($("accessMenu"))$("accessMenu").addEventListener("click",function(e){
   var iv=e.target.closest("[data-acc-invite]"),cp=e.target.closest("[data-inv-copy]"),gp=e.target.closest("[data-inv-group]"),
     rl=e.target.closest("[data-acc-relink]"),cx=e.target.closest("[data-inv-cancel]");
-  function said(b,ok,url){if(!ok){accByHand(url);return;}var t=b.textContent;b.textContent=U("已复制");setTimeout(function(){b.textContent=t;},1800);}
   function oops(er){infoToast((typeof er.detail==="string"&&U(er.detail))||U("无法连接行程服务器。"));}
   if(iv){
     var ib=$("accInvite"),open=ib.hidden;ib.hidden=!open;iv.setAttribute("aria-expanded",String(open));
-    if(open){renderInvite();$("accInvName").focus();}
+    if(open){renderInvite();$("accInvName").focus();loadLinks().catch(oops);}
     return;
   }
-  if(e.target.closest("[data-inv-more]")){renderInvite();$("accInvName").focus();return;}
-  if(cp){copyText(cp.dataset.invCopy,function(ok){said(cp,ok,cp.dataset.invCopy);});return;}
+  if(cp){copyText(cp.dataset.invCopy,function(ok){if(ok)saidCopied(cp);else accByHand(cp.dataset.invCopy);});return;}
   if(gp){
     if(gp._busy)return;gp._busy=true;
-    apiJson("/api/invites",{role:"member",days:14,uses:10}).then(function(j){
-      var url=inviteUrl(j.token);copyText(url,function(ok){said(gp,ok,url);});freshMembers();
-    },oops).then(function(){gp._busy=false;});
+    makeLink({uses:10}).catch(oops).then(function(){gp._busy=false;});
     return;
   }
   if(rl){
@@ -6337,25 +6444,27 @@ if($("accessMenu"))$("accessMenu").addEventListener("click",function(e){
       copyText(url,function(ok){
         if(row){accCopied(rl,ok,url);return;}
         if(ok)infoToast(U("登录链接已复制，只能用一次，14 天内有效。"));else accByHand(url);
-        freshMembers();
       });
     },oops).then(function(){rl._busy=false;});
     return;
   }
   if(cx){
-    if(!confirm(U("取消这个链接？拿到它的人就不能再用了。")))return;
-    apiJson("/api/invites/cancel",{id:cx.dataset.invCancel}).then(renderMembers,function(er){oops(er);freshMembers();});
+    if(!sure(cx,U("停用")))return;
+    apiJson("/api/invites/cancel",{id:cx.dataset.invCancel}).then(renderLinks,function(er){oops(er);loadLinks().catch(function(){});});
     return;
   }
   if(e.target.closest("[data-acc-members]")){var mb=$("accMembers");if(mb&&!mb.hidden){mb.hidden=true;}else loadMembers();return;}
   var rm=e.target.closest("[data-acc-rm]");
   if(rm){
-    if(!confirm(U("确定移除这位成员？")))return;
+    if(!sure(rm,U("移除")))return;
     apiJson("/api/members/remove",{key:rm.dataset.accRm}).then(membersChanged,function(er){var x=$("accErr");if(x)x.textContent=er.detail||U("无法连接行程服务器。");});
     return;
   }
-  if(e.target.closest("[data-acc-signout]")){
-    if(linkUser(sessionUser())&&!confirm(U("你是用邀请链接加入的。退出后要请行程管理员发新链接才能再登录，确定退出？")))return;
+  var so=e.target.closest("[data-acc-signout]");
+  if(so){
+    var left=myOut().length,why=[left?U("还有 {n} 笔账没同步，退出会丢失。",{n:left}):"",linkUser(sessionUser())?U("退出后需要新链接才能再登录。"):""].filter(Boolean);
+    if(why.length&&!sure(so,why.concat(U("仍要退出")).join(en()?" ":""),true))return;
+    OUT=OUT.filter(function(o){return myOut().indexOf(o)<0;});store("nt-money-out",OUT);
     accOpen(false);signOut();
   }
 });
@@ -6363,7 +6472,8 @@ if($("accessMenu"))$("accessMenu").addEventListener("submit",function(e){
   if(e.target.id==="accInvForm"){
     e.preventDefault();var ni=$("accInvName"),nm=ni.value.trim(),sb=e.target.querySelector("button");if(!nm||sb.disabled)return;
     sb.disabled=true;
-    apiJson("/api/invites",{role:"member",days:14,uses:1,personal:true,name:nm}).then(function(j){renderInvite(inviteUrl(j.token),nm);freshMembers();},
+    $("accInvErr").textContent="";
+    makeLink({uses:1,personal:true,name:nm}).then(function(){sb.disabled=false;ni.value="";},
       function(x){sb.disabled=false;$("accInvErr").textContent=x.detail||U("无法连接行程服务器。");});
     return;
   }
@@ -6423,7 +6533,7 @@ function showSignIn(o){
   box.onclick=function(e){
     if(e.target===box&&o.dismissable&&T){closeSignIn();return;}
     if(e.target.closest("[data-sign-later]")){closeSignIn();return;}
-    if(e.target.closest("[data-sign-out]")){serverLogout();setSession(null);showSignIn(o);return;}
+    if(e.target.closest("[data-sign-out]")){serverLogout();setSession(null);wipeLocal();showSignIn(o);return;}
     var cpb=e.target.closest("[data-sign-copy]");
     if(cpb){var url=PENDING_INVITE?inviteUrl(PENDING_INVITE):shareUrl();copyText(url,function(ok){cpb.textContent=ok?U("已复制"):url;});}
   };
@@ -6517,7 +6627,7 @@ function showNotOnTrip(o){
   box.onclick=function(e){
     if((e.target===box&&canView)||e.target.closest("[data-sign-later]")){closeSignIn();return;}
     if(e.target.closest("[data-not-switch]")){
-      if(o.signedIn){serverLogout();setSession(null);applyAccessUI();}
+      if(o.signedIn){serverLogout();setSession(null);wipeLocal();applyAccessUI();}
       if(window.google&&google.accounts&&google.accounts.id)google.accounts.id.disableAutoSelect();
       showSignIn({dismissable:canView});
     }
@@ -6573,7 +6683,9 @@ function fetchPlan(stall,progress,path,anon){
   var c=window.AbortController?new AbortController():null,t=null;
   function wait(ms){clearTimeout(t);if(c)t=setTimeout(function(){c.abort();},ms||stall||STALL);}
   wait();
-  return fetch(planApi()+(path||"/api/plan"+(en()?"":"?en=0")),{cache:"no-cache",signal:c&&c.signal,headers:authHeaders(anon)}).then(function(r){
+  var url=planApi()+(path||"/api/plan"+(en()?"":"?en=0")),early=window.__PLAN;window.__PLAN=null;
+  if(early&&early.url===url&&early.token===(anon?"":sessionTok()))c=early.stop;else early=null;/* index.html asked for it already */
+  return (early?early.reply:fetch(url,{cache:"no-cache",signal:c&&c.signal,headers:authHeaders(anon)})).then(function(r){
     if(!r.ok)throw httpErr(r.status);
     var total=+r.headers.get("X-Raw-Length")||0;
     if(!r.body||!r.body.getReader||!window.TextDecoder){wait(60000);return r.json();}
@@ -6646,7 +6758,7 @@ function publishedPlan(){
 function checkPlan(){
   if(navigator.onLine===false||!backendAvailable())return;
   fetch(planApi()+"/api/plan/rev",{cache:"no-store",headers:authHeaders()}).then(function(r){
-    if(r.status===401){if(!LOCALDEV||HAS_API_PARAM)lockOut();return null;}
+    if(r.status===401){if(!LOCALDEV||HAS_API_PARAM)lockOut(true);return null;}
     return r.ok?r.json():null;
   }).then(function(j){
     if(!j||!j.rev)return;
@@ -6690,17 +6802,16 @@ document.addEventListener("visibilitychange",function(){if(document.visibilitySt
 addEventListener("online",function(){if(T&&backendAvailable())checkPlan();});
 document.addEventListener("trip:plan",function(){if(T&&backendAvailable())fetchPlan().then(applyPlan).catch(function(){});});
 
-function lockOut(){
-  try{
-    localStorage.removeItem(sk("nt-plan"));
-    localStorage.removeItem(sk("nt-money"));
-    localStorage.removeItem(sk("nt-money-out"));
-    localStorage.removeItem(sk("nt-bk-vault"));
-  }catch(e){}
+/* Everything of this trip's that only its members may see, off this device. Expenses not sent yet stay (see OUT),
+   and so do the assistant's chats when a login merely ran out: chat.js shows them only to whoever had them. */
+function wipeLocal(expired){
+  ["nt-plan","nt-money","nt-bk-vault"].concat(expired?[]:"chat-v1").forEach(function(k){try{localStorage.removeItem(sk(k));}catch(e){}});
+}
+function lockOut(expired){
   VAULT={};VAULT_EDIT="";
   setSession(null);
   document.dispatchEvent(new CustomEvent("trip:auth"));
-  location.reload();
+  wipeLocal(expired);location.reload();
 }
 /* The header (and its 中/EN switch) is hidden behind the trip list and the sign-in card, so their cards
    carry their own switch. The choice is saved like the header's and the page reloads in that language. */

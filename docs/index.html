@@ -13,7 +13,20 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600&display=swap">
+<!-- print until it arrives, so a slow or blocked Google Fonts never holds the page up -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
+<script>
+/* A first visit: ask for the plan now, while the page's own scripts are still loading (app.js fetchPlan takes it over). */
+(function(){
+  var g=window.TRIP_CONFIG,ls=function(k){try{return JSON.parse(localStorage.getItem(k));}catch(e){return null;}};
+  if(g.mode!=="trip"||!g.apiBase||!window.AbortController||/[?&]api=/.test(location.search)||/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname))return;
+  var tok=(ls("nt-session")||{}).token||"";
+  if(ls(g.storagePrefix+"plan")||tok&&/invite=/.test(location.hash))return;
+  var stop=new AbortController(),url=g.apiBase.replace(/\/$/,"")+"/api/plan"+(ls("nt-names")==="zh"?"?en=0":"");
+  var reply=fetch(url,{cache:"no-cache",signal:stop.signal,headers:tok?{Authorization:"Bearer "+tok}:{}});
+  reply.catch(function(){});window.__PLAN={url:url,token:tok,stop:stop,reply:reply};
+})();
+</script>
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="styles.css">
 </head>

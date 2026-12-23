@@ -448,9 +448,11 @@ class Plan:
     # changes
     def _commit(self, trip: dict, en: dict, entry: dict) -> dict:
         cid = self._id()
+        entry = {"id": cid, "ts": time.time(), **entry}
+        json.dumps(entry)  # fails here, not after the plan is written, if the history can't hold it
         self._snapshot(cid)
         self._write(dumps(trip).encode(), dumps(en).encode())
-        self._log({"id": cid, "ts": time.time(), **entry})
+        self._log(entry)
         self._load()
         return {"change_id": cid, "rev": self.rev}
 

@@ -8,7 +8,8 @@
 - Accounts and sessions live in `DATA/auth/` (`users.json`, `sessions.json`); only a SHA-256 hash of each login token
   is stored.
 - Each trip keeps its own member list in `<trip data>/members.json`: who is a member and with what role (`owner` or
-  `member`), emails added ahead of time (they join on their first sign-in), and invite links (stored hashed).
+  `member`), emails added ahead of time (they join on their first sign-in), and invite links (stored
+  hashed; open links' tokens are in `invite_tokens.json` beside it, which the backup skips).
 """
 
 import hashlib
@@ -165,7 +166,13 @@ class Members:
 
     def __init__(self, path: Path):
         self.path = path
+        self.tokens_file = path.with_name("invite_tokens.json")
         self._cache: tuple[int, dict] | None = None
+
+    def tokens(self) -> dict:
+        """Open links' tokens by hash, so an owner can copy a link again. Kept out of members.json, which is backed up."""
+        t = _read(self.tokens_file, {})
+        return t if isinstance(t, dict) else {}
 
     def load(self) -> dict:
         try:
@@ -187,6 +194,9 @@ class Members:
         data["invites"] = [i for i in data.get("invites", []) if i.get("exp", 0) > now and i.get("left", 0) > 0][-MAX_INVITES:]
         _write(self.path, data)
         self._cache = None
+        tokens, still = self.tokens(), {i.get("hash") for i in data["invites"]}
+        if tokens.keys() - still:
+            _write(self.tokens_file, {h: t for h, t in tokens.items() if h in still})
 
     def entry(self, user: dict | None) -> dict | None:
         """The member entry for this signed-in user. An entry added by email (no account yet) is claimed on first match."""
@@ -261,7 +271,8 @@ class Members:
                 "account": public_user(u),
                 "link": is_link_user(m.get("uid")),
             })
-        invites = [{"id": i["hash"][:10], "role": i.get("role", "member"), "exp": i.get("exp"), "left": i.get("left", 0),
+        tokens = self.tokens()
+        invites = [{"id": i["hash"][:10], "token": tokens.get(i["hash"], ""), "role": i.get("role", "member"), "exp": i.get("exp"), "left": i.get("left", 0),
                     "name": i.get("name", ""), "personal": bool(i.get("personal")), "uid": i.get("uid", "")}
                    for i in data["invites"] if i.get("exp", 0) > now and i.get("left", 0) > 0]
         return {"members": out, "invites": invites}
@@ -319,23 +330,36 @@ class Members:
         return m
 
     def create_invite(self, role: str = "member", by: str = "", days: int = 14, uses: int = 10,
-                      personal: bool = False, name: str = "", uid: str = "") -> str:
+                      personal: bool = False, name: str = "", uid: str = "", reuse: bool = False) -> str:
         """An invite link's token. `personal`: for one person, who may join by typing a name instead of using Google.
-        `uid`: signs back in as that member (who joined by link) and brings nobody new. Both work once."""
+        `uid`: signs back in as that member (who joined by link) and brings nobody new. Both work once.
+        `reuse`: gives the open group link, or this person's open link, again and restarts its time and uses."""
         if personal or uid:
             role, uses = "member", 1
         if role not in ROLES:
             raise ValueError("角色只能是 owner 或 member。")
+        data, name = self.load(), clean_name(name)
+        exp, left = int(time.time()) + max(1, min(days, 90)) * 86400, max(1, min(uses, 50))
+        if reuse and (name or not personal):
+            tokens = self.tokens()
+            for i in data["invites"]:
+                if (i.get("hash") in tokens and i.get("exp", 0) > time.time() and i.get("left", 0) > 0 and not i.get("uid")
+                        and bool(i.get("personal")) == personal and i.get("role") == role
+                        and i.get("name", "").casefold() == name.casefold()):
+                    i.update(exp=exp, left=left)
+                    self.save(data)
+                    return tokens[i["hash"]]
         token = secrets.token_urlsafe(18)
-        data = self.load()
         if uid:  # one open link per member: a new one replaces the last
             data["invites"] = [i for i in data["invites"] if i.get("uid") != uid]
         data["invites"].append({
             "hash": _hash(token), "role": role, "by": by, "created": int(time.time()),
-            "exp": int(time.time()) + max(1, min(days, 90)) * 86400, "left": max(1, min(uses, 50)),
-            **({"personal": True} if personal else {}), **({"name": clean_name(name)} if name else {}), **({"uid": uid} if uid else {}),
+            "exp": exp, "left": left,
+            **({"personal": True} if personal else {}), **({"name": name} if name else {}), **({"uid": uid} if uid else {}),
         })
         self.save(data)
+        if not uid:
+            _write(self.tokens_file, {**self.tokens(), _hash(token): token})
         return token
 
     def cancel_invite(self, invite_id: str) -> None:

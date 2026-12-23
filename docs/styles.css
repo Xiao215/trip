@@ -4223,6 +4223,7 @@ span.bk-ck.on { opacity: 0.7; }
 }
 
 .mny-note { font-size: 13px; color: var(--text-dim); }
+.mny-fail { color: var(--amber); font-weight: 600; }
 .mny-note.warn, .mny-err { color: var(--amber); font-size: 12.5px; }
 
 /* ---- the add-expense card ---- */
@@ -4717,6 +4718,7 @@ html.guest-mode #draftAsk { display: none !important; }
   border-top: 1px solid var(--hairline);
 }
 .acc-foot-btn {
+  text-align: left;
   border: 0;
   background: none;
   padding: 0;
@@ -4725,7 +4727,7 @@ html.guest-mode #draftAsk { display: none !important; }
   color: var(--text-faint);
   cursor: pointer;
 }
-.acc-foot-btn:hover { color: var(--rose); }
+.acc-foot-btn:hover, .acc-foot-btn.sure { color: var(--rose); }
 
 .acc-in-row { display: flex; gap: 6px; }
 .acc-in-row .field { flex: 1; min-width: 0; height: 32px; padding: 0 9px; font-size: 13px; }
@@ -4744,6 +4746,11 @@ html.guest-mode #draftAsk { display: none !important; }
 .acc-x { width: 24px; height: 24px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-faint); cursor: pointer; display: grid; place-items: center; }
 .acc-x:hover { background: var(--surface-2); color: var(--rose); }
 .acc-x[data-acc-relink]:hover { color: var(--fjord); }
+.acc-x.sure { width: auto; padding: 0 8px; font: inherit; font-size: 11.5px; font-weight: 500; white-space: nowrap; color: var(--rose); background: color-mix(in srgb, var(--rose) 12%, transparent); }
+.acc-cp { min-width: 48px; height: 26px; padding: 0 9px; border: 1px solid var(--hairline-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; font-size: 11.5px; cursor: pointer; }
+.acc-cp:hover { border-color: var(--fjord); color: var(--fjord); }
+.acc-cp:has(+ .sure) { visibility: hidden; width: 0; min-width: 0; padding: 0; border: 0; }
+.acc-cp.ok { border-color: transparent; background: var(--emerald-soft); color: var(--emerald); }
 .acc-x svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .acc-members .acc-in-row { margin-top: 6px; }
 .acc-members .acc-in-row .btn-secondary { height: 32px; padding: 0 11px; font-size: 12.5px; flex-shrink: 0; }
@@ -4752,13 +4759,10 @@ html.guest-mode #draftAsk { display: none !important; }
 .acc-manual .field { width: 100%; height: 30px; font-size: 11.5px; }
 
 /* invite panel, and links still waiting to be used */
-.acc-inv { display: grid; gap: 7px; padding: 2px 6px 8px; }
+.acc-inv { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; padding: 2px 6px 8px; }
 .acc-inv[hidden] { display: none; }
-.acc-inv .acc-note { padding: 0; }
-.acc-inv .acc-note b { color: var(--text); font-weight: 600; }
-.acc-inv > .field { width: 100%; height: 30px; font-size: 11.5px; }
-.acc-inv .link-btn { font-size: 11.5px; }
-.acc-inv .btn-secondary { height: 32px; padding: 0 11px; font-size: 12.5px; }
+.acc-links { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; max-height: 220px; overflow: auto; }
+.acc-links:empty { display: none; }
 .acc-mem.inv .acc-av { background: none; border: 1px dashed var(--hairline-strong); color: var(--text-faint); }
 .acc-mem.inv .acc-av svg { width: 11px; height: 11px; }
 .acc-mem svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

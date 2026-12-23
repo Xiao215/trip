@@ -14,6 +14,7 @@ trips/*/place_*_cache.json
 *.tmp
 admin.token
 auth/sessions.json
+trips/*/invite_tokens.json
 EOF
 git add -A
 git diff --cached --quiet && exit 0
