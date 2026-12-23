@@ -253,6 +253,7 @@ var UIEN={
   "确定移除这位成员？":"Remove this member?","加入「{t}」":"Join {t}",
   "已登录：{e}":"Signed in as {e}","换个账号":"Use another account",
   "复制链接":"Copy link","连接失败":"Connection problem","暂时连不上行程服务器":"Can't reach the trip server",
+  "浏览器拦住了连接":"Your browser blocked the connection","点地址栏左边的图标，允许访问本地网络，页面会自动重新载入。":"Click the icon to the left of the address, then allow local network access. The page reloads by itself.",
   "行程放在我们自己的小服务器上，这次没能连上。可能是：":"The trip lives on our own small server, and this time it didn't answer. Most likely:",
   "服务器可能在重启或更新，通常一两分钟就好。":"The server is restarting or updating. This usually takes a minute or two.",
   "浏览器插件（比如广告拦截）或 App 内置浏览器可能拦住了连接，换 Safari 或 Chrome 打开试试。":"A browser extension (like an ad blocker) or an app's built-in browser blocked the connection. Try opening the link in Safari or Chrome.",
@@ -6489,6 +6490,7 @@ function signInWith(path,body){
 function acceptInvite(){
   var tok=PENDING_INVITE;PENDING_INVITE="";
   return apiJson("/api/invites/accept",{token:tok}).catch(function(e){
+    if(!e.code)PENDING_INVITE=tok;/* never reached the server: still good */
     if(e.code===410)infoToast(U("邀请链接已失效，请向行程管理员要新的。"));
     else if(e.code!==401)infoToast((typeof e.detail==="string"&&U(e.detail))||U("无法连接行程服务器。"));
     if(e.code===401)throw e;
@@ -6705,7 +6707,7 @@ function lockOut(){
 function cardLang(){return '<button type="button" class="card-lang" data-card-lang lang="'+(en()?"zh-Hans":"en")+'">'+(en()?"中文":"English")+'</button>';}
 document.addEventListener("click",function(e){
   if(!e.target.closest("[data-card-lang]"))return;
-  store("nt-names",en()?"zh":"local");location.reload();
+  store("nt-names",en()?"zh":"local");restoreInvite();location.reload();
 });
 function showLock(msg){showSignIn({msg:msg});}
 
@@ -6787,6 +6789,11 @@ if(CFG.mode==="gate"){
   return;
 }
 
+/* The token goes back into the address before a reload, or the reload would lose the invite. */
+function restoreInvite(){
+  if(!PENDING_INVITE||/[#&]invite=/i.test(location.hash))return;
+  try{history.replaceState(null,"",location.pathname+location.search+(location.hash?location.hash+"&":"#")+"invite="+encodeURIComponent(PENDING_INVITE));}catch(e){}
+}
 /* Invite link (`#invite=<token>`, also after other hash parts): take the token and remove it from the address at
    once, so sharing the page's URL later never passes the invite on. */
 (function extractInvite(){
@@ -6814,10 +6821,17 @@ function fetchProgress(g,n){
 /* The trip couldn't load at all (no saved copy to fall back on): replace the loading bar and skeletons with a
    plain explanation and a way out, so it doesn't look like it's still loading. Offline, it reloads by itself
    once the connection is back. */
-function bootFail(code){
+/* On a device in the server's own Tailscale network the server has a private address, and Chrome lets a public
+   page reach one only with the person's permission. Resolves to the permission when they (or Chrome) said no. */
+function lanDenied(){
+  if(!navigator.permissions||!navigator.permissions.query)return Promise.resolve(null);
+  return navigator.permissions.query({name:"local-network-access"}).then(function(p){return p.state==="denied"?p:null;},function(){return null;});
+}
+function bootFail(code,blocked){
   var bs=$("bootState");if(!bs)return;
+  restoreInvite();
   var offline=navigator.onLine===false,missing=code===404;
-  var kind=missing?"missing":offline?"offline":"down";
+  var kind=missing?"missing":offline?"offline":blocked?"blocked":"down";
   document.documentElement.classList.add("boot-failed");
   var why=kind==="down"?'<ul class="bf-why">'+
       '<li>'+esc(U("服务器可能在重启或更新，通常一两分钟就好。"))+'</li>'+
@@ -6826,10 +6840,11 @@ function bootFail(code){
     '</ul>':'';
   var t={
     down:[U("连接失败"),U("暂时连不上行程服务器"),U("行程放在我们自己的小服务器上，这次没能连上。可能是：")],
+    blocked:[U("连接失败"),U("浏览器拦住了连接"),U("点地址栏左边的图标，允许访问本地网络，页面会自动重新载入。")],
     offline:[U("离线"),U("没信号……派蒙先吃会儿零食"),U("这台设备上还没有保存过这个行程。联网后页面会自动重新载入。")],
     missing:[U("找不到行程"),U("咦？这里什么都没有！"),U("链接可能不完整，或者行程已经改名。请检查链接，或向发链接的人要一个新的。")]
   }[kind];
-  var pm={down:"paimon-dizzy",offline:"paimon-snack",missing:"paimon-shock"}[kind];
+  var pm={down:"paimon-dizzy",blocked:"paimon-dizzy",offline:"paimon-snack",missing:"paimon-shock"}[kind];
   bs.innerHTML='<div class="boot-fail bf-'+kind+'" role="alert">'+
     /* Paimon stands in for the icon: snacking while there's no signal, startled at a missing trip, dizzy when the server is down */
     '<picture><source srcset="img/genshin/'+pm+'-still.webp" media="(prefers-reduced-motion: reduce)"><img class="bf-paimon" src="img/genshin/'+pm+'.webp" alt=""></picture>'+
@@ -6848,6 +6863,11 @@ function bootFail(code){
     if(cp)copyText(location.href,function(ok){cp.textContent=ok?U("已复制"):location.href;});
   };
   if(offline)addEventListener("online",function(){location.reload();},{once:true});
+  if(kind==="down")lanDenied().then(function(p){
+    if(!p)return;
+    bootFail(code,true);
+    p.onchange=function(){if(p.state!=="denied")location.reload();};
+  });
 }
 function loadFromBackend(inviteExpired){
   var hadLogin=hasCreds();
