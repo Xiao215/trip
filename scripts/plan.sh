@@ -9,7 +9,7 @@
 #
 #   scripts/plan.sh members <slug>                        # who is on the trip, and open invite links
 #   scripts/plan.sh add-member <slug> <email> [owner|member]  # they join on their first Google sign-in
-#   scripts/plan.sh remove-member <slug> <email>
+#   scripts/plan.sh remove-member <slug> <email>        # joined by link: the l:... id that "members" shows
 #   scripts/plan.sh invite <slug> [days] [owner|member]   # print an invite link (up to 10 people)
 #   scripts/plan.sh visibility <slug> [public-itinerary|private]  # show or set who can see the itinerary
 #
@@ -52,7 +52,7 @@ if "detail" in d:
 for m in d.get("members", []):
     a = m.get("account") or {}
     st = "joined" if m.get("joined") else "not signed in yet"
-    print("%-7s %-36s %-24s %s" % (m["role"], m["email"], a.get("name") or m.get("name") or "", st))
+    print("%-7s %-36s %-24s %s" % (m["role"], m["email"] or m["key"], a.get("name") or m.get("name") or "", st))
 if d.get("invites"):
     print("%d open invite link(s)" % len(d["invites"]))
 '

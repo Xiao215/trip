@@ -64,7 +64,7 @@ TRIP_SITE=https://me.github.io/trip/
 
    The server checks the plan first and refuses it with the reasons if anything's wrong: a missing field, a `[[place]]` that doesn't exist, Chinese without its English. Then it prints the trip's link.
 
-4. **Open the link, sign in with Google and invite people** (Invite someone, in the menu under your name). That's it.
+4. **Open the link, sign in with Google and invite people** (Invite someone, in the menu under your name: a link for each friend, who can join without a Google account). That's it.
 
 **Changing it later:** usually you just ask the assistant. To edit the file by hand, or change many things at once:
 
@@ -87,8 +87,8 @@ Pull right before editing, so you have the assistant's latest changes. The versi
 | `scripts/plan.sh list` | trips on the server |
 | `scripts/plan.sh members my-trip` | who's on the trip |
 | `scripts/plan.sh add-member my-trip <email> [owner\|member]` | they join the first time they sign in |
-| `scripts/plan.sh remove-member my-trip <email>` | take someone off |
-| `scripts/plan.sh invite my-trip [days]` | print an invite link |
+| `scripts/plan.sh remove-member my-trip <email>` | take someone off (someone who joined by link: the `l:…` id that `members` shows) |
+| `scripts/plan.sh invite my-trip [days]` | print a group invite link (Google sign-in) |
 | `scripts/plan.sh visibility my-trip [public-itinerary\|private]` | show or set who can see the plan |
 
 ### With Claude Code
@@ -102,17 +102,22 @@ The site's code is public (GitHub Pages). Each trip's plan, ledger, chats, files
 - **Visibility.** A trip is `public-itinerary` (the default) or `private`:
   - **`public-itinerary`:** anyone with the link sees the itinerary without signing in (overview, days, guide, photos). The server leaves out `bookings`, `prep`, `entry`, `budget` and anything under a `private` field before sending it. The ledger, assistant, private files and edits need a member.
   - **`private`:** only a sign-in card shows until a member signs in.
-- **Members, and who can sign in.** Each trip has its own list of approved emails, each one `owner` or `member`. Owners can invite people, remove them and switch the trip's visibility. People get on a list in two ways:
+- **Members, and who can sign in.** Each trip has its own list of people, each one `owner` or `member`. Owners can invite people, remove them and switch the trip's visibility. People get on a list in three ways:
+  - they open a **personal invite link** (Invite someone, in the menu under the owner's avatar) and type their name, with no Google account, so it also works inside WeChat. It works once, for 14 days;
   - an owner adds their email: Members in the menu under their avatar, or `plan.sh add-member`;
-  - they open an invite link (valid 14 days for up to 10 people by default).
+  - they open a group link and sign in with Google (Copy a group link, or `plan.sh invite`; valid 14 days for up to 10 people by default).
+
+  Owners see links nobody has used yet under Members, and can cancel them.
 
   Only those people can sign in at all. A Google account whose email is on no trip's list on the server, and that holds no open invite, is refused at sign-in: the page shows "This account isn't on this trip" with that email and a button to use another account, and the server creates no account for it. Someone on another trip's list may sign in but sees only what a guest sees here.
+- **People who joined by link.** Whoever opens a personal link first can use it, so send each one privately. There's no password behind these accounts: a lost login (a new phone, WeChat's browser versus Safari) comes back only through a new link to the same member. They can make one themselves (Sign in on another device, valid 1 day), or an owner can (the link icon beside their name, 14 days). An owner can't make one for someone who is also on another trip, since it would open that trip too. Removing them from their last trip deletes the account.
 - **Names come from accounts.** Expenses, plan approvals and questions to the assistant carry the member's name from the server, not whatever a page sends.
 - **Private files.** In each booking on the Prep tab, members can keep confirmation numbers, addresses, door codes and uploaded tickets or receipts (up to 10 MB each). They're stored outside the plan, in the trip's `private/` folder on the server, and the plan never holds them.
 - **Signing in:**
   - Google's ID token goes to `POST /api/auth/google`. The server checks it with `google-auth` and returns its own login token, good for 90 days and renewed while in use. The page keeps that token in `localStorage` (`nt-session`, one sign-in for every trip) and sends it as `Authorization: Bearer …`.
   - Only a hash of each token is stored, in `data/auth/`.
-  - In in-app browsers (WeChat, Instagram, …), where Google refuses to sign in, the card asks you to open the page in Safari or Chrome.
+  - A personal invite link goes to `POST /api/auth/link` with the name typed, and gives the same kind of login token. The link's own token is stored only as a hash.
+  - In in-app browsers (WeChat, Instagram, …), where Google refuses to sign in, the card (without a personal link) asks you to open the page in Safari or Chrome.
 
 ## Run your own copy
 

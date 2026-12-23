@@ -3,6 +3,8 @@
 - People sign in with Google. The page gets a Google-signed ID token and sends it to `/api/auth/google`; the backend
   checks it (signature, audience, issuer, expiry, verified email) and gives back its own login token, which the page
   sends as `Authorization: Bearer <token>`. One login works for every trip on this server.
+- Or, without Google, with a personal invite link: it works once, and the person only types their name. Their account
+  (id `l:...`, no email) is reached again only through a new link made for that member, by an owner or by themselves.
 - Accounts and sessions live in `DATA/auth/` (`users.json`, `sessions.json`); only a SHA-256 hash of each login token
   is stored.
 - Each trip keeps its own member list in `<trip data>/members.json`: who is a member and with what role (`owner` or
@@ -23,6 +25,7 @@ ROLES = ("owner", "member")
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,}$")
 MAX_MEMBERS = 50
 MAX_INVITES = 50
+LINK_UID = "l:"  # accounts made from a personal invite link; Google's are "g:"
 
 
 def _hash(token: str) -> str:
@@ -44,6 +47,15 @@ def norm_email(email: str | None) -> str:
 
 def valid_email(email: str) -> bool:
     return bool(EMAIL_RE.fullmatch(email))
+
+
+def is_link_user(uid: str | None) -> bool:
+    return (uid or "").startswith(LINK_UID)
+
+
+def clean_name(name: str) -> str:
+    """A name as typed: control and invisible characters out, runs of spaces to one, at most 24 characters."""
+    return " ".join("".join(c if c.isprintable() else " " for c in name or "").split())[:24].strip()
 
 
 def public_user(u: dict | None) -> dict | None:
@@ -136,6 +148,13 @@ class Accounts:
             self._save_sessions()
         return u
 
+    def delete(self, uid: str) -> None:
+        """Remove an account and sign it out everywhere."""
+        self.sessions = {k: s for k, s in self.sessions.items() if s.get("uid") != uid}
+        self._save_sessions()
+        if self.users.pop(uid, None) is not None:
+            self._save_users()
+
     def end_session(self, token: str) -> None:
         if self.sessions.pop(_hash(token or ""), None) is not None:
             self._save_sessions()
@@ -191,10 +210,24 @@ class Members:
         email = norm_email(email)
         return any(m.get("uid") == uid or (email and norm_email(m.get("email")) == email) for m in self.load()["members"])
 
-    def invite_open(self, token: str) -> bool:
-        """Whether an invite link can still be used."""
+    def find_invite(self, token: str) -> dict | None:
+        """The invite this link's token belongs to, if it can still be used."""
         h, now = _hash(token or ""), time.time()
-        return any(hmac_eq(i.get("hash", ""), h) and i.get("exp", 0) > now and i.get("left", 0) > 0 for i in self.load()["invites"])
+        return next((i for i in self.load()["invites"]
+                     if hmac_eq(i.get("hash", ""), h) and i.get("exp", 0) > now and i.get("left", 0) > 0), None)
+
+    def invite_open(self, token: str) -> bool:
+        """Whether an invite link can still bring someone new onto the trip."""
+        inv = self.find_invite(token)
+        return bool(inv and not inv.get("uid"))
+
+    def use_invite(self, inv: dict, data: dict | None = None) -> None:
+        """Count one use of the invite and save, along with any member just added to `data`."""
+        data = data or self.load()
+        for i in data["invites"]:
+            if i.get("hash") == inv["hash"]:
+                i["left"] = i.get("left", 1) - 1
+        self.save(data)
 
     def role_of(self, user: dict | None) -> str | None:
         m = self.entry(user)
@@ -208,6 +241,8 @@ class Members:
 
     def _find_key(self, data: dict, key: str) -> dict | None:
         k = (key or "").strip()
+        if not k:  # people who joined by link have no email, so an empty key would match them
+            return None
         return next((m for m in data["members"] if m.get("uid") == k or norm_email(m.get("email")) == norm_email(k)), None)
 
     def listing(self, accounts: Accounts) -> dict:
@@ -224,8 +259,10 @@ class Members:
                 "ledgerName": m.get("ledgerName", ""),
                 "joined": bool(m.get("uid")),
                 "account": public_user(u),
+                "link": is_link_user(m.get("uid")),
             })
-        invites = [{"id": i["hash"][:10], "role": i.get("role", "member"), "exp": i.get("exp"), "left": i.get("left", 0)}
+        invites = [{"id": i["hash"][:10], "role": i.get("role", "member"), "exp": i.get("exp"), "left": i.get("left", 0),
+                    "name": i.get("name", ""), "personal": bool(i.get("personal")), "uid": i.get("uid", "")}
                    for i in data["invites"] if i.get("exp", 0) > now and i.get("left", 0) > 0]
         return {"members": out, "invites": invites}
 
@@ -268,7 +305,7 @@ class Members:
         self.save(data)
         return m
 
-    def remove(self, key: str) -> None:
+    def remove(self, key: str) -> dict:
         data = self.load()
         m = self._find_key(data, key)
         if not m:
@@ -276,40 +313,66 @@ class Members:
         if m["role"] == "owner" and self.owners(data) <= 1:
             raise ValueError("至少要留一个管理员（owner）。")
         data["members"] = [x for x in data["members"] if x is not m]
+        if m.get("uid"):  # a link that signs back in as them goes too
+            data["invites"] = [i for i in data["invites"] if i.get("uid") != m["uid"]]
         self.save(data)
+        return m
 
-    def create_invite(self, role: str = "member", by: str = "", days: int = 14, uses: int = 10) -> str:
+    def create_invite(self, role: str = "member", by: str = "", days: int = 14, uses: int = 10,
+                      personal: bool = False, name: str = "", uid: str = "") -> str:
+        """An invite link's token. `personal`: for one person, who may join by typing a name instead of using Google.
+        `uid`: signs back in as that member (who joined by link) and brings nobody new. Both work once."""
+        if personal or uid:
+            role, uses = "member", 1
         if role not in ROLES:
             raise ValueError("角色只能是 owner 或 member。")
         token = secrets.token_urlsafe(18)
         data = self.load()
+        if uid:  # one open link per member: a new one replaces the last
+            data["invites"] = [i for i in data["invites"] if i.get("uid") != uid]
         data["invites"].append({
             "hash": _hash(token), "role": role, "by": by, "created": int(time.time()),
             "exp": int(time.time()) + max(1, min(days, 90)) * 86400, "left": max(1, min(uses, 50)),
+            **({"personal": True} if personal else {}), **({"name": clean_name(name)} if name else {}), **({"uid": uid} if uid else {}),
         })
         self.save(data)
         return token
 
+    def cancel_invite(self, invite_id: str) -> None:
+        data = self.load()
+        left = [i for i in data["invites"] if i.get("hash", "")[:10] != invite_id]
+        if len(left) == len(data["invites"]):
+            raise LookupError("这个链接已经用过或取消了。")
+        data["invites"] = left
+        self.save(data)
+
+    def join_by_link(self, inv: dict, uid: str) -> None:
+        """Add the new account made from a personal invite, and use the invite up."""
+        data = self.load()
+        if len(data["members"]) >= MAX_MEMBERS:
+            raise ValueError(f"最多 {MAX_MEMBERS} 个成员。")
+        now = int(time.time())
+        data["members"].append({"email": "", "uid": uid, "role": "member", "added": now, "joined": now,
+                                "by": "invite:" + inv["hash"][:10]})
+        self.use_invite(inv, data)
+
     def accept_invite(self, token: str, user: dict) -> str:
         """Add the signed-in user with the invite's role. Someone already in the trip keeps their role and the
         invite isn't used up. Raises LookupError for an unknown, used-up or expired invite."""
-        data = self.load()
-        h, now = _hash(token or ""), time.time()
-        inv = next((i for i in data["invites"] if hmac_eq(i.get("hash", ""), h)), None)
-        if not inv or inv.get("exp", 0) < now or inv.get("left", 0) <= 0:
-            raise LookupError("邀请链接已失效。")
-        existing = self.entry(user)
+        existing = self.entry(user)  # first: people reopen the same link from the chat long after it was used
         if existing:
             return existing["role"]
+        inv = self.find_invite(token)
+        if not inv:
+            raise LookupError("邀请链接已失效。")
+        if inv.get("uid"):
+            raise ValueError("这个链接是给另一位成员的，先退出登录再打开它。")
         data = self.load()
         if len(data["members"]) >= MAX_MEMBERS:
             raise ValueError(f"最多 {MAX_MEMBERS} 个成员。")
         data["members"].append({"email": user.get("email", ""), "uid": user["id"], "role": inv.get("role", "member"),
-                                "added": int(now), "joined": int(now), "by": "invite:" + h[:10]})
-        for i in data["invites"]:
-            if i.get("hash") == h:
-                i["left"] = i.get("left", 1) - 1
-        self.save(data)
+                                "added": int(time.time()), "joined": int(time.time()), "by": "invite:" + inv["hash"][:10]})
+        self.use_invite(inv, data)
         return inv.get("role", "member")
 
 

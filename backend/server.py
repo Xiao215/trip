@@ -4,7 +4,7 @@ Every trip lives in its own folder, `DATA/trips/<slug>/` (plan history, ledger, 
 its API is under `/t/<slug>/api/...`. Two server-wide routes sit at the root: `/api/health` and `/api/trips`. Accounts
 and login sessions are shared by all trips (`DATA/auth/`, see auth.py).
 
-Access: anyone may read a `public-itinerary` trip's itinerary. Members sign in with Google and are on the trip's
+Access: anyone may read a `public-itinerary` trip's itinerary. Members sign in with Google or a personal invite link and are on the trip's
 member list as `owner` or `member`; only they see bookings, files, the ledger and the assistant.
 """
 
@@ -37,7 +37,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from atomic import read_json, write_bytes, write_json
-from auth import Accounts, Members, bearer, norm_email, public_user, verify_google
+from auth import LINK_UID, Accounts, Members, bearer, clean_name, is_link_user, norm_email, public_user, verify_google
 from plan import Plan, PlanError
 
 load_dotenv(Path(__file__).with_name(".env"))  # settings already in the environment (systemd, a launcher) win
@@ -1709,6 +1709,17 @@ class InviteIn(BaseModel):
     role: str = Field(default="member", pattern="^(owner|member)$")
     days: int = Field(default=14, ge=1, le=90)
     uses: int = Field(default=10, ge=1, le=50)
+    personal: bool = False  # one person's link: it works once, and they can join with just a name
+    name: str = Field(default="", max_length=60)
+
+
+class InviteIdIn(BaseModel):
+    id: str = Field(pattern=r"^[0-9a-f]{10}$")
+
+
+class LinkSignInIn(BaseModel):
+    invite: str = Field(min_length=8, max_length=200)
+    name: str = Field(default="", max_length=60)
 
 
 class AcceptIn(BaseModel):
@@ -1813,6 +1824,50 @@ async def auth_dev(body: DevSignInIn, req: Request, store: Store):
     return _session_reply(store, ACCOUNTS.start_session(user["id"]), user)
 
 
+def _open_invite(store: TripStore, token: str) -> dict:
+    inv = store.members.find_invite(token)
+    if not inv or (inv.get("uid") and not (ACCOUNTS.get(inv["uid"]) and store.members.lists(inv["uid"], ""))):
+        raise HTTPException(410, "邀请链接已失效。")
+    return inv
+
+
+@router.post("/api/invites/info")
+async def invite_info(body: AcceptIn, store: Store):
+    """What the sign-in card offers whoever opened an invite link. Looking doesn't use the link up."""
+    inv = _open_invite(store, body.token)
+    name = ACCOUNTS.get(inv["uid"]).get("name", "") if inv.get("uid") else inv.get("name", "")
+    return {"personal": bool(inv.get("personal")), "relink": bool(inv.get("uid")), "name": name}
+
+
+@router.post("/api/auth/link")
+async def auth_link(body: LinkSignInIn, store: Store):
+    """Sign in with a personal invite link, without Google: a new person joins under the name they type; a link made
+    for someone who already joined this way signs them back in. Either works once. There is no await between checking
+    the link and using it up, so two people can't both use it."""
+    _auth_rate_limit()
+    inv = _open_invite(store, body.invite)
+    if inv.get("uid"):
+        user = ACCOUNTS.get(inv["uid"])
+        store.members.use_invite(inv)
+    else:
+        if not inv.get("personal"):
+            raise HTTPException(403, "这个链接要用 Google 登录。")
+        name = clean_name(body.name)
+        if not name:
+            raise HTTPException(400, "写一下你的名字。")
+        # the ledger and approvals go by name, so two people can't share one
+        if any(n.casefold() == name.casefold() for n in store.member_names()):
+            raise HTTPException(409, "已经有同行人叫这个名字了，换一个吧。")
+        uid = LINK_UID + secrets.token_urlsafe(12)
+        try:
+            store.members.join_by_link(inv, uid)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        user = ACCOUNTS.upsert(uid, "", name, name)
+    print(f"[{store.slug}:members] {user['id']} signed in with an invite link", flush=True)
+    return _session_reply(store, ACCOUNTS.start_session(user["id"]), user)
+
+
 @router.post("/api/auth/logout")
 async def auth_logout(authorization: OptHeader = None):
     ACCOUNTS.end_session(bearer(authorization))
@@ -1847,7 +1902,7 @@ async def list_members(store: Store, who: Member):
 @router.post("/api/members")
 async def add_member(body: MemberIn, store: Store, who: Owner):
     try:
-        store.members.add(body.email, body.role, by=who.user["email"])
+        store.members.add(body.email, body.role, by=who.user["email"] or who.user["id"])
     except ValueError as e:
         raise HTTPException(400, str(e))
     return store.members.listing(ACCOUNTS)
@@ -1870,10 +1925,29 @@ async def update_member(body: MemberUpdateIn, store: Store, who: Member):
     return {"ok": True, **_me_fields(store, Who("member", who.role, who.user, store.members.display_name(who.user)))}
 
 
+def _other_trips(store: TripStore, uid: str) -> bool:
+    """Whether this account is on another trip's list. A trip that can't be read counts as yes, to be safe."""
+    for slug in trip_slugs():
+        if slug == store.slug:
+            continue
+        try:
+            if get_store(slug).members.lists(uid, ""):
+                return True
+        except (HTTPException, SystemExit, ValueError, OSError):
+            return True
+    return False
+
+
+def _remove_member(store: TripStore, key: str) -> None:
+    uid = store.members.remove(key).get("uid", "")
+    if is_link_user(uid) and not _other_trips(store, uid):
+        ACCOUNTS.delete(uid)  # nothing else can reach an account made from a link
+
+
 @router.post("/api/members/remove")
 async def remove_member(body: MemberKeyIn, store: Store, who: Owner):
     try:
-        store.members.remove(body.key)
+        _remove_member(store, body.key)
     except LookupError as e:
         raise HTTPException(404, str(e))
     except ValueError as e:
@@ -1883,8 +1957,34 @@ async def remove_member(body: MemberKeyIn, store: Store, who: Owner):
 
 @router.post("/api/invites")
 async def create_invite(body: InviteIn, store: Store, who: Owner):
-    token = store.members.create_invite(body.role, by=who.user["email"], days=body.days, uses=body.uses)
-    return {"token": token, "days": body.days, "uses": body.uses, "role": body.role}
+    token = store.members.create_invite(body.role, by=who.user["email"] or who.user["id"], days=body.days, uses=body.uses,
+                                        personal=body.personal, name=body.name)
+    return {"token": token, "days": body.days, "uses": 1 if body.personal else body.uses, "role": body.role}
+
+
+@router.post("/api/invites/cancel")
+async def cancel_invite(body: InviteIdIn, store: Store, who: Owner):
+    try:
+        store.members.cancel_invite(body.id)
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    return store.members.listing(ACCOUNTS)
+
+
+@router.post("/api/invites/relink")
+async def relink_member(body: MemberKeyIn, store: Store, who: Member):
+    """A link that signs back in as someone who joined by link: for their other device, or after they lost their login.
+    They can make their own. An owner can make one only for someone on no other trip, since it would open those too."""
+    mine = body.key == who.user["id"]
+    if not mine and who.role != "owner":
+        raise HTTPException(403, "只有行程管理员可以管理成员。")
+    if not is_link_user(body.key) or not ACCOUNTS.get(body.key) or not store.members.lists(body.key, ""):
+        raise HTTPException(404, "没有这个成员。")
+    if not mine and _other_trips(store, body.key):
+        raise HTTPException(409, "对方也在别的行程里，请让对方自己生成链接，或移除后重新邀请。")
+    days = 1 if mine else 14
+    token = store.members.create_invite(by=who.user["email"] or who.user["id"], days=days, uid=body.key)
+    return {"token": token, "days": days, "uses": 1}
 
 
 @router.post("/api/invites/accept")
@@ -1896,7 +1996,7 @@ async def accept_invite(body: AcceptIn, store: Store, authorization: OptHeader =
         raise HTTPException(410, str(e))
     except ValueError as e:
         raise HTTPException(400, str(e))
-    print(f"[{store.slug}:members] {user['email']} joined as {role}", flush=True)
+    print(f"[{store.slug}:members] {user['email'] or user['id']} joined as {role}", flush=True)
     return _session_reply(store, token, user)
 
 
@@ -1907,7 +2007,7 @@ async def admin_members(body: AdminMembersIn, store: Store):
         if body.op == "add":
             store.members.add(body.email, body.role, by="admin")
         elif body.op == "remove":
-            store.members.remove(body.email)
+            _remove_member(store, body.email)
         elif body.op == "invite":
             return {"token": store.members.create_invite(body.role, by="admin", days=body.days), "days": body.days, "role": body.role}
     except LookupError as e:

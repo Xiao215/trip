@@ -213,7 +213,7 @@ var UIEN={
   "在右上角的成员菜单里管理同行人":"Manage travelers in the members menu (top right)","{n} 人":"{n} people",
   "说一句或拍张小票，例：昨晚晚餐 86 欧，我付的，大家平摊":"Say it or snap a receipt, e.g. dinner last night €86, I paid, split with everyone",
   "让 AI 帮你填":"Let AI fill it in","拍小票或选照片":"Snap or pick a receipt photo","自动填写":"Fill in","识别中…":"Reading…",
-  "项目":"What","货币":"Currency","类别":"Category","全选":"All","每人 {v}":"{v} each","移除":"Remove",
+  "项目":"What","货币":"Currency","类别":"Category","全选":"All","每人 {v}":"{v} each","删除":"Delete","移除":"Remove",
   "这张图片打不开。":"Couldn't open that image.","写一句话或者拍张小票。":"Type a sentence or add a receipt photo.",
   "离线时不能自动填写，请手动填。":"Auto-fill needs a connection; fill it in by hand.",
   "已填好，请核对：":"Filled in. Please check:","已填好，核对一下再保存。":"Filled in. Check it, then save.",
@@ -223,7 +223,7 @@ var UIEN={
   "行程助手今天的提问次数用完了。":"The assistant has hit today's limit.",
   "累计支出":"Total spent","{n} 笔记录":"{n} entries","成员":"Traveler","已付":"Paid","应摊":"Share","差额":"Balance",
   "结清方案":"Settlement","{a} 支付给 {b}":"{a} → {b}","账目已平，无需转账。":"All balances settled.",
-  "记一笔开销":"Log an expense","项目说明（例：超市采购、加油、晚餐）":"Description (e.g. groceries, fuel, dinner)","金额":"Amount","日期":"Date","谁付的":"Paid by","平摊给":"Split","保存记录":"Save expense",
+  "记一笔开销":"Log an expense","例：超市采购、加油、晚餐":"e.g. groceries, fuel, dinner","说一句或拍张小票，例：昨晚晚餐 86 欧":"Say it or snap a receipt, e.g. dinner last night €86","上个月":"Previous month","下个月":"Next month","行程日":"Trip days","金额":"Amount","日期":"Date","谁付的":"Paid by","平摊给":"Split","保存记录":"Save expense",
   "暂无开销记录。":"No expenses logged yet.","{p} 付款":"Paid by {p}","全员平摊":"split equally","个人消费":"personal","{n} 人平摊（{w}）":"split {n} ways ({w})","待同步":"pending",
   "请输入大于 0 的金额。":"Enter an amount greater than 0.","请至少选择一人分摊。":"Select at least one person.",
   "确定删除「{w}」？":"Delete “{w}”?","确定移除成员 {p}？":"Remove {p}?","{p} 名下仍有账目，请先删除相关记录。":"{p} still has logged expenses.",
@@ -263,7 +263,19 @@ var UIEN={
   "先看看公开行程":"Just look at the itinerary","先不登录":"Not now","这个服务器还没有开启 Google 登录。":"Google sign-in isn't set up on this server yet.",
   "无法载入 Google 登录，请检查网络后重试。":"Couldn't load Google sign-in. Check your connection and try again.",
   "邀请链接已失效，请向行程管理员要新的。":"This invite link has expired. Ask the trip owner for a new one.",
-  "欢迎，{n}":"Welcome, {n}",
+  "欢迎，{n}":"Welcome, {n}","欢迎回来，{n}":"Welcome back, {n}",
+  "通过邀请链接加入":"Joined by invite link","在另一台设备登录":"Sign in on another device","复制链接，1 天内有效":"Copy a link, good for 1 day",
+  "{n} 的链接好了":"{n}'s link is ready","只能用一次，14 天内有效":"works once, for 14 days",
+  "再邀请一个":"Invite another","朋友的名字":"Friend's name","生成链接":"Make link","大家都有 Google 账号？":"Everyone has Google?","复制群链接":"Copy a group link","（最多 10 人）":"(up to 10 people)",
+  "给 {n} 新的登录链接":"New sign-in link for {n}","登录链接已复制，只能用一次，14 天内有效。":"Sign-in link copied. It works once, for 14 days.",
+  "登录链接":"Sign-in link","邀请链接":"Invite link","群链接":"Group link","登录链接还没用":"sign-in link not used yet","链接还没用":"link not used yet","还能加入 {n} 人":"{n} places left","剩 {n} 天":"{n}d left",
+  "取消这个链接":"Cancel this link","取消这个链接？拿到它的人就不能再用了。":"Cancel this link? Whoever has it won't be able to use it.",
+  "你是用邀请链接加入的。退出后要请行程管理员发新链接才能再登录，确定退出？":"You joined with an invite link. Once you sign out, you'll need a new link from the trip owner to get back in. Sign out?",
+  "这个邀请链接已经用过或过期了。请向行程管理员要一个新的。":"This invite link was already used or has expired. Ask the trip owner for a new one.",
+  "你的名字":"Your name","加入行程":"Join the trip","或":"or","请向行程管理员要邀请链接。":"Ask the trip owner for an invite link.",
+  "已经有同行人叫这个名字了，换一个吧。":"Someone on this trip already uses that name. Pick another.","写一下你的名字。":"Enter your name.","这个链接要用 Google 登录。":"This link needs Google sign-in.",
+  "这个链接是给另一位成员的，先退出登录再打开它。":"This link is for another member. Sign out first, then open it.","这个链接已经用过或取消了。":"This link was already used or cancelled.",
+  "对方也在别的行程里，请让对方自己生成链接，或移除后重新邀请。":"They're on another trip too, so ask them to make the link themselves, or remove them and invite them again.",
   "登录已过期，请重新登录。":"Your sign-in expired. Please sign in again.",
   "登录后才能用行程助手。":"Sign in to use the trip assistant.","没信号……派蒙先吃会儿零食":"No signal… Paimon's having a snack","咦？这里什么都没有！":"Huh? There's nothing here!","公开行程":"Shared itinerary",
   "邀请链接已失效，当前以访客视图浏览":"Invite link expired — showing public itinerary",
@@ -5650,11 +5662,11 @@ document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!$("curMenu
 /* ---------- View 5: Shared Expense Ledger ---------- */
 var MCAT=[
   ["food","餐饮","Dining","#c46816"],
-  ["groceries","超市","Groceries","#d97706"],
+  ["groceries","超市","Groceries","#2b7a52"],
   ["fuel","油费","Fuel","#1f5678"],
-  ["transport","交通","Transit","#2b7da3"],
+  ["transport","交通","Transit","#2492b8"],
   ["stay","住宿","Lodging","#6f4e96"],
-  ["tickets","门票","Tickets","#2b7a52"],
+  ["tickets","门票","Tickets","#b83b4a"],
   ["other","其他","Other","#647684"]
 ];
 function ledgerCurrencies(){
@@ -5772,18 +5784,21 @@ function renderMoney(){
   if(!P.length){
     h+='<p class="mny-note">'+esc(U("先在右上角的成员菜单里邀请同行人，他们会自动出现在账本里。"))+'</p>';
   }else if(items.length){
-    h+='<div class="mny-total-row"><span class="mono">'+esc(U("累计支出"))+' · '+esc(U("{n} 笔记录",{n:items.length}))+'</span><b>'+esc(fmtC(B.total,sc))+'</b></div>';
+    h+='<div class="mny-total-row"><span>'+esc(U("累计支出"))+' · '+esc(U("{n} 笔记录",{n:items.length}))+'</span><b class="tabular">'+esc(fmtC(B.total,sc))+'</b></div>';
     h+='<ul class="mny-legend">'+MCAT.filter(function(c){return B.byCat[c[0]];}).map(function(c){
-      return '<li><span class="dot" style="--c:'+c[3]+'"></span>'+esc(en()?c[2]:c[1])+' <span class="mono">'+esc(fmtC(B.byCat[c[0]],sc))+'</span></li>';
+      return '<li>'+mCatIcon(c)+'<span>'+esc(en()?c[2]:c[1])+'</span><b class="tabular">'+esc(fmtC(B.byCat[c[0]],sc))+'</b></li>';
     }).join("")+'</ul>';
+    /* alone on the trip there's no one to settle with, so the totals say it all */
+    if(Object.keys(B.people).length>1){
     h+='<table class="mny-tbl"><thead><tr><th>'+esc(U("成员"))+'</th><th>'+esc(U("已付"))+'</th><th>'+esc(U("应摊"))+'</th><th>'+esc(U("差额"))+'</th></tr></thead><tbody>'+Object.keys(B.people).map(function(p){
       var x=B.people[p],n=x.paid-x.share;
-      return '<tr><td>'+esc(p)+'</td><td>'+esc(fmtC(x.paid,sc))+'</td><td>'+esc(fmtC(x.share,sc))+'</td><td class="'+(n>.5?"pos":n<-.5?"neg":"")+'">'+(n>.5?"+":n<-.5?"−":"")+esc(fmtC(Math.abs(n),sc))+'</td></tr>';
+      return '<tr><td><span class="mny-nm">'+mFace(p)+esc(p)+'</span></td><td>'+esc(fmtC(x.paid,sc))+'</td><td>'+esc(fmtC(x.share,sc))+'</td><td class="'+(n>.5?"pos":n<-.5?"neg":"")+'">'+(n>.5?"+":n<-.5?"−":"")+esc(fmtC(Math.abs(n),sc))+'</td></tr>';
     }).join("")+'</tbody></table>';
     var tr=settleUp(B.people);
-    h+='<div class="mny-settle"><span class="mono">'+esc(U("结清方案"))+'</span>'+(tr.length?'<ul>'+tr.map(function(t){
-      return '<li>'+U("{a} 支付给 {b}",{a:'<b>'+esc(t[0])+'</b>',b:'<b>'+esc(t[1])+'</b>'})+' <span class="mono">'+esc(fmtC(t[2],sc))+'</span></li>';
+    h+='<div class="mny-settle"><span class="mny-lbl">'+esc(U("结清方案"))+'</span>'+(tr.length?'<ul>'+tr.map(function(t){
+      return '<li>'+U("{a} 支付给 {b}",{a:'<b class="mny-nm">'+mFace(t[0])+esc(t[0])+'</b>',b:'<b class="mny-nm">'+mFace(t[1])+esc(t[1])+'</b>'})+'<span class="tabular">'+esc(fmtC(t[2],sc))+'</span></li>';
     }).join("")+'</ul>':'<p style="font-size:13px;color:var(--text-dim)">'+esc(U("账目已平，无需转账。"))+'</p>')+'</div>';
+    }
   }
   h+='</div>';
   $("moneySum").hidden=!!P.length&&!items.length;
@@ -5794,23 +5809,37 @@ function renderMoney(){
   $("moneyList").innerHTML=Object.keys(byDay).sort().reverse().map(function(d){
     var list=byDay[d].sort(function(a,b){return (b.ts||9e15)-(a.ts||9e15);}),D=BYDATE[d];
     var sum=list.reduce(function(a,x){return a+(fxTo(x.amount,x.currency,sc)||0);},0);
-    return '<div class="mny-day"><div class="mny-dh"><span class="mono">'+mdPad(d)+' '+wk(d)+'</span>'+(D?'<span style="font-size:13px;color:var(--text-dim)">'+esc(plain(D.short||D.title))+'</span>':'')+'<small>'+esc(fmtC(sum,sc))+'</small></div><ul>'+list.map(function(x){
+    return '<div class="mny-day"><div class="mny-dh"><b>'+esc(mDateTxt(d))+'</b>'+(D?'<span>'+esc(plain(D.short||D.title))+'</span>':'')+'<small class="tabular">'+esc(fmtC(sum,sc))+'</small></div><ul>'+list.map(function(x){
       var c=mcat(x.cat),v=fxTo(x.amount,x.currency,sc),all=x.split.length===P.length&&P.every(function(p){return x.split.indexOf(p)>=0;});
       var who=U("{p} 付款",{p:esc(x.paidBy)})+" · "+(all?U("全员平摊"):x.split.length===1&&x.split[0]===x.paidBy?U("个人消费"):U("{n} 人平摊（{w}）",{n:x.split.length,w:x.split.join(", ")}));
-      return '<li class="mny-it"><span class="dot" style="--c:'+c[3]+'" title="'+esc(en()?c[2]:c[1])+'"></span>'+
+      return '<li class="mny-it">'+mCatIcon(c,en()?c[2]:c[1])+
         '<div class="mny-w"><b>'+esc(x.what)+'</b><small>'+esc(who)+(x.pending?' · '+esc(U("待同步")):"")+'</small></div>'+
         '<div class="mny-amt"><b>'+esc(fmtC(x.amount,x.currency,true))+'</b>'+(x.currency!==sc&&v!=null?'<small>≈ '+esc(fmtC(v,sc))+'</small>':'')+'</div>'+
-        '<button type="button" class="mny-del" data-del="'+esc(x.id)+'" aria-label="Delete">×</button></li>';
+        '<button type="button" class="mny-del" data-del="'+esc(x.id)+'" aria-label="'+esc(U("删除"))+'">'+MNY_SVG.x+'</button></li>';
     }).join("")+'</ul></div>';
-  }).join("")||(P.length?'<p class="mny-note">'+esc(U("暂无开销记录。"))+'</p>':"");
+  }).join("")||(P.length?'<p class="mny-empty">'+esc(U("暂无开销记录。"))+'</p>':"");
 }
 
 var MNY_SVG={
+  down:'<svg class="mny-chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8l4 4 4-4"/></svg>',
+  left:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 5l-5 5 5 5"/></svg>',
+  right:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 5l5 5-5 5"/></svg>',
+  cal:'<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12.5" rx="2.5"/><path d="M3 8.5h14M7 2.8v3M13 2.8v3"/></svg>',
   spark:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.9L19 9.7l-5.2 1.8L12 16.4l-1.8-4.9L5 9.7l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>',
   cam:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>',
   check:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>',
   x:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>'
 };
+var MCAT_SVG={
+  food:'<path d="M7 3v6.5a2.5 2.5 0 0 0 5 0V3M9.5 3v18M17.5 21V3c-2 1.4-3 4-3 7v3.5h3"/>',
+  groceries:'<path d="M3 4h2.2l2.4 11h10l2-8H6"/><circle cx="9" cy="19.2" r="1.3"/><circle cx="16.4" cy="19.2" r="1.3"/>',
+  fuel:'<path d="M5 20V6a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v14M3.5 20h12M7.8 8.5h3.4M14 12h1a1.6 1.6 0 0 1 1.6 1.6v2.2a1.6 1.6 0 0 0 3.2 0V9.4L16.8 6.5"/>',
+  transport:'<rect x="6" y="3" width="12" height="13.5" rx="3"/><path d="M6 10h12M9.2 13.3h.01M14.8 13.3h.01M9 16.5L7 20.5M15 16.5l2 4"/>',
+  stay:'<path d="M3 19V6M3 15.5h18V19M21 15.5V13a3 3 0 0 0-3-3h-7v5.5"/><circle cx="7" cy="11.5" r="1.8"/>',
+  tickets:'<path d="M4 6.5h16v3.7a1.9 1.9 0 0 0 0 3.6v3.7H4v-3.7a1.9 1.9 0 0 0 0-3.6zM14.5 9.5v.01M14.5 12v.01M14.5 14.5v.01"/>',
+  other:'<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="2.6"/>'
+};
+function mCatIcon(c,title){return '<span class="mny-ic" style="--c:'+c[3]+'"'+(title?' title="'+esc(title)+'"':' aria-hidden="true"')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+MCAT_SVG[c[0]]+'</svg></span>';}
 var mAi={pic:null,busy:false,msg:"",warn:false};
 function mFace(p){
   var pic=(MNY.pictures||{})[p];
@@ -5820,50 +5849,110 @@ function mMe(P){
   /* whoever is signed in usually paid; the last payer picked on this device is the fallback */
   return (ME&&ME.ledgerName&&P.indexOf(ME.ledgerName)>=0?ME.ledgerName:null)||(ME&&ME.name&&P.indexOf(ME.name)>=0?ME.name:null)||(P.indexOf(store("nt-me"))>=0?store("nt-me"):null)||P[0];
 }
-function mCurChip(c,on){return '<label><input type="radio" name="currency" value="'+esc(c)+'"'+(on?' checked':'')+'><span>'+esc(c)+'</span></label>';}
+/* ---- the form's two menus: currency and date ----
+   Each is a .mny-pick: a button, the menu it opens and a hidden input holding the value. */
+var mCalM="";/* the month on show, "YYYY-MM" */
+function mDateTxt(d){
+  var y=d.slice(0,4),same=y===mDay().slice(0,4);
+  return en()?wk(d)+", "+cnDate(d)+(same?"":", "+y):(same?"":y+"年")+cnDate(d)+" "+wk(d);
+}
+function mCurName(c){
+  if(CUR_NAMES[c])return CUR_NAMES[c][en()?1:0];
+  try{return new Intl.DisplayNames([en()?"en":"zh-CN"],{type:"currency"}).of(c);}catch(e){return c;}
+}
+function mPickPaint(){
+  var f=$("moneyAdd");
+  $("mnyCurTxt").textContent=f.currency.value;$("mnyDateTxt").textContent=mDateTxt(f.date.value);
+}
+function mPick(id){/* open one menu ("" closes both) */
+  ["mnyCur","mnyDate"].forEach(function(k){var b=$(k+"Btn"),m=$(k+"Pop");if(b){m.hidden=k!==id;b.setAttribute("aria-expanded",String(k===id));}});
+  var f=$("moneyAdd");
+  if(id==="mnyCur"){
+    var cs=ledgerCurrencies(),v=f.currency.value;if(cs.indexOf(v)<0)cs.unshift(v);
+    $("mnyCurPop").innerHTML=cs.map(function(c){
+      return '<button type="button" class="mny-opt" role="option" tabindex="-1" data-mny-cur="'+esc(c)+'" aria-selected="'+(c===v)+'"><b>'+esc(c)+'</b><span>'+esc(mCurName(c))+'</span>'+MNY_SVG.check+'</button>';
+    }).join("");
+    $("mnyCurPop").querySelector('[aria-selected="true"]').focus();
+  }else if(id==="mnyDate")mCalGo(f.date.value,true);
+}
+function mSetCur(c){var f=$("moneyAdd");f.currency.value=c;mPickPaint();mShare();}
+function mSetDate(d){$("moneyAdd").date.value=d;mPickPaint();}
+/* Show the month of day d; with focus, put the keyboard on that day. */
+function mCalGo(d,focus){
+  mCalM=d.slice(0,7);
+  var sel=$("moneyAdd").date.value,today=mLocalDay(),first=mCalM+"-01",y=mCalM.slice(0,4),m=+mCalM.slice(5),
+    start=addDays(first,-((wkday(first)+6)%7)),cells="",i,x;
+  for(i=0;i<42;i++){
+    x=addDays(start,i);if(i===35&&x.slice(0,7)!==mCalM)break;
+    cells+='<button type="button" class="mny-cd'+(x.slice(0,7)!==mCalM?" out":"")+(BYDATE[x]?" trip":"")+(x===today?" now":"")+'" data-mny-day="'+x+'" tabindex="'+(x===d?0:-1)+'" aria-pressed="'+(x===sel)+'" aria-label="'+esc(mDateTxt(x))+'">'+(+x.slice(8))+'</button>';
+  }
+  $("mnyDatePop").innerHTML='<div class="mny-cal-h"><button type="button" data-mny-mon="-1" aria-label="'+esc(U("上个月"))+'">'+MNY_SVG.left+'</button>'+
+      '<b aria-live="polite">'+(en()?MON[m-1]+" "+y:y+"年"+m+"月")+'</b>'+
+      '<button type="button" data-mny-mon="1" aria-label="'+esc(U("下个月"))+'">'+MNY_SVG.right+'</button></div>'+
+    '<div class="mny-cal">'+[1,2,3,4,5,6,0].map(function(k){return '<span aria-hidden="true">'+(en()?WKEN[k].slice(0,2):WK[k].slice(1))+'</span>';}).join("")+cells+'</div>'+
+    '<div class="mny-cal-f">'+(DATES.length?'<button type="button" data-mny-trip><i></i>'+esc(U("行程日"))+'</button>':'<span></span>')+
+      '<button type="button" data-mny-day="'+today+'">'+esc(U("今天"))+'</button></div>';
+  if(focus){var c=$("mnyDatePop").querySelector('.mny-cal [data-mny-day="'+d+'"]');if(c)c.focus();}
+}
+function mAddMonth(d,n){
+  var y=+d.slice(0,4),m=+d.slice(5,7)-1+n,last;y+=Math.floor(m/12);m=(m%12+12)%12;last=new Date(Date.UTC(y,m+1,0)).getUTCDate();
+  return y+"-"+pad2(m+1)+"-"+pad2(Math.min(last,+d.slice(8)));
+}
+
 function renderMoneyForm(){
-  var P=MNY.people,f=$("moneyAdd"),mcurs=ledgerCurrencies(),key=P.join("\u0001")+"|"+NM+"|"+mcurs.join(",")+"|"+JSON.stringify(MNY.pictures||{})+"|"+(ME?ME.ledgerName+"/"+ME.name:"");if(!P.length||key===formKey)return;formKey=key;
-  var me=mMe(P),day0=mDay(),cur=countryCur(cOf(day0))||settleCur();
-  if(mcurs.indexOf(cur)<0)mcurs=[cur].concat(mcurs);
-  f.innerHTML='<div class="mny-fh"><span class="mono">'+esc(U("记一笔开销"))+'</span>'+
-      '<button type="button" class="mny-faces" data-mny-members title="'+esc(U("在右上角的成员菜单里管理同行人"))+'">'+P.slice(0,6).map(mFace).join("")+'<small>'+esc(U("{n} 人",{n:P.length}))+'</small></button></div>'+
+  var P=MNY.people,f=$("moneyAdd"),own=!!(ME&&ME.tripRole==="owner"),
+    key=P.join("\u0001")+"|"+NM+"|"+ledgerCurrencies().join(",")+"|"+JSON.stringify(MNY.pictures||{})+"|"+(ME?ME.ledgerName+"/"+ME.name:"")+"|"+own;if(!P.length||key===formKey)return;formKey=key;
+  var me=mMe(P),day0=mDay(),cur=countryCur(cOf(day0))||settleCur(),solo=P.length<2;
+  var quiet=' data-1p-ignore data-lpignore="true" data-form-type="other"';/* keep password managers' icons out of the fields */
+  function lbl(t,id){return id?'<label class="mny-lbl" for="'+id+'">'+esc(U(t))+'</label>':'<span class="mny-lbl">'+esc(U(t))+'</span>';}
+  f.innerHTML='<div class="mny-fh"><h2>'+esc(U("记一笔开销"))+'</h2>'+
+      '<button type="button" class="mny-faces" data-mny-members title="'+esc(U("在右上角的成员菜单里管理同行人"))+'">'+P.slice(0,6).map(mFace).join("")+'<small>'+esc(solo&&own?U("邀请同行人"):U("{n} 人",{n:P.length}))+'</small></button></div>'+
     /* AI fill: a sentence or a receipt photo fills the fields below; nothing is saved until Save */
     '<div class="mny-ai" id="mnyAi">'+
       '<span class="mny-ai-ic">'+MNY_SVG.spark+'</span>'+
-      '<input class="mny-ai-in" id="mnyAiIn" maxlength="600" enterkeyhint="go" placeholder="'+esc(U("说一句或拍张小票，例：昨晚晚餐 86 欧，我付的，大家平摊"))+'" aria-label="'+esc(U("让 AI 帮你填"))+'">'+
+      '<input class="mny-ai-in" id="mnyAiIn" maxlength="600" enterkeyhint="go"'+quiet+' placeholder="'+esc(U(solo?"说一句或拍张小票，例：昨晚晚餐 86 欧":"说一句或拍张小票，例：昨晚晚餐 86 欧，我付的，大家平摊"))+'" aria-label="'+esc(U("让 AI 帮你填"))+'">'+
       '<span class="mny-ai-pic" id="mnyAiPic" hidden></span>'+
       '<button type="button" class="mny-ai-cam" data-mny-cam aria-label="'+esc(U("拍小票或选照片"))+'" title="'+esc(U("拍小票或选照片"))+'">'+MNY_SVG.cam+'</button>'+
-      '<button type="button" class="btn-primary mny-ai-go" data-mny-fill>'+esc(U("自动填写"))+'</button>'+
+      '<button type="button" class="mny-ai-go" data-mny-fill>'+esc(U("自动填写"))+'</button>'+
       '<input type="file" accept="image/*" id="mnyAiFile" hidden>'+
     '</div>'+
     '<p class="mny-ai-msg" id="mnyAiMsg" role="status"></p>'+
-    '<div class="mny-grid">'+
-      '<span class="mny-lbl">'+esc(U("项目"))+'</span>'+
-      '<input class="field" name="what" required maxlength="80" placeholder="'+esc(U("项目说明（例：超市采购、加油、晚餐）"))+'">'+
-      '<span class="mny-lbl">'+esc(U("金额"))+'</span>'+
-      '<div class="mny-row"><input class="field tabular mny-amt-in" name="amount" required inputmode="decimal" placeholder="0.00" aria-label="'+esc(U("金额"))+'">'+
-        '<div class="mny-seg" id="mnyCurs" role="radiogroup" aria-label="'+esc(U("货币"))+'">'+mcurs.map(function(c){return mCurChip(c,c===cur);}).join("")+'</div>'+
-        '<input class="field tabular mny-date" type="date" name="date" value="'+esc(day0)+'" aria-label="'+esc(U("日期"))+'"></div>'+
-      '<span class="mny-lbl">'+esc(U("类别"))+'</span>'+
-      '<div class="mny-cats" role="radiogroup">'+MCAT.map(function(c,i){
-        return '<label><input type="radio" name="cat" value="'+c[0]+'"'+(i===0?' checked':'')+'><span><i class="dot" style="--c:'+c[3]+'"></i>'+esc(en()?c[2]:c[1])+'</span></label>';
-      }).join("")+'</div>'+
-      '<span class="mny-lbl">'+esc(U("谁付的"))+'</span>'+
-      '<div class="mny-ppl" role="radiogroup" aria-label="'+esc(U("谁付的"))+'">'+P.map(function(p){
-        return '<label><input type="radio" name="paidBy" value="'+esc(p)+'"'+(p===me?' checked':'')+'><span>'+mFace(p)+esc(p)+'</span></label>';
-      }).join("")+'</div>'+
-      '<span class="mny-lbl">'+esc(U("平摊给"))+'</span>'+
-      '<div class="mny-ppl multi">'+P.map(function(p){
-        return '<label><input type="checkbox" name="split" value="'+esc(p)+'" checked><span>'+mFace(p)+esc(p)+'<i class="mny-tick">'+MNY_SVG.check+'</i></span></label>';
-      }).join("")+(P.length>2?'<button type="button" class="text-link mny-all" data-mny-all>'+esc(U("全选"))+'</button>':'')+'</div>'+
+    '<div class="mny-top">'+
+      '<div class="mny-f">'+lbl("金额","mnyAmt")+
+        '<div class="mny-amtbox"><div class="mny-pick">'+
+            '<button type="button" class="mny-curbtn" id="mnyCurBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="'+esc(U("货币"))+'" aria-describedby="mnyCurTxt"><span id="mnyCurTxt"></span>'+MNY_SVG.down+'</button>'+
+            '<div class="mny-pop mny-curpop" id="mnyCurPop" role="listbox" aria-label="'+esc(U("货币"))+'" hidden></div></div>'+
+          '<input class="tabular" id="mnyAmt" name="amount" required inputmode="decimal" placeholder="0.00"'+quiet+'></div>'+
+        '<input type="hidden" name="currency" value="'+esc(cur)+'"></div>'+
+      '<div class="mny-f">'+lbl("项目","mnyWhat")+
+        '<input class="field" id="mnyWhat" name="what" required maxlength="80"'+quiet+' placeholder="'+esc(U("例：超市采购、加油、晚餐"))+'"></div>'+
+      '<div class="mny-f">'+lbl("日期")+
+        '<div class="mny-pick"><button type="button" class="field mny-datebtn" id="mnyDateBtn" aria-haspopup="dialog" aria-expanded="false" aria-label="'+esc(U("日期"))+'" aria-describedby="mnyDateTxt">'+MNY_SVG.cal+'<span id="mnyDateTxt"></span>'+MNY_SVG.down+'</button>'+
+          '<div class="mny-pop mny-datepop" id="mnyDatePop" role="dialog" aria-label="'+esc(U("日期"))+'" hidden></div></div>'+
+        '<input type="hidden" name="date" value="'+esc(day0)+'"></div>'+
     '</div>'+
-    '<div class="mny-foot"><span class="mny-sum" id="mnyShare"></span><span class="mny-err" id="mnyAddErr" role="alert"></span><button class="btn-primary" type="submit">'+esc(U("保存记录"))+'</button></div>';
-  mAi.pic=null;mAiPaint();mShare();
+    '<div class="mny-f">'+lbl("类别")+
+      '<div class="mny-cats" role="radiogroup" aria-label="'+esc(U("类别"))+'">'+MCAT.map(function(c,i){
+        return '<label style="--c:'+c[3]+'"><input type="radio" name="cat" value="'+c[0]+'"'+(i===0?' checked':'')+'><span class="mny-cat">'+mCatIcon(c)+esc(en()?c[2]:c[1])+'</span></label>';
+      }).join("")+'</div></div>'+
+    /* alone on the trip: you paid and it's yours, so there's nothing to ask */
+    '<div class="mny-who"'+(solo?' hidden':'')+'>'+
+      '<div class="mny-f">'+lbl("谁付的")+
+        '<div class="mny-ppl" role="radiogroup" aria-label="'+esc(U("谁付的"))+'">'+P.map(function(p){
+          return '<label><input type="radio" name="paidBy" value="'+esc(p)+'"'+(p===me?' checked':'')+'><span class="mny-p">'+mFace(p)+esc(p)+'</span></label>';
+        }).join("")+'</div></div>'+
+      '<div class="mny-f"><div class="mny-lblrow">'+lbl("平摊给")+(P.length>2?'<button type="button" class="text-link mny-all" data-mny-all>'+esc(U("全选"))+'</button>':'')+'</div>'+
+        '<div class="mny-ppl multi" role="group" aria-label="'+esc(U("平摊给"))+'">'+P.map(function(p){
+          return '<label><input type="checkbox" name="split" value="'+esc(p)+'" checked><span class="mny-p">'+mFace(p)+esc(p)+'<i class="mny-tick">'+MNY_SVG.check+'</i></span></label>';
+        }).join("")+'</div></div>'+
+    '</div>'+
+    '<div class="mny-foot"><span class="mny-sum tabular" id="mnyShare"></span><span class="mny-err" id="mnyAddErr" role="alert"></span><button class="btn-primary" type="submit">'+esc(U("保存记录"))+'</button></div>';
+  mAi.pic=null;mPickPaint();mAiPaint();mShare();
 }
 /* "each pays X" under the form, so a split is easy to check */
 function mShare(){
   var f=$("moneyAdd"),o=$("mnyShare");if(!f||!o||!f.amount)return;
-  var amt=+String(f.amount.value).replace(/[,\s]/g,""),n=f.querySelectorAll("[name=split]:checked").length,c=(f.querySelector("[name=currency]:checked")||{}).value;
+  var amt=+String(f.amount.value).replace(/[,\s]/g,""),n=f.querySelectorAll("[name=split]:checked").length,c=f.currency.value;
   o.textContent=amt>0&&n>1&&c?U("每人 {v}",{v:fmtC(amt/n,c,true)}):"";
 }
 function mAiPaint(){
@@ -5901,12 +5990,8 @@ function mAiApply(f,d){
   function set(el,v){if(el&&v!=null&&v!==""){el.value=v;lit.push(el);}}
   set(f.what,d.what);
   if(d.amount!=null)set(f.amount,String(d.amount));
-  if(d.date)set(f.date,d.date);
-  if(d.currency){
-    var seg=$("mnyCurs"),r0=seg.querySelector('input[value="'+d.currency+'"]');
-    if(!r0){seg.insertAdjacentHTML("afterbegin",mCurChip(d.currency,false));r0=seg.querySelector('input[value="'+d.currency+'"]');}
-    r0.checked=true;lit.push(seg);
-  }
+  if(d.date){mSetDate(d.date);lit.push($("mnyDateBtn"));}
+  if(d.currency){mSetCur(d.currency);lit.push($("mnyCurBtn"));}
   if(d.cat){var c=f.querySelector('[name=cat][value="'+d.cat+'"]');if(c){c.checked=true;lit.push(c.closest(".mny-cats"));}}
   if(d.paidBy){var pb=[].slice.call(f.querySelectorAll("[name=paidBy]")).filter(function(x){return x.value===d.paidBy;})[0];if(pb){pb.checked=true;lit.push(pb.closest(".mny-ppl"));}}
   if(d.split&&d.split.length){[].forEach.call(f.querySelectorAll("[name=split]"),function(x){x.checked=d.split.indexOf(x.value)>=0;});lit.push(f.querySelector(".mny-ppl.multi"));}
@@ -5917,7 +6002,7 @@ function mAiApply(f,d){
 $("moneyAdd").addEventListener("submit",function(e){
   e.preventDefault();var f=this,err=$("mnyAddErr");
   var amt=+String(f.amount.value).replace(/[,\s]/g,""),split=[].slice.call(f.querySelectorAll("[name=split]:checked")).map(function(x){return x.value;});
-  var pb=(f.querySelector("[name=paidBy]:checked")||{}).value,cur=(f.querySelector("[name=currency]:checked")||{}).value;
+  var pb=(f.querySelector("[name=paidBy]:checked")||{}).value,cur=f.currency.value;
   if(!f.what.value.trim()){err.textContent=U("写一下这笔是什么。");f.what.focus();return;}
   if(!(amt>0)){err.textContent=U("请输入大于 0 的金额。");f.amount.focus();return;}
   if(!pb){err.textContent=U("选一下谁付的。");return;}
@@ -5933,12 +6018,23 @@ $("moneyAdd").addEventListener("submit",function(e){
 });
 $("moneyAdd").addEventListener("input",function(e){if(e.target.name==="amount")mShare();});
 $("moneyAdd").addEventListener("change",function(e){
-  if(e.target.name==="split"||e.target.name==="currency")mShare();
+  if(e.target.name==="split")mShare();
   if(e.target.id==="mnyAiFile"){mAiTake(e.target.files[0]);e.target.value="";}
 });
 $("moneyAdd").addEventListener("keydown",function(e){
-  if(e.target.id==="mnyAiIn"&&e.key==="Enter"&&!e.isComposing){e.preventDefault();mAiFill();}
+  if(e.target.id==="mnyAiIn"&&e.key==="Enter"&&!e.isComposing){e.preventDefault();mAiFill();return;}
+  var pk=e.target.closest(".mny-pick"),pop=pk&&pk.querySelector(".mny-pop");if(!pop||pop.hidden)return;
+  if(e.key==="Escape"){e.preventDefault();e.stopPropagation();mPick("");pk.querySelector("button").focus();return;}
+  var op=e.target.closest("[data-mny-cur]");
+  if(op&&(e.key==="ArrowDown"||e.key==="ArrowUp")){e.preventDefault();var nx=e.key==="ArrowDown"?op.nextElementSibling:op.previousElementSibling;if(nx)nx.focus();return;}
+  var cd=e.target.closest(".mny-cd"),dy=cd&&cd.dataset.mnyDay,by={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[e.key];
+  if(dy&&(by||e.key==="PageUp"||e.key==="PageDown")){e.preventDefault();mCalGo(by?addDays(dy,by):mAddMonth(dy,e.key==="PageUp"?-1:1),true);}
 });
+/* Tab or a click elsewhere closes an open menu */
+$("moneyAdd").addEventListener("focusout",function(e){
+  var pk=e.target.closest(".mny-pick");if(pk&&e.relatedTarget&&!pk.contains(e.relatedTarget))mPick("");
+});
+document.addEventListener("pointerdown",function(e){if(!e.target.closest(".mny-pick"))mPick("");});
 $("moneyAdd").addEventListener("paste",function(e){
   var it=[].slice.call((e.clipboardData||{}).items||[]).filter(function(x){return x.kind==="file"&&/^image\//.test(x.type);})[0];
   if(it){e.preventDefault();mAiTake(it.getAsFile());}
@@ -5950,6 +6046,11 @@ $("moneyView").addEventListener("click",function(e){
   if(e.target.closest("[data-mny-fill]")){mAiFill();return;}
   if(e.target.closest("[data-mny-cam]")){$("mnyAiFile").click();return;}
   if(e.target.closest("[data-mny-unpic]")){mAi.pic=null;mAiPaint();return;}
+  var pb=e.target.closest("#mnyCurBtn,#mnyDateBtn");if(pb){mPick(pb.getAttribute("aria-expanded")==="true"?"":pb.id.replace("Btn",""));return;}
+  var co=e.target.closest("[data-mny-cur]");if(co){mSetCur(co.dataset.mnyCur);mPick("");$("mnyAmt").focus();return;}
+  var cy=e.target.closest("[data-mny-day]");if(cy){mSetDate(cy.dataset.mnyDay);mPick("");$("mnyDateBtn").focus();return;}
+  var cm=e.target.closest("[data-mny-mon]");if(cm){var by=cm.dataset.mnyMon;mCalGo(mAddMonth(mCalM+"-01",+by));$("mnyDatePop").querySelector('[data-mny-mon="'+by+'"]').focus();return;}
+  if(e.target.closest("[data-mny-trip]")){var t0=mLocalDay();mCalGo(DATES.filter(function(d){return d>=t0;})[0]||DATES[DATES.length-1],true);return;}
   if(e.target.closest("[data-mny-members]")){accOpen(true);return;}
   if(e.target.closest("[data-mny-all]")){var bx=$("moneyAdd").querySelectorAll("[name=split]"),all=[].every.call(bx,function(x){return x.checked;});[].forEach.call(bx,function(x){x.checked=!all;});mShare();return;}
   var bn=e.target.closest("[data-bgt-n]");if(bn){store("nt-bgt-n",+bn.dataset.bgtN);renderBudget();return;}
@@ -6102,8 +6203,11 @@ var ACC_SVG={
   people:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
   copy:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
   check:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>',
-  x:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>'
+  x:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>',
+  link:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L12 5.6M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg>'
 };
+/* someone who joined with a personal invite link, not Google: no email, and only a new link signs them in again */
+function linkUser(u){return /^l:/.test((u&&u.id)||"");}
 function accRow(attr,ic,title,sub){
   return '<button type="button" class="acc-row" '+attr+'><span class="acc-ic">'+ic+'</span>'+
     '<span class="acc-txt"><b>'+esc(title)+'</b>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</span><span class="acc-end">'+ACC_SVG.copy+'</span></button>';
@@ -6113,26 +6217,30 @@ function renderAccessMenu(){
   var u=sessionUser(),member=ACCESS.role==="member",owner=!!(ME&&ME.tripRole==="owner");
   var h="";
   if(u){
-    h+='<div class="acc-who">'+avatarHtml(u,"acc-av lg")+'<span class="acc-txt" title="'+esc(u.email||"")+'"><b>'+esc(u.name||firstName())+'</b><small>'+esc(u.email||"")+'</small></span>'+
+    h+='<div class="acc-who">'+avatarHtml(u,"acc-av lg")+'<span class="acc-txt" title="'+esc(u.email||"")+'"><b>'+esc(u.name||firstName())+'</b><small>'+esc(u.email||(linkUser(u)?U("通过邀请链接加入"):""))+'</small></span>'+
       '<span class="acc-role'+(member?"":" off")+'">'+esc(owner?U("管理员"):member?U("同行人"):U("不在本行程"))+'</span></div>';
   }
   if(owner){
-    h+=accRow('data-acc-invite="1"',ACC_SVG.invite,U("邀请同行人"));
+    h+='<button type="button" class="acc-row" data-acc-invite="1" aria-expanded="false" aria-controls="accInvite"><span class="acc-ic">'+ACC_SVG.invite+'</span>'+
+      '<span class="acc-txt"><b>'+esc(U("邀请同行人"))+'</b></span><span class="acc-end">›</span></button>'+
+      '<div class="acc-inv" id="accInvite" hidden></div>';
     h+='<button type="button" class="acc-row" data-acc-members="1"><span class="acc-ic">'+ACC_SVG.people+'</span>'+
       '<span class="acc-txt"><b>'+esc(U("成员"))+'</b></span><span class="acc-end">›</span></button>'+
       '<div class="acc-members" id="accMembers" hidden></div>';
   }
+  if(member&&linkUser(u))h+=accRow('data-acc-relink="'+esc(u.id)+'"',ACC_SVG.link,U("在另一台设备登录"),U("复制链接，1 天内有效"));
   h+='<p class="acc-manual" id="accManual" hidden></p>';
   if(u)h+='<div class="acc-foot"><button type="button" class="acc-foot-btn" data-acc-signout="1">'+esc(U("退出登录"))+'</button></div>';
   m.innerHTML=h;
 }
+/* Copying after a network round trip can be refused (Safari): show the link to copy by hand. */
+function accByHand(url){
+  var mm=$("accManual");if(!mm)return;
+  mm.hidden=false;mm.innerHTML='<input class="field" readonly value="'+esc(url)+'" aria-label="'+esc(U("链接"))+'">';var i=mm.querySelector("input");i.focus();i.select();
+}
 function accCopied(row,ok,url){
   var end=row.querySelector(".acc-end");
-  if(!ok){
-    /* Copying after a network round trip can be refused (Safari): show the link to copy by hand. */
-    var mm=$("accManual");if(mm){mm.hidden=false;mm.innerHTML='<input class="field" readonly value="'+esc(url)+'" aria-label="'+esc(U("链接"))+'">';var i=mm.querySelector("input");i.focus();i.select();}
-    return;
-  }
+  if(!ok){accByHand(url);return;}
   row.classList.add("copied");
   if(end)end.innerHTML=ACC_SVG.check+'<span>'+esc(U("已复制"))+'</span>';
   clearTimeout(row._t);
@@ -6142,22 +6250,44 @@ function apiJson(path,body){
   return fetch(planApi()+path,{method:body?"POST":"GET",cache:"no-store",headers:Object.assign(body?{"Content-Type":"application/json"}:{},authHeaders()),body:body?JSON.stringify(body):undefined})
     .then(function(r){return r.json().catch(function(){return {};}).then(function(j){if(r.ok)return j;var e=httpErr(r.status);e.detail=j.detail;throw e;});});
 }
+/* The invite panel: one link per friend. They open it anywhere, WeChat included, and join with just their name. */
+function renderInvite(url,name){
+  var box=$("accInvite");if(!box)return;
+  if(url){
+    box.innerHTML='<p class="acc-note"><b>'+esc(U("{n} 的链接好了",{n:name}))+'</b> · '+esc(U("只能用一次，14 天内有效"))+'</p>'+
+      '<input class="field" readonly value="'+esc(url)+'" aria-label="'+esc(U("链接"))+'">'+
+      '<div class="acc-in-row"><button type="button" class="btn-primary" data-inv-copy="'+esc(url)+'">'+esc(U("复制链接"))+'</button>'+
+      '<button type="button" class="btn-secondary" data-inv-more>'+esc(U("再邀请一个"))+'</button></div>';
+    return;
+  }
+  box.innerHTML='<form class="acc-in-row" id="accInvForm"><input class="field" id="accInvName" maxlength="24" autocomplete="off" required placeholder="'+esc(U("朋友的名字"))+'" aria-label="'+esc(U("朋友的名字"))+'">'+
+    '<button type="submit" class="btn-primary">'+esc(U("生成链接"))+'</button></form><p class="acc-err" id="accInvErr" role="alert"></p>'+
+    '<p class="acc-note">'+esc(U("大家都有 Google 账号？"))+' <button type="button" class="link-btn" data-inv-group>'+esc(U("复制群链接"))+'</button> '+esc(U("（最多 10 人）"))+'</p>';
+}
 function renderMembers(list){
   var box=$("accMembers");if(!box)return;
-  var me=sessionUser()||{};
+  var me=sessionUser()||{},now=Date.now()/1000;
   box.innerHTML=(list.members||[]).map(function(x){
-    var a=x.account||{},nm=x.name||a.name||x.email;
-    return '<div class="acc-mem">'+avatarHtml(a.email?a:{email:x.email},"acc-av")+
-      '<span class="acc-txt" title="'+esc(x.email)+'"><b>'+esc(nm)+'</b><small>'+esc(x.email+(x.joined?"":" · "+U("待加入")))+'</small></span>'+
-      '<span class="acc-role">'+esc(x.role==="owner"?U("管理员"):U("同行人"))+'</span>'+
-      (a.id===me.id?'':'<button type="button" class="acc-x" data-acc-rm="'+esc(x.key)+'" aria-label="'+esc(U("移除"))+'" title="'+esc(U("移除"))+'">'+ACC_SVG.x+'</button>')+
+    var a=x.account||{},nm=x.name||a.name||x.email,mine=a.id===me.id,sub=x.link?U("通过邀请链接加入"):x.email;
+    return '<div class="acc-mem">'+avatarHtml(a.id?a:{email:x.email},"acc-av")+
+      '<span class="acc-txt" title="'+esc(sub)+'"><b>'+esc(nm)+'</b><small>'+esc(sub+(x.joined?"":" · "+U("待加入")))+'</small></span>'+
+      (x.link&&!mine?'<button type="button" class="acc-x" data-acc-relink="'+esc(x.key)+'" aria-label="'+esc(U("给 {n} 新的登录链接",{n:nm}))+'" title="'+esc(U("给 {n} 新的登录链接",{n:nm}))+'">'+ACC_SVG.link+'</button>':'<span class="acc-role">'+esc(x.role==="owner"?U("管理员"):U("同行人"))+'</span>')+
+      (mine?'':'<button type="button" class="acc-x" data-acc-rm="'+esc(x.key)+'" aria-label="'+esc(U("移除"))+'" title="'+esc(U("移除"))+'">'+ACC_SVG.x+'</button>')+
     '</div>';
+  }).join("")+
+  (list.invites||[]).map(function(i){
+    var d=Math.max(1,Math.ceil((i.exp-now)/86400)),who=i.uid&&(list.members||[]).filter(function(x){return x.key===i.uid;})[0],nm=who?who.name||(who.account||{}).name:i.name;
+    return '<div class="acc-mem inv"><span class="acc-av" aria-hidden="true">'+ACC_SVG.link+'</span>'+
+      '<span class="acc-txt"><b>'+esc(nm||(i.uid?U("登录链接"):i.personal?U("邀请链接"):U("群链接")))+'</b><small>'+esc((i.uid?U("登录链接还没用"):i.personal?U("链接还没用"):U("还能加入 {n} 人",{n:i.left}))+" · "+U("剩 {n} 天",{n:d}))+'</small></span><span></span>'+
+      '<button type="button" class="acc-x" data-inv-cancel="'+esc(i.id)+'" aria-label="'+esc(U("取消这个链接"))+'" title="'+esc(U("取消这个链接"))+'">'+ACC_SVG.x+'</button></div>';
   }).join("")+
   '<form class="acc-in-row" id="accAdd"><input class="field" id="accAddIn" type="email" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="'+esc(U("添加邮箱"))+'" aria-label="'+esc(U("邮箱"))+'" required>'+
   '<button type="submit" class="btn-secondary">'+esc(U("添加"))+'</button></form><p class="acc-err" id="accErr" role="alert"></p>';
 }
 /* the ledger's people are the trip's members, so a change here shows on 账本 too */
 function membersChanged(j){renderMembers(j);if(state.view==="money"&&hasCreds())loadMoney();}
+/* The open member list again, after links were made or used up. */
+function freshMembers(){var box=$("accMembers");if(box&&!box.hidden)apiJson("/api/members").then(renderMembers,function(){});}
 function loadMembers(){
   var box=$("accMembers");if(!box)return;
   box.hidden=false;box.innerHTML='<p class="acc-note">'+esc(U("载入中…"))+'</p>';
@@ -6181,12 +6311,39 @@ if($("accessBtn"))$("accessBtn").addEventListener("click",function(){
   accOpen($("accessMenu").hidden);
 });
 if($("accessMenu"))$("accessMenu").addEventListener("click",function(e){
-  var iv=e.target.closest("[data-acc-invite]");
+  var iv=e.target.closest("[data-acc-invite]"),cp=e.target.closest("[data-inv-copy]"),gp=e.target.closest("[data-inv-group]"),
+    rl=e.target.closest("[data-acc-relink]"),cx=e.target.closest("[data-inv-cancel]");
+  function said(b,ok,url){if(!ok){accByHand(url);return;}var t=b.textContent;b.textContent=U("已复制");setTimeout(function(){b.textContent=t;},1800);}
+  function oops(er){infoToast((typeof er.detail==="string"&&U(er.detail))||U("无法连接行程服务器。"));}
   if(iv){
-    if(iv._busy)return;iv._busy=true;
+    var ib=$("accInvite"),open=ib.hidden;ib.hidden=!open;iv.setAttribute("aria-expanded",String(open));
+    if(open){renderInvite();$("accInvName").focus();}
+    return;
+  }
+  if(e.target.closest("[data-inv-more]")){renderInvite();$("accInvName").focus();return;}
+  if(cp){copyText(cp.dataset.invCopy,function(ok){said(cp,ok,cp.dataset.invCopy);});return;}
+  if(gp){
+    if(gp._busy)return;gp._busy=true;
     apiJson("/api/invites",{role:"member",days:14,uses:10}).then(function(j){
-      var url=inviteUrl(j.token);copyText(url,function(ok){accCopied(iv,ok,url);});
-    },function(er){infoToast(er.detail||U("无法连接行程服务器。"));}).then(function(){iv._busy=false;});
+      var url=inviteUrl(j.token);copyText(url,function(ok){said(gp,ok,url);});freshMembers();
+    },oops).then(function(){gp._busy=false;});
+    return;
+  }
+  if(rl){
+    if(rl._busy)return;rl._busy=true;
+    apiJson("/api/invites/relink",{key:rl.dataset.accRelink}).then(function(j){
+      var url=inviteUrl(j.token),row=rl.classList.contains("acc-row");
+      copyText(url,function(ok){
+        if(row){accCopied(rl,ok,url);return;}
+        if(ok)infoToast(U("登录链接已复制，只能用一次，14 天内有效。"));else accByHand(url);
+        freshMembers();
+      });
+    },oops).then(function(){rl._busy=false;});
+    return;
+  }
+  if(cx){
+    if(!confirm(U("取消这个链接？拿到它的人就不能再用了。")))return;
+    apiJson("/api/invites/cancel",{id:cx.dataset.invCancel}).then(renderMembers,function(er){oops(er);freshMembers();});
     return;
   }
   if(e.target.closest("[data-acc-members]")){var mb=$("accMembers");if(mb&&!mb.hidden){mb.hidden=true;}else loadMembers();return;}
@@ -6196,9 +6353,19 @@ if($("accessMenu"))$("accessMenu").addEventListener("click",function(e){
     apiJson("/api/members/remove",{key:rm.dataset.accRm}).then(membersChanged,function(er){var x=$("accErr");if(x)x.textContent=er.detail||U("无法连接行程服务器。");});
     return;
   }
-  if(e.target.closest("[data-acc-signout]")){accOpen(false);signOut();}
+  if(e.target.closest("[data-acc-signout]")){
+    if(linkUser(sessionUser())&&!confirm(U("你是用邀请链接加入的。退出后要请行程管理员发新链接才能再登录，确定退出？")))return;
+    accOpen(false);signOut();
+  }
 });
 if($("accessMenu"))$("accessMenu").addEventListener("submit",function(e){
+  if(e.target.id==="accInvForm"){
+    e.preventDefault();var ni=$("accInvName"),nm=ni.value.trim(),sb=e.target.querySelector("button");if(!nm||sb.disabled)return;
+    sb.disabled=true;
+    apiJson("/api/invites",{role:"member",days:14,uses:1,personal:true,name:nm}).then(function(j){renderInvite(inviteUrl(j.token),nm);freshMembers();},
+      function(x){sb.disabled=false;$("accInvErr").textContent=x.detail||U("无法连接行程服务器。");});
+    return;
+  }
   if(e.target.id!=="accAdd")return;
   e.preventDefault();var inp=$("accAddIn"),er=$("accErr"),v=inp.value.trim();if(!v)return;
   apiJson("/api/members",{email:v,role:"member"}).then(function(j){membersChanged(j);var i2=$("accAddIn");if(i2)i2.focus();},function(x){if(er)er.textContent=x.detail||U("无法连接行程服务器。");});
@@ -6207,8 +6374,8 @@ document.addEventListener("pointerdown",function(e){var box=$("accessBox");if(bo
 document.addEventListener("keydown",function(e){var m=$("accessMenu");if(e.key==="Escape"&&m&&!m.hidden)accOpen(false);});
 
 /* ---------- Sign-In Card ----------
-   Shown for a private trip, an invite link, or the top bar's 登录 button. Google's own button signs in; inside
-   in-app browsers (WeChat, Instagram, …) Google refuses, so the card says to open the page in a real browser. */
+   Shown for a private trip, an invite link, or the top bar's 登录 button. Google's own button signs in, or, from a
+   personal invite link, a name does (signLink). For Google, inside in-app browsers (WeChat, Instagram, …) Google refuses, so the card says to open the page in a real browser. */
 var IN_APP=/MicroMessenger|WeChat|Instagram|FBAN|FBAV|FB_IAB|FBIOS|\bLine\/|KAKAOTALK|Snapchat|TikTok|musical_ly|BytedanceWebview|Twitter|LinkedInApp|Weibo|\bQQ\/|DingTalk|Lark\/|Feishu/i.test(navigator.userAgent||"");
 function authOptions(){
   if(AUTHOPT)return Promise.resolve(AUTHOPT);
@@ -6242,7 +6409,8 @@ function showSignIn(o){
     '<div class="card-top"><span class="eyebrow">'+esc(invite?U("邀请"):U("登录"))+'</span>'+cardLang()+'</div>'+
     '<h1 id="signTtl">'+esc(invite?U("加入「{t}」",{t:ttl}):ttl)+'</h1>'+
     (u?'<p class="sign-as">'+avatarHtml(u,"acc-av")+'<span>'+esc(U("已登录：{e}",{e:u.email||u.name||""}))+'</span><button type="button" class="link-btn" data-sign-out>'+esc(U("换个账号"))+'</button></p>':'')+
-    (IN_APP?'<div class="sign-inapp"><b>'+esc(U("请在 Safari 或 Chrome 中打开"))+'</b>'+
+    '<div id="signLink"></div>'+
+    (IN_APP?'<div class="sign-inapp"'+(invite?' hidden':'')+'><b>'+esc(U("请在 Safari 或 Chrome 中打开"))+'</b>'+
       '<button type="button" class="btn-secondary" data-sign-copy>'+esc(U("复制链接"))+'</button></div>':'')+
     '<div class="sign-google" id="signGoogle"'+(IN_APP?' hidden':'')+'></div>'+
     '<form class="lock-row" id="signDev" hidden><input class="field" id="signDevIn" type="email" placeholder="test@example.com" aria-label="Email" autocomplete="off"><button type="submit" class="btn-secondary">'+esc(U("测试登录"))+'</button></form>'+
@@ -6258,6 +6426,7 @@ function showSignIn(o){
     var cpb=e.target.closest("[data-sign-copy]");
     if(cpb){var url=PENDING_INVITE?inviteUrl(PENDING_INVITE):shareUrl();copyText(url,function(ok){cpb.textContent=ok?U("已复制"):url;});}
   };
+  if(invite&&PENDING_INVITE)signLink(box);
   authOptions().then(function(opt){
     var g=$("signGoogle"),dv=$("signDev");
     if(dv&&opt.dev)dv.hidden=false;
@@ -6272,6 +6441,35 @@ function showSignIn(o){
   dvf.addEventListener("submit",function(e){e.preventDefault();var v=$("signDevIn").value.trim();if(v)signInWith("/api/auth/dev",{email:v});});
   if(!o.dismissable){var fi=box.querySelector("button,input");if(fi)fi.focus({preventScroll:true});}
 }
+/* What the invite link in hand allows: join with a name, sign back in as the member it was made for, or (a group
+   link, or a server that doesn't know personal links yet) Google only. */
+function signLink(box){
+  var tok=PENDING_INVITE;
+  apiJson("/api/invites/info",{token:tok}).then(function(v){return v;},function(e){return {gone:e.code===410};}).then(function(v){
+    var at=$("signLink"),wall=box.querySelector(".sign-inapp"),g=$("signGoogle");
+    if(!at||!box.contains(at)||PENDING_INVITE!==tok)return;
+    if(v.gone){
+      PENDING_INVITE="";
+      at.innerHTML='<p class="sign-lede">'+esc(U("这个邀请链接已经用过或过期了。请向行程管理员要一个新的。"))+'</p>';
+      if(wall)wall.hidden=true;return;
+    }
+    if(!v.personal&&!v.relink){if(wall)wall.hidden=false;return;}
+    if(v.relink){
+      $("signTtl").textContent=U("欢迎回来，{n}",{n:v.name});if(g)g.hidden=true;
+      at.innerHTML='<form class="sign-name" id="signName"><button type="submit" class="btn-primary">'+esc(U("进入"))+'</button></form>';
+    }else{
+      at.innerHTML='<form class="sign-name" id="signName"><label for="signNameIn">'+esc(U("你的名字"))+'</label>'+
+        '<input class="field" id="signNameIn" maxlength="24" autocomplete="given-name" required value="'+esc(v.name||"")+'">'+
+        '<button type="submit" class="btn-primary">'+esc(U("加入行程"))+'</button></form>'+
+        (IN_APP?'':'<div class="sign-or">'+esc(U("或"))+'</div>');
+    }
+    $("signName").addEventListener("submit",function(e){
+      e.preventDefault();var i=$("signNameIn"),n=i?i.value.trim():"";if(i&&!n){i.focus();return;}
+      signInWith("/api/auth/link",{name:n});
+    });
+    (at.querySelector("input")||at.querySelector("button")).focus({preventScroll:true});
+  });
+}
 function signInWith(path,body){
   signInErr("");signInBusy(true);
   if(PENDING_INVITE)body.invite=PENDING_INVITE;
@@ -6279,19 +6477,20 @@ function signInWith(path,body){
     return r.json().catch(function(){return {};}).then(function(j){if(!r.ok){var e=httpErr(r.status);e.detail=j.detail;throw e;}return j;});
   }).then(function(j){
     setSession(j.token,j.user);ME=j;
+    if(path==="/api/auth/link")PENDING_INVITE="";/* signing in used the link up */
     return PENDING_INVITE?acceptInvite():j;
   }).then(enterTrip,function(e){
     signInBusy(false);
     var d=e&&e.detail;
     if(d&&d.code==="not_listed"){showNotOnTrip({email:d.email,picture:d.picture});return;}
-    signInErr((typeof d==="string"&&d)||U("无法连接行程服务器。"));
+    signInErr((typeof d==="string"&&U(d))||U("无法连接行程服务器。"));
   });
 }
 function acceptInvite(){
   var tok=PENDING_INVITE;PENDING_INVITE="";
   return apiJson("/api/invites/accept",{token:tok}).catch(function(e){
     if(e.code===410)infoToast(U("邀请链接已失效，请向行程管理员要新的。"));
-    else if(e.code!==401)infoToast(e.detail||U("无法连接行程服务器。"));
+    else if(e.code!==401)infoToast((typeof e.detail==="string"&&U(e.detail))||U("无法连接行程服务器。"));
     if(e.code===401)throw e;
     return apiJson("/api/me");
   });
@@ -6306,9 +6505,9 @@ function showNotOnTrip(o){
   var ttl=(T&&(en()&&T.titleEn?T.titleEn:T.title))||(CFG.activeSlug?CFG.activeSlug.toUpperCase():"");
   box.innerHTML='<div class="lock-card sign-card not-on" role="dialog" aria-modal="true" aria-labelledby="notTtl">'+
     '<div class="card-top"><span class="eyebrow">'+esc(ttl)+'</span>'+cardLang()+'</div>'+
-    '<div class="not-who">'+avatarHtml({email:o.email,picture:o.picture,name:o.name},"acc-av xl")+'<span class="mono">'+esc(o.email||"")+'</span></div>'+
+    '<div class="not-who">'+avatarHtml({email:o.email,picture:o.picture,name:o.name},"acc-av xl")+'<span class="mono">'+esc(o.email||o.name||"")+'</span></div>'+
     '<h1 id="notTtl">'+esc(U("这个账号不在本行程中"))+'</h1>'+
-    '<p class="sign-lede">'+esc(U("请行程管理员添加这个邮箱。"))+'</p>'+
+    '<p class="sign-lede">'+esc(o.email?U("请行程管理员添加这个邮箱。"):U("请向行程管理员要邀请链接。"))+'</p>'+
     '<button type="button" class="btn-primary" data-not-switch>'+esc(U("换个账号"))+'</button>'+
     (canView?'<button type="button" class="link-btn sign-later" data-sign-later>'+esc(U("看公开行程"))+'</button>':'')+
     '<a class="sign-priv" href="privacy.html" target="_blank" rel="noopener">'+esc(U("隐私说明"))+'</a>'+
