@@ -11,6 +11,11 @@
 #   scripts/plan.sh add-member <slug> <email> [owner|member]  # they join on their first Google sign-in
 #   scripts/plan.sh remove-member <slug> <email>        # joined by link: the l:... id that "members" shows
 #   scripts/plan.sh invite <slug> [days] [owner|member]   # print an invite link (up to 10 people)
+#
+#   scripts/plan.sh hotels <slug>                         # hotels the group is choosing between, as JSON
+#   scripts/plan.sh add-hotels <slug> <file.json>         # add them (a list; the same id replaces one)
+#   scripts/plan.sh remove-hotel <slug> <id>
+#
 #   scripts/plan.sh visibility <slug> [public-itinerary|private]  # show or set who can see the itinerary
 #
 # Settings come from trip.env at the top of the repo (copy trip.env.example; it isn't committed), or the file named by
@@ -31,7 +36,7 @@ TRIP_PORT=${TRIP_PORT:-8791}
 # Run a shell command where the backend lives.
 on_server() { if [ "$TRIP_SERVER" = local ]; then bash -c "$1"; else ssh "$TRIP_SERVER" "$1"; fi; }
 
-usage() { sed -n '4,14p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '4,19p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 need_slug() { [[ "${1:-}" =~ ^[a-z0-9][a-z0-9_-]{0,39}$ ]] || { echo "invalid or missing trip slug: '${1:-}' (lowercase letters, digits, - and _)" >&2; exit 2; }; }
 need_role() { [[ "$1" = "owner" || "$1" = "member" ]] || { echo "role must be 'owner' or 'member'" >&2; exit 2; }; }
 
@@ -55,6 +60,15 @@ for m in d.get("members", []):
     print("%-7s %-36s %-24s %s" % (m["role"], m["email"] or m["key"], a.get("name") or m.get("name") or "", st))
 if d.get("invites"):
     print("%d open invite link(s)" % len(d["invites"]))
+'
+}
+show_hotels() {
+  python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+if "items" not in d:
+    sys.exit("error: " + json.dumps(d.get("detail", d), ensure_ascii=False))
+print(json.dumps(d["items"], ensure_ascii=False, indent=1))
 '
 }
 upload() {
@@ -123,6 +137,20 @@ for t in json.load(sys.stdin)["trips"]:
       python3 -c 'import json, sys; d = json.load(sys.stdin); print(d.get("token") or sys.exit("error: " + str(d.get("detail", d))))')
     echo "Invite link ($role, valid $days days, up to 10 people):"
     echo "${TRIP_SITE%/}/?trip=$slug#invite=$tok"
+    ;;
+  hotels)
+    need_slug "$slug"
+    echo '{}' | admin_post "$slug" admin/hotels | show_hotels
+    ;;
+  add-hotels)
+    need_slug "$slug"; file=${3:-}
+    [ -f "$file" ] || { echo "usage: scripts/plan.sh add-hotels <slug> <file.json>" >&2; exit 2; }
+    python3 -c 'import json, sys; print(json.dumps({"put": json.load(open(sys.argv[1]))}))' "$file" | admin_post "$slug" admin/hotels | show_hotels
+    ;;
+  remove-hotel)
+    need_slug "$slug"; id=${3:-}
+    [ -n "$id" ] || { echo "usage: scripts/plan.sh remove-hotel <slug> <id>" >&2; exit 2; }
+    python3 -c 'import json, sys; print(json.dumps({"remove": [sys.argv[1]]}))' "$id" | admin_post "$slug" admin/hotels | show_hotels
     ;;
   visibility)
     need_slug "$slug"; vis=${3:-}

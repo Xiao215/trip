@@ -3572,6 +3572,41 @@ summary {
 }
 
 /* Prev / Next Day Cards (#dayNav) */
+/* Hotel options under a day's timeline (members only) */
+.hotels { container: hotels / inline-size; display: grid; gap: 10px; margin-top: 26px; scroll-margin-top: 154px; }
+.hotels[hidden] { display: none; }
+.hopt {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) auto;
+  gap: 14px 16px;
+  padding: 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+.hopt-ph { width: 100%; height: 100%; min-height: 112px; max-height: 170px; object-fit: cover; border-radius: var(--radius); background: var(--mat); }
+.hopt-main { display: grid; align-content: start; gap: 5px; font-size: 13px; line-height: 1.5; }
+.hopt-main:first-child { grid-column: 1 / 3; }
+.hopt-main h3 { margin: 0; font-size: 15.5px; }
+.hopt-main p { margin: 0; }
+.hopt-sub, .hopt-note { color: var(--text-dim); }
+.hopt-sub b { color: var(--text); font-weight: 600; }
+.hopt-side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; text-align: right; }
+.hopt-side small { display: block; font-size: 11.5px; color: var(--text-faint); }
+.hopt-price b { font-size: 19px; font-weight: 650; }
+.hopt-terms { font-size: 12px; }
+.hopt-terms .ok { color: var(--emerald); }
+.hopt-terms .no { color: var(--rose); }
+.hopt-side .btn-secondary { margin-top: auto; }
+@container hotels (max-width: 600px) {
+  .hopt { grid-template-columns: 96px minmax(0, 1fr); }
+  .hopt-ph { height: 96px; min-height: 0; }
+  .hopt-side { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; text-align: left; }
+  .hopt-terms { grid-row: 2; }
+  .hopt-side .btn-secondary { grid-row: 1 / 3; grid-column: 2; }
+}
+
 .daynav {
   display: grid;
   grid-template-columns: 1fr 1fr;

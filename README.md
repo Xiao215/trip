@@ -89,6 +89,9 @@ Pull right before editing, so you have the assistant's latest changes. The versi
 | `scripts/plan.sh add-member my-trip <email> [owner\|member]` | they join the first time they sign in |
 | `scripts/plan.sh remove-member my-trip <email>` | take someone off (someone who joined by link: the `l:…` id that `members` shows) |
 | `scripts/plan.sh invite my-trip [days]` | print a group invite link (Google sign-in) |
+| `scripts/plan.sh hotels my-trip` | hotels the group is choosing between, as JSON |
+| `scripts/plan.sh add-hotels my-trip <file.json>` | add them to their nights, for members only (the same `id` replaces one) |
+| `scripts/plan.sh remove-hotel my-trip <id>` | take one off |
 | `scripts/plan.sh visibility my-trip [public-itinerary\|private]` | show or set who can see the plan |
 
 ### With Claude Code
@@ -113,6 +116,7 @@ The site's code is public (GitHub Pages). Each trip's plan, ledger, chats, files
 - **People who joined by link.** Whoever opens a personal link first can use it, so send each one privately. There's no password behind these accounts: a lost login (a new phone, WeChat's browser versus Safari) comes back only through a new link to the same member. They can make one themselves (Sign in on another device, valid 1 day), or an owner can (the link icon beside their name, 14 days). An owner can't make one for someone who is also on another trip, since it would open that trip too. Removing them from their last trip deletes the account.
 - **Names come from accounts.** Expenses, plan approvals and questions to the assistant carry the member's name from the server, not whatever a page sends.
 - **Private files.** In each booking on the Prep tab, members can keep confirmation numbers, addresses, door codes and uploaded tickets or receipts (up to 10 MB each). They're stored outside the plan, in the trip's `private/` folder on the server, and the plan never holds them.
+- **Hotel options.** Hotels the group is choosing between show under a day's timeline, with the price for the group, the free-cancellation date and a link to book. Only members see them, and they're kept in the same `private/` folder, not in the plan. In Claude Code, paste the links and say which night (`.claude/skills/hotel-options/SKILL.md`).
 - **Signing in:**
   - Google's ID token goes to `POST /api/auth/google`. The server checks it with `google-auth` and returns its own login token, good for 90 days and renewed while in use. The page keeps that token in `localStorage` (`nt-session`, one sign-in for every trip) and sends it as `Authorization: Bearer …`.
   - Only a hash of each token is stored, in `data/auth/`.

@@ -298,13 +298,15 @@ var UIEN={
   "现在就出发去 {p}，走 {m} 分钟":"Leave for {p} now. It's a {m} min walk.","{t} 出发去 {p}（走 {m} 分钟）· 还剩 {f}":"Leave for {p} by {t} ({m} min walk) · {f} free",
   "今天不开，只在 {d}":"Not today: {d} only","只在 {d}":"{d} only","{t} 开门":"Opens {t}","已关门":"Closed now","{t} 关门 · 还剩 {m} 分钟":"Closes {t} · {m} min left","营业到 {t}":"Open until {t}",
   "正在定位…":"Finding you…","这台设备无法定位":"This device can't share its location","没有定位权限，请在浏览器设置里允许":"Location is blocked. Allow it in your browser settings.","暂时定不了位":"Can't find your location right now",
+  "住宿候选":"Hotel options","{n} 个住宿候选":"{n} hotel options","去 {s} 看":"View on {s}","{n} 人共":"total for {n}","{p}/人":"{p} each",
+  "{d}及之前可免费取消":"Free cancellation until {d}","不可退款":"Non-refundable","{d}查的价":"Price checked {d}",
   "你离这里 {k} 公里，到了附近再看会更准。":"You're {k} km away. This gets useful once you're nearby.","我":"Me","步行":"walk"
 };
 
 function U(s,v){
   var r=en()&&UIEN[s]!=null?UIEN[s]:s;
   if(en()&&v){
-    if(v.n===1)r=r.replace(/\{n\} stops/g,"1 stop").replace(/\{n\} STOPS/g,"1 STOP").replace(/\{n\} hikes/g,"1 hike").replace(/\{n\} outdoor stops/g,"1 outdoor stop").replace(/\{n\} chapters/g,"1 chapter").replace(/\{n\} deep-dive place stories/g,"1 deep-dive place story").replace(/\{n\} itineraries/g,"1 itinerary").replace(/\{n\} places/g,"1 place");
+    if(v.n===1)r=r.replace(/\{n\} stops/g,"1 stop").replace(/\{n\} STOPS/g,"1 STOP").replace(/\{n\} hikes/g,"1 hike").replace(/\{n\} outdoor stops/g,"1 outdoor stop").replace(/\{n\} chapters/g,"1 chapter").replace(/\{n\} deep-dive place stories/g,"1 deep-dive place story").replace(/\{n\} itineraries/g,"1 itinerary").replace(/\{n\} places/g,"1 place").replace(/\{n\} hotel options/g,"1 hotel option");
     if(v.h===1)r=r.replace(/\{h\} hikes/g,"1 hike");
     if(v.f===1)r=r.replace(/\{f\} flights/g,"1 flight");
     if(v.b===1)r=r.replace(/\{b\} ferries/g,"1 ferry");
@@ -618,7 +620,7 @@ function boot(trip){
   var view=gMatch?"guide":VIEWS[h]?h:DATES.indexOf(h)>=0||live?"day":VIEWS[saved.view]||saved.view==="day"?saved.view:"all";
   setView(view,date);
   loadMap();
-  if(!isGuest()&&backendAvailable()&&hasCreds())loadVault();
+  if(!isGuest()&&backendAvailable()&&hasCreds()){loadVault();loadHotels();}
   if(OUT.length&&hasCreds())flush();
   paintOnline();
   if(SEENQ.length&&seenSync())flushSeen().catch(function(){});
@@ -1448,6 +1450,7 @@ function setView(v,date){
   if(v==="guide")renderGuide();
   if(v==="photos")renderPhotos();
   if(v==="day"){
+    loadHotels();
     var D=day(),cur=D&&liveDate()===state.date?nowSeg():null;
     if(cur&&cur.t==="wander")GOPEN[state.date+"|"+cur.i]=false;/* so openWander really opens it, map and all */
     renderDay();
@@ -1524,6 +1527,7 @@ function renderDay(){
   renderHero();
   renderGlance();
   renderRows();
+  renderHotels();
   renderDayNav();
 
   var box=$("draftBox");
@@ -4532,7 +4536,9 @@ function renderGlance(){
     stayHtml=esc(U("住"))+' <b>'+pn(stayId)+'</b>'+(stayNote?' <em>· '+esc(stayNote)+'</em>':'');
   }else stayHtml=d===T.dates.end?esc(U("当日返程")):"";
   var rUrl=dayUrl(d);
+  var hn=hotelsOn(d).length;
   h+='<div class="gl-stay"><span class="gl-stay-t">'+(stayHtml?ICON.bed+'<span>'+stayHtml+'</span>':'')+'</span>'+
+    (hn?'<button type="button" class="btn-secondary" id="hotelsGo">'+ICON.bed+'<span>'+esc(U("{n} 个住宿候选",{n:hn}))+'</span></button>':'')+
     '<a class="btn-secondary" id="dayRoute" href="'+esc(rUrl)+'" target="_blank" rel="noopener">'+ICON.map+'<span>'+esc(U("在地图打开路线"))+'</span></a></div>';
 
   if(D&&PACE[d]){
@@ -4567,6 +4573,7 @@ function renderGlance(){
 
 $("glance").addEventListener("click",function(e){
   var b=e.target.closest("[data-booking]");if(b){openBooking(b.dataset.booking);return;}
+  if(e.target.closest("#hotelsGo")){if(wide.matches)$("hotels").scrollIntoView({behavior:prefersStill()?"auto":"smooth"});else underPin($("hotels"));return;}
   var sg=e.target.closest("[data-seg-i]");if(sg){select(+sg.dataset.segI,false);return;}
   var br=e.target.closest("[data-bring]");
   if(br){
@@ -4576,6 +4583,41 @@ $("glance").addEventListener("click",function(e){
     renderGlance();
   }
 });
+
+/* ---------- Hotel options ----------
+   Places the group could book for a night, for members only: added with scripts/plan.sh add-hotels and kept in the
+   trip's private folder on the server, never in the plan. */
+var HOTELS=store("nt-hotels")||[],hotelsAt=0;
+function hotelsOn(d){return isGuest()?[]:HOTELS.filter(function(h){return h.nights.indexOf(d)>=0;});}
+function loadHotels(force){
+  if(isGuest()||!backendAvailable()||!hasCreds()||(!force&&Date.now()-hotelsAt<60000))return;
+  hotelsAt=Date.now();
+  mApi("/api/hotels").then(function(j){
+    var was=JSON.stringify(HOTELS);
+    HOTELS=j.items;store("nt-hotels",HOTELS);
+    if(JSON.stringify(HOTELS)!==was&&state.view==="day"){renderGlance();renderHotels();}
+  }).catch(function(){});/* offline, or a server without hotels yet: the copy kept on this device stays */
+}
+function hotelCard(h){
+  function bi(x){return esc(en()?x.en:x.zh);}
+  function amt(v){var c=CUR!=="local"&&fxTo(v,h.currency,CUR)!=null?CUR:h.currency;return fmtC(Math.round(c===h.currency?v:fxTo(v,h.currency,c)),c,true);}
+  return '<article class="hopt">'+
+    (h.photo?'<img class="hopt-ph" src="'+esc(h.photo)+'" alt="" loading="lazy" referrerpolicy="no-referrer">':'')+
+    '<div class="hopt-main"><h3>'+esc(h.name)+'</h3>'+
+      '<p class="hopt-sub">'+(h.score?'<b>'+esc(h.score)+'</b> · ':'')+bi(h.area)+'</p>'+
+      '<p>'+bi(h.rooms)+'</p>'+
+      (h.note?'<p class="hopt-note">'+bi(h.note)+'</p>':'')+
+    '</div>'+
+    '<div class="hopt-side"><div class="hopt-price"><b>'+esc(amt(h.price))+'</b><small>'+esc(U("{n} 人共",{n:h.people})+" · "+U("{p}/人",{p:amt(h.price/h.people)}))+'</small></div>'+
+      '<div class="hopt-terms"><span class="'+(h.cancelBy?"ok":"no")+'">'+esc(h.cancelBy?U("{d}及之前可免费取消",{d:cnDate(h.cancelBy)}):U("不可退款"))+'</span><small>'+esc(U("{d}查的价",{d:cnDate(h.checked)}))+'</small></div>'+
+      '<a class="btn-secondary" href="'+esc(h.url)+'" target="_blank" rel="noopener noreferrer">'+esc(U("去 {s} 看",{s:h.site}))+'</a></div>'+
+  '</article>';
+}
+function renderHotels(){
+  var box=$("hotels"),list=hotelsOn(state.date);
+  box.hidden=!list.length;
+  box.innerHTML=list.length?'<div class="sec-head-row"><span class="eyebrow">'+esc(U("住宿候选"))+'</span><span class="mono">'+esc(U("仅同行人可见"))+'</span></div>'+list.map(hotelCard).join(""):"";
+}
 
 /* ---------- View 4: Prep — Visas, Bookings, Checklists, Offline ---------- */
 var PASS=store("nt-passport")||{};
@@ -6657,7 +6699,7 @@ function enterTrip(j){
       morph(function(){
         applyPlan(p);
         applyAccessUI();
-        if(p.access==="member")loadVault();
+        if(p.access==="member"){loadVault();loadHotels(true);}
         document.dispatchEvent(new CustomEvent("trip:auth"));
       });
     }else{keepPlan(p);start(p);}
@@ -6805,10 +6847,10 @@ document.addEventListener("trip:plan",function(){if(T&&backendAvailable())fetchP
 /* Everything of this trip's that only its members may see, off this device. Expenses not sent yet stay (see OUT),
    and so do the assistant's chats when a login merely ran out: chat.js shows them only to whoever had them. */
 function wipeLocal(expired){
-  ["nt-plan","nt-money","nt-bk-vault"].concat(expired?[]:"chat-v1").forEach(function(k){try{localStorage.removeItem(sk(k));}catch(e){}});
+  ["nt-plan","nt-money","nt-bk-vault","nt-hotels"].concat(expired?[]:"chat-v1").forEach(function(k){try{localStorage.removeItem(sk(k));}catch(e){}});
 }
 function lockOut(expired){
-  VAULT={};VAULT_EDIT="";
+  VAULT={};VAULT_EDIT="";HOTELS=[];
   setSession(null);
   document.dispatchEvent(new CustomEvent("trip:auth"));
   wipeLocal(expired);location.reload();

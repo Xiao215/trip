@@ -23,7 +23,7 @@ import unicodedata
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Annotated, Any
 from zoneinfo import ZoneInfo
@@ -34,7 +34,7 @@ from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from atomic import read_json, write_bytes, write_json
 from auth import LINK_UID, MAX_MEMBERS, Accounts, Members, bearer, clean_name, is_link_user, norm_email, public_user, verify_google
@@ -479,6 +479,7 @@ class TripStore:
         self.private_dir = data_dir / "private"
         self.booking_details_file = self.private_dir / "booking_details.json"
         self.attachments_dir = self.private_dir / "attachments"
+        self.hotels_file = self.private_dir / "hotels.json"
         self.members = Members(data_dir / "members.json")
         self.ledger_lock = asyncio.Lock()
         self.vault_lock = asyncio.Lock()
@@ -594,6 +595,9 @@ class TripStore:
     def read_vault(self) -> dict:
         items = read_json(self.booking_details_file, {}).get("items")
         return {"items": items if isinstance(items, dict) else {}}
+
+    def read_hotels(self) -> list[dict]:
+        return read_json(self.hotels_file, {}).get("items") or []
 
     def ensure_private_dir(self) -> None:
         self.attachments_dir.mkdir(parents=True, exist_ok=True)
@@ -928,6 +932,37 @@ class BookingDetailsIn(BaseModel):
     checkin: str = Field(default="", max_length=300)
     cancel: str = Field(default="", max_length=200)
     notes: str = Field(default="", max_length=2000)
+
+
+class BilingualText(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    zh: str = Field(min_length=1, max_length=400)
+    en: str = Field(min_length=1, max_length=400)
+
+
+class HotelOption(BaseModel):
+    """A place the group could book for some nights. `price` is the total for all `people` over all `nights`."""
+    model_config = ConfigDict(extra="forbid")
+    id: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{0,59}$")
+    nights: list[date] = Field(min_length=1, max_length=60)
+    name: str = Field(min_length=1, max_length=120)
+    url: str = Field(pattern=r"^https://", max_length=2000)
+    site: str = Field(min_length=1, max_length=40)
+    photo: str = Field(default="", pattern=r"^(https://.*)?$", max_length=1000)
+    score: str = Field(default="", max_length=60)
+    area: BilingualText
+    rooms: BilingualText
+    note: BilingualText | None = None
+    price: float = Field(gt=0)
+    currency: str = Field(pattern=r"^[A-Z]{3}$")
+    people: int = Field(ge=1, le=50)
+    cancelBy: date | None = None  # the last day it can be cancelled for free; None when it can't
+    checked: date  # when the price was looked up
+
+
+class HotelsIn(BaseModel):
+    put: list[HotelOption] = Field(default=[], max_length=100)
+    remove: list[str] = Field(default=[], max_length=100)
 
 
 class SeenIn(BaseModel):
@@ -2405,6 +2440,32 @@ async def delete_booking_file(booking_id: str, file_id: str, store: Store, who: 
             data["items"][booking_id] = entry
         store.write_vault(data)
         return data
+
+
+# ---------- Hotels the group is choosing between (member-only) ----------
+
+@router.get("/api/hotels")
+async def get_hotels(store: Store, who: Member):
+    return Response(json.dumps({"items": store.read_hotels()}, ensure_ascii=False), media_type="application/json", headers={"Cache-Control": "private, no-store"})
+
+
+@router.post("/api/admin/hotels", dependencies=AdminOnly)
+async def admin_hotels(body: HotelsIn, store: Store):
+    """For scripts/plan.sh on the server (admin token): add, replace (same id) or remove hotels; returns the list."""
+    days = {d["date"] for d in store.plan.trip["days"]}
+    items = {h["id"]: h for h in store.read_hotels()}
+    for h in body.put:
+        off = [n.isoformat() for n in h.nights if n.isoformat() not in days]
+        if off:
+            raise HTTPException(400, f"{h.id}: not a day of this trip: {', '.join(off)}")
+        items[h.id] = h.model_dump(mode="json")
+    for hid in body.remove:
+        if items.pop(hid, None) is None:
+            raise HTTPException(404, f"no hotel '{hid}'")
+    if body.put or body.remove:
+        store.ensure_private_dir()
+        write_json(store.hotels_file, {"items": list(items.values())}, private=True)
+    return {"items": list(items.values())}
 
 
 @router.get("/api/plan/rev")
