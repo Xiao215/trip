@@ -2369,12 +2369,16 @@ button.kv-row:hover {
 .mc-ferry  { --m: #237a82; }
 .mc-bus    { --m: #c46816; }
 .mc-train  { --m: #6f4e96; }
+.mc-metro  { --m: #b83b4a; }
+.mc-tram   { --m: #8f7a1c; }
 .mc-flight { --m: #256d96; }
 .mc-walk, .mc-bike { --m: #2b7a52; }
 :root[data-theme="dark"] .mc-drive  { --m: #8fb0cc; }
 :root[data-theme="dark"] .mc-ferry  { --m: #5fd0d8; }
 :root[data-theme="dark"] .mc-bus    { --m: #f0a347; }
 :root[data-theme="dark"] .mc-train  { --m: #b392f0; }
+:root[data-theme="dark"] .mc-metro  { --m: #fb7185; }
+:root[data-theme="dark"] .mc-tram   { --m: #dcd05a; }
 :root[data-theme="dark"] .mc-flight { --m: #60b8e8; }
 :root[data-theme="dark"] .mc-walk, :root[data-theme="dark"] .mc-bike { --m: #4ade80; }
 
